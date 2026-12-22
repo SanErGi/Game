@@ -9,7 +9,7 @@ var unidades := DatosJuego.unidades()
 var ejercitos := DatosJuego.ejercitos()
 var escenario := "mezcla"
 var semilla := 1
-var con_huesos := false
+var con_huesos := true
 var marca := VistaCombate.Marca.CONTORNO
 var separados := true
 var en_pausa := false
@@ -178,7 +178,7 @@ func _iniciar(sin_bajas: bool) -> void:
 	_acumulado = -0.8  # Un momento para ver la colocación antes de que arranquen.
 	en_pausa = false
 	_resultado.text = ""
-	_boton_modelo.text = "T · Modelos: " + ("pesados" if con_huesos else "ligeros")
+	_boton_modelo.text = "T · Modelos: " + ("detallados" if con_huesos else "sencillos")
 	for n in MARCAS.size():
 		_botones_marca[n].button_pressed = n == marca
 	_boton_separacion.text = "S · Separación: " + ("amplia" if separados else "normal")
@@ -227,7 +227,7 @@ func medir() -> void:
 
 func _al_terminar_medicion() -> void:
 	_botones.visible = true
-	con_huesos = false
+	con_huesos = true
 	empezar()
 
 

@@ -51,7 +51,7 @@ func empezar(principal: Node) -> void:
 	_vsync = DisplayServer.window_get_vsync_mode()
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	var ventana := DisplayServer.window_get_size()
-	informe = "MEDICIÓN (versión 2, bando: %s): 192 bichos peleando sin bajas\n%s\n%s\n%d x %d · %s\n" % [
+	informe = "MEDICIÓN (versión 3, bando: %s): 192 bichos peleando sin bajas\n%s\n%s\n%d x %d · %s\n" % [
 		principal.MARCAS[principal.marca],
 		RenderingServer.get_video_adapter_name(), OS.get_processor_name(),
 		ventana.x, ventana.y, RenderingServer.get_current_rendering_driver_name()]
@@ -80,7 +80,7 @@ func _process(_delta: float) -> void:
 	_gpu += RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())
 	if _tiempo < SEGUNDOS_CALENTAR + SEGUNDOS_MEDIR:
 		return
-	informe += "\n" + _resumen("Modelos ligeros" if _fase == 0 else "Modelos pesados, con esqueleto")
+	informe += "\n" + _resumen("Figuras sencillas" if _fase == 0 else "Hormiga de Blender, con esqueleto y texturas")
 	if _fase == 0:
 		_iniciar_fase(1)
 	else:

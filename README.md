@@ -17,7 +17,7 @@ Hasta 192 bichos provisionales peleando en 3D, para contestar dos preguntas ante
 | C | Cómo se marca el bando: círculo, suelo iluminado, contorno o cuerpo teñido |
 | Tu color / Rival | Elegir el color de cada bando |
 | S | Separación entre bichos: amplia o normal |
-| T | Modelos ligeros, o pesados con esqueleto |
+| T | Modelos detallados (la hormiga de Blender), o figuras sencillas |
 | Espacio, rueda del ratón | Pausa, acercar y alejar |
 | M | Medir el PC (unos 40 segundos). Copia el resultado para pegarlo en el chat |
 
@@ -26,10 +26,11 @@ Hasta 192 bichos provisionales peleando en 3D, para contestar dos preguntas ante
 - `datos/`: unidades y ejércitos. Los números se cambian aquí. Distancias en milímetros, tiempos en pasos de 1/20 s.
 - `combate/`: las reglas. No sabe nada de gráficos y la misma semilla da siempre el mismo combate.
 - `vista/`: dibuja lo que calcula `combate/`.
+- `modelos/`: los modelos definitivos. Con dejar aquí `<tipo de unidad>.glb`, el juego lo usa (requisitos en `vista/modelos.gd`).
 - `medidor.gd`: la medición de rendimiento.
 - `pruebas/`: `godot --headless --path . --script res://pruebas/pruebas_combate.gd`
 
 ## Qué no mide
 
-Los modelos pesados se acercan al coste de un bicho definitivo en triángulos (8.000 a 10.000) y esqueleto
-(24 huesos), pero no llevan texturas, alas translúcidas ni efectos, que también cuestan.
+Las hormigas ya son un modelo de Blender con esqueleto, texturas y animaciones. Las demás criaturas son figuras
+provisionales sin texturas, y faltan efectos, alas translúcidas y escenario, que también cuestan.

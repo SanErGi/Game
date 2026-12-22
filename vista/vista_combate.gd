@@ -5,7 +5,7 @@ extends Node3D
 ## Formas de marcar el bando.
 enum Marca { CIRCULO, FOCO, CONTORNO, TENIDO }
 
-const SEGUNDOS_CADAVER := 1.2
+const SEGUNDOS_CADAVER := 1.6
 const SEGUNDOS_GOLPE := 0.35
 
 var combate: Combate
@@ -23,6 +23,10 @@ var _grupos: Array[Dictionary] = []  # versión ligera: un MultiMesh por tipo y 
 var _anillos: Array[MultiMesh] = []
 var _figuras: Array[Node3D] = []  # versión con huesos: un nodo por bicho
 var _animadores: Array[AnimationPlayer] = []
+var _ataque_visto := PackedInt32Array()
+var _herida_vista := PackedInt32Array()
+var _muerto_visto := PackedByteArray()
+var _sabe_morir := PackedByteArray()  # 1 si el modelo trae su propia animación de morir
 
 
 func preparar(nuevo: Combate, huesos: bool) -> void:
@@ -42,6 +46,12 @@ func preparar(nuevo: Combate, huesos: bool) -> void:
 	_rumbo.resize(n)
 	_fase.resize(n)
 	_anda.resize(n)
+	_ataque_visto = combate.paso_ataque.duplicate()
+	_herida_vista = combate.paso_herida.duplicate()
+	_muerto_visto = PackedByteArray()
+	_muerto_visto.resize(n)
+	_sabe_morir = PackedByteArray()
+	_sabe_morir.resize(n)
 	for i in n:
 		_alto[i] = Figuras.ALTURAS[combate.escuadrones[combate.escuadron[i]].tipo]
 		_rumbo[i] = 0.0 if combate.bando[i] == Combate.AZUL else PI
@@ -90,7 +100,12 @@ func _crear_con_huesos() -> void:
 		materiales.append(_material_cuerpo(lado,
 			preload("res://vista/bicho_huesos.gdshader"), preload("res://vista/contorno_huesos.gdshader")))
 	var animaciones := Animaciones.crear()
+	var materiales_modelo := {}
 	for i in combate.cantidad:
+		var tipo: String = combate.escuadrones[combate.escuadron[i]].tipo
+		if Modelos.escena(tipo) != null:
+			_crear_modelo(i, tipo, materiales_modelo)
+			continue
 		var malla := Figuras.con_huesos(combate.escuadrones[combate.escuadron[i]].tipo)
 		var figura := Node3D.new()
 		add_child(figura)
@@ -118,6 +133,35 @@ func _crear_con_huesos() -> void:
 		_figuras.append(figura)
 		_animadores.append(animador)
 		triangulos_totales += Figuras.triangulos(malla)
+
+
+func _crear_modelo(i: int, tipo: String, materiales: Dictionary) -> void:
+	var figura := Node3D.new()
+	add_child(figura)
+	var modelo := Modelos.crear(tipo)
+	figura.add_child(modelo)
+	for malla: MeshInstance3D in Modelos.mallas_de(modelo):
+		for s in malla.mesh.get_surface_count():
+			var original: BaseMaterial3D = malla.mesh.surface_get_material(s)
+			var clave := [original, combate.bando[i]]
+			if not materiales.has(clave):
+				var material := _material_cuerpo(combate.bando[i],
+					preload("res://vista/bicho_modelo.gdshader"), preload("res://vista/contorno_huesos.gdshader"))
+				material.set_shader_parameter("foco", 0.2 if marca == Marca.FOCO else 0.0)
+				if material.next_pass != null:
+					(material.next_pass as ShaderMaterial).set_shader_parameter("grosor", 0.022)
+				material.set_shader_parameter("textura_color", original.albedo_texture)
+				material.set_shader_parameter("textura_normal", original.normal_texture)
+				material.set_shader_parameter("textura_rugosidad", original.roughness_texture)
+				materiales[clave] = material
+			malla.set_surface_override_material(s, materiales[clave])
+			triangulos_totales += malla.mesh.surface_get_array_index_len(s) / 3
+	var animador := Modelos.animador_de(modelo)
+	animador.play("esperar")
+	animador.seek(fmod(i * 0.37, 1.0))
+	_sabe_morir[i] = int(animador.has_animation("morir"))
+	_figuras.append(figura)
+	_animadores.append(animador)
 
 
 func _multimalla(malla: Mesh, cuantos: int, con_datos: bool) -> MultiMesh:
@@ -191,7 +235,8 @@ func actualizar(delta: float, entre_pasos: float) -> void:
 		if not vivo:
 			# Cae de espaldas y desaparece, para no llenar el suelo de cadáveres.
 			var caida := (ahora - combate.paso_muerte[i]) / Combate.PASOS_POR_SEGUNDO
-			base *= Basis(Vector3.RIGHT, clampf(caida * 5.0, 0.0, 1.0) * PI / 2.0)
+			if not _sabe_morir[i]:
+				base *= Basis(Vector3.RIGHT, clampf(caida * 5.0, 0.0, 1.0) * PI / 2.0)
 			escala *= clampf((SEGUNDOS_CADAVER - caida) * 3.0, 0.0, 1.0)
 		transformadas[i] = Transform3D(base.scaled(Vector3.ONE * maxf(escala, 0.0001)), sitio)
 
@@ -202,7 +247,7 @@ func actualizar(delta: float, entre_pasos: float) -> void:
 		usados[lado] += 1
 
 	if con_huesos:
-		_mover_figuras(transformadas, golpes)
+		_mover_figuras(transformadas)
 	else:
 		for grupo in _grupos:
 			var mm: MultiMesh = grupo.multimalla
@@ -213,23 +258,39 @@ func actualizar(delta: float, entre_pasos: float) -> void:
 				k += 1
 
 
-func _mover_figuras(transformadas: Array[Transform3D], golpes: PackedFloat32Array) -> void:
+func _mover_figuras(transformadas: Array[Transform3D]) -> void:
 	for i in _figuras.size():
 		_figuras[i].transform = transformadas[i]
-		var visible_ahora := transformadas[i].basis.x.length() > 0.001
-		_figuras[i].visible = visible_ahora
-		var animador := _animadores[i]
-		if combate.vida[i] <= 0:
-			if animador.active:
+		_figuras[i].visible = transformadas[i].basis.x.length() > 0.001
+		_animar(i, _animadores[i])
+
+
+func _animar(i: int, animador: AnimationPlayer) -> void:
+	if combate.vida[i] <= 0:
+		if not _muerto_visto[i]:
+			_muerto_visto[i] = 1
+			if _sabe_morir[i]:
+				animador.play("morir", 0.08, 1.0)
+			else:
 				animador.active = false
-			continue
-		var quiere := "esperar"
-		if golpes[i] > 0.0:
-			quiere = "atacar"
-		elif _anda[i] > 0.5:
-			quiere = "andar"
-		if animador.current_animation != quiere:
-			animador.play(quiere, 0.12)
+		return
+	var haciendo := animador.current_animation
+	if combate.paso_ataque[i] != _ataque_visto[i]:
+		_ataque_visto[i] = combate.paso_ataque[i]
+		animador.stop(true)
+		animador.play("atacar", 0.08, 1.0)
+		return
+	if combate.paso_herida[i] != _herida_vista[i]:
+		_herida_vista[i] = combate.paso_herida[i]
+		if haciendo != "atacar" and animador.has_animation("golpe"):
+			animador.play("golpe", 0.05, 1.0)
+			return
+	if _anda[i] > 0.5:
+		var metros := Vector2(combate.x[i] - combate.x_antes[i], combate.y[i] - combate.y_antes[i]).length() / 1000.0 * Combate.PASOS_POR_SEGUNDO
+		var natural := Modelos.PASO_POR_SEGUNDO * _alto[i] / Modelos.ALTO_DE_TRABAJO
+		animador.play("andar", 0.12, clampf(metros / natural, 0.6, 3.0))
+	elif haciendo != "atacar" and haciendo != "golpe":
+		animador.play("esperar", 0.15, 1.0)
 
 
 ## Dónde poner la barra de vida de un escuadrón: encima del centro de los que quedan vivos.

@@ -47,6 +47,7 @@ var vida := PackedInt64Array()
 var objetivo := PackedInt32Array()
 var paso_ataque := PackedInt32Array()
 var paso_muerte := PackedInt32Array()
+var paso_herida := PackedInt32Array()
 var _listo_en := PackedInt32Array()
 var _dano := PackedInt64Array()
 var _alcance := PackedInt64Array()
@@ -103,6 +104,7 @@ func _desplegar(unidades: Dictionary, lado: int, tipo: String, columna: int, fil
 		objetivo.append(-1)
 		paso_ataque.append(-1000)
 		paso_muerte.append(-1)
+		paso_herida.append(-1000)
 		_listo_en.append(_aleatorio(0, u.espera / 2))
 		_dano.append(u.dano)
 		_alcance.append(u.alcance)
@@ -221,6 +223,7 @@ func _aplicar_golpes(golpes: PackedInt64Array) -> void:
 		if golpes[i] == 0 or vida[i] <= 0:
 			continue
 		vida[i] = maxi(0, vida[i] - golpes[i])
+		paso_herida[i] = paso
 		if vida[i] == 0:
 			paso_muerte[i] = paso
 			vivos[bando[i]] -= 1

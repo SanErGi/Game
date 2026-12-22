@@ -5,11 +5,17 @@ render_mode unshaded, cull_front, shadows_disabled;
 #include "res://vista/animacion.gdshaderinc"
 
 uniform vec3 color_bando : source_color = vec3(0.2, 0.5, 1.0);
-const float GROSOR = 0.03; // metros
+uniform float grosor = 0.03; // metros
 
 void vertex() {
 	animar(VERTEX, NORMAL, INSTANCE_CUSTOM, CUSTOM0);
-	VERTEX += normalize(NORMAL) * GROSOR / length(MODEL_MATRIX[1].xyz);
+	VERTEX += normalize(NORMAL) * grosor / length(MODEL_MATRIX[1].xyz);
+	// Se dibuja algo más lejos de la cámara: el propio cuerpo tapa las líneas interiores
+	// y solo queda la silueta.
+	vec4 punto = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+	vec4 lejos = PROJECTION_MATRIX * vec4(punto.xyz + normalize(punto.xyz) * 0.35, 1.0);
+	POSITION = PROJECTION_MATRIX * punto;
+	POSITION.z = lejos.z / lejos.w * POSITION.w;
 }
 
 void fragment() {
