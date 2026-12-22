@@ -1,11 +1,18 @@
 class_name Medidor
 extends Node
-## Mide el peor caso: 192 bichos peleando sin morir, con modelos ligeros y con modelos pesados.
+## Mide el peor caso: 128 bichos peleando sin morir. La última fase añade una barra de vida por bicho
+## para saber cuánto cuestan.
 
 signal terminado
 
-const SEGUNDOS_CALENTAR := 4.0
-const SEGUNDOS_MEDIR := 15.0
+const SEGUNDOS_CALENTAR := 3.0
+const SEGUNDOS_MEDIR := 10.0
+const FASES: Array[Array] = [
+	# título, modelos detallados, barras
+	["Figuras sencillas", false, VistaCombate.Vida.ESCUADRON],
+	["Hormiga de Blender, barra por escuadrón", true, VistaCombate.Vida.ESCUADRON],
+	["Hormiga de Blender, 128 barras de vida", true, VistaCombate.Vida.SIEMPRE],
+]
 
 var midiendo := false
 var informe := ""
@@ -51,7 +58,7 @@ func empezar(principal: Node) -> void:
 	_vsync = DisplayServer.window_get_vsync_mode()
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	var ventana := DisplayServer.window_get_size()
-	informe = "MEDICIÓN (versión 3, bando: %s): 192 bichos peleando sin bajas\n%s\n%s\n%d x %d · %s\n" % [
+	informe = "MEDICIÓN (versión 3, bando: %s): 128 bichos peleando sin bajas\n%s\n%s\n%d x %d · %s\n" % [
 		principal.MARCAS[principal.marca],
 		RenderingServer.get_video_adapter_name(), OS.get_processor_name(),
 		ventana.x, ventana.y, RenderingServer.get_current_rendering_driver_name()]
@@ -64,7 +71,7 @@ func _iniciar_fase(fase: int) -> void:
 	_tiempo = 0.0
 	_gpu = 0.0
 	_fotogramas.clear()
-	_principal.preparar_medicion(fase == 1)
+	_principal.preparar_medicion(FASES[fase][1], FASES[fase][2])
 	_anterior = Time.get_ticks_usec()
 
 
@@ -80,9 +87,9 @@ func _process(_delta: float) -> void:
 	_gpu += RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())
 	if _tiempo < SEGUNDOS_CALENTAR + SEGUNDOS_MEDIR:
 		return
-	informe += "\n" + _resumen("Figuras sencillas" if _fase == 0 else "Hormiga de Blender, con esqueleto y texturas")
-	if _fase == 0:
-		_iniciar_fase(1)
+	informe += "\n" + _resumen(FASES[_fase][0])
+	if _fase + 1 < FASES.size():
+		_iniciar_fase(_fase + 1)
 	else:
 		_acabar()
 
@@ -101,8 +108,8 @@ func _resumen(titulo: String) -> String:
 		suma_lentos += ms
 	var fps_lentos := 1000.0 * lentos.size() / suma_lentos
 	var veredicto := "va fluido" if fps_lentos >= 60.0 else ("justo" if fps_lentos >= 30.0 else "va a tirones")
-	return "%s (%d mil triángulos)\n   Media: %d FPS · Peores momentos: %d FPS · Gráfica: %.1f ms\n   Resultado: %s\n" % [
-		titulo, _principal.vista.triangulos_totales / 1000, roundi(1000.0 / media), roundi(fps_lentos),
+	return "%s (%d mil triángulos)\n   Media: %d FPS (%.2f ms) · Peores momentos: %d FPS · Gráfica: %.1f ms\n   Resultado: %s\n" % [
+		titulo, _principal.vista.triangulos_totales / 1000, roundi(1000.0 / media), media, roundi(fps_lentos),
 		_gpu / _fotogramas.size(), veredicto]
 
 

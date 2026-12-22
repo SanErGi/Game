@@ -1,6 +1,6 @@
 class_name Barras
 extends Control
-## Una barra de vida por escuadrón (no por bicho) y cuántos quedan.
+## Alternativa a la barra de cada bicho: una por escuadrón y cuántos quedan.
 
 var vista: VistaCombate
 var camara: Camera3D
@@ -11,7 +11,7 @@ func _process(_delta: float) -> void:
 
 
 func _draw() -> void:
-	if vista == null or vista.combate == null:
+	if vista == null or vista.combate == null or vista.barras != VistaCombate.Vida.ESCUADRON:
 		return
 	var c := vista.combate
 	var letra := get_theme_default_font()

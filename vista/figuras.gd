@@ -36,7 +36,7 @@ const HUESOS: Array[Array] = [
 
 ## Altura en metros, por tipo de unidad.
 const ALTURAS := {
-	"hormiga_obrera": 0.9, "hormiga_obrera_8": 0.9, "hormiga_soldado": 1.5,
+	"hormiga_obrera": 0.9, "hormiga_obrera_12": 0.9, "hormiga_soldado": 1.5,
 	"arana_saltarina": 1.45, "escarabajo_rinoceronte": 2.9,
 }
 

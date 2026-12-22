@@ -1,6 +1,6 @@
 # Auto-battler de insectos: prueba técnica
 
-Hasta 192 bichos provisionales peleando en 3D, para contestar dos preguntas antes de hacer el juego:
+Hasta 128 bichos (y 192 para comparar) provisionales peleando en 3D, para contestar dos preguntas antes de hacer el juego:
 **¿se distinguen?** y **¿va fluido en tu PC?** No hay tienda, sinergias ni mejoras.
 
 ## Probarlo en Windows
@@ -12,10 +12,11 @@ Hasta 192 bichos provisionales peleando en 3D, para contestar dos preguntas ante
 
 | Tecla | Qué hace |
 |---|---|
-| 1, 2, 3, 4 | 12 contra 1 · los tres tamaños · máximo, 192 · plan B, 128 |
+| 1, 2, 3, 4 | 8 contra 1 · los tres tamaños · máximo, 128 · tamaño anterior, 192 |
 | R / N | Repetir exactamente el mismo combate / otro distinto |
 | C | Cómo se marca el bando: círculo, suelo iluminado, contorno o cuerpo teñido |
 | Tu color / Rival | Elegir el color de cada bando |
+| B | Barras de vida: al recibir daño, siempre o una por escuadrón |
 | S | Separación entre bichos: amplia o normal |
 | T | Modelos detallados (la hormiga de Blender), o figuras sencillas |
 | Espacio, rueda del ratón | Pausa, acercar y alejar |

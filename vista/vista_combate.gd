@@ -5,12 +5,19 @@ extends Node3D
 ## Formas de marcar el bando.
 enum Marca { CIRCULO, FOCO, CONTORNO, TENIDO }
 
+## Qué barras de vida se ven. AL_HERIR: en los enjambres, solo la de los bichos heridos.
+enum Vida { AL_HERIR, SIEMPRE, ESCUADRON }
+
+## Ancho y alto en píxeles de la barra de cada bicho, según su escuadrón.
+const BARRAS := {"enjambre": Vector2(24, 5), "grupo": Vector2(40, 6), "solitario": Vector2(84, 9)}
 const SEGUNDOS_CADAVER := 1.6
 const SEGUNDOS_GOLPE := 0.35
 
 var combate: Combate
 var con_huesos := false
 var marca := Marca.CIRCULO
+var barras := Vida.AL_HERIR
+var unidades := {}
 var colores: Array[Color] = [Color("2f8dff"), Color("ff3b30")]
 var triangulos_totales := 0
 
@@ -21,6 +28,8 @@ var _fase := PackedFloat32Array()
 var _anda := PackedFloat32Array()
 var _grupos: Array[Dictionary] = []  # versión ligera: un MultiMesh por tipo y bando
 var _anillos: Array[MultiMesh] = []
+var _barras: Array[MultiMesh] = []
+var _tamano_barra := PackedVector2Array()
 var _figuras: Array[Node3D] = []  # versión con huesos: un nodo por bicho
 var _animadores: Array[AnimationPlayer] = []
 var _ataque_visto := PackedInt32Array()
@@ -36,6 +45,7 @@ func preparar(nuevo: Combate, huesos: bool) -> void:
 	_materiales.clear()
 	_grupos.clear()
 	_anillos.clear()
+	_barras.clear()
 	_figuras.clear()
 	_animadores.clear()
 	combate = nuevo
@@ -57,7 +67,11 @@ func preparar(nuevo: Combate, huesos: bool) -> void:
 		_rumbo[i] = 0.0 if combate.bando[i] == Combate.AZUL else PI
 		_fase[i] = i * 1.7
 		_anda[i] = 0.0
+	_tamano_barra.resize(n)
+	for i in n:
+		_tamano_barra[i] = BARRAS[unidades[combate.escuadrones[combate.escuadron[i]].tipo].escuadron]
 	_crear_anillos()
+	_crear_barras()
 	if huesos:
 		_crear_con_huesos()
 	else:
@@ -73,6 +87,22 @@ func _crear_anillos() -> void:
 			preload("res://vista/foco.gdshader") if marca == Marca.FOCO else preload("res://vista/anillo.gdshader"))
 		var mm := _multimalla(plano, combate.bando.count(lado), false)
 		_anillos.append(mm)
+
+
+func _crear_barras() -> void:
+	for lado in 2:
+		var plano := QuadMesh.new()
+		var material := _nuevo_material(lado, preload("res://vista/barra_vida.gdshader"))
+		material.render_priority = 10
+		plano.material = material
+		_barras.append(_multimalla(plano, combate.bando.count(lado), true))
+
+
+func _barra_visible(i: int) -> bool:
+	if combate.vida[i] <= 0 or barras == Vida.ESCUADRON:
+		return false
+	return barras == Vida.SIEMPRE or combate.vida[i] < combate.vida_maxima[i] \
+		or _tamano_barra[i] != BARRAS.enjambre
 
 
 func _crear_ligeros() -> void:
@@ -244,6 +274,11 @@ func actualizar(delta: float, entre_pasos: float) -> void:
 		var ancho := combate.radio[i] * (4.6 if marca == Marca.FOCO else 2.5) / 1000.0 if vivo else 0.0001
 		_anillos[lado].set_instance_transform(usados[lado],
 			Transform3D(Basis.from_scale(Vector3(ancho, 1, ancho)), sitio + Vector3(0, 0.02 + i * 0.0001, 0)))
+		var tamano := _tamano_barra[i] if _barra_visible(i) else Vector2.ZERO
+		_barras[lado].set_instance_transform(usados[lado],
+			Transform3D(Basis.IDENTITY, sitio + Vector3(0, _alto[i] * 1.12, 0)))
+		_barras[lado].set_instance_custom_data(usados[lado],
+			Color(float(combate.vida[i]) / combate.vida_maxima[i], tamano.x, tamano.y))
 		usados[lado] += 1
 
 	if con_huesos:

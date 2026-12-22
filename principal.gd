@@ -1,9 +1,10 @@
 extends Node3D
-## Prueba técnica: ¿se distinguen 192 bichos y va fluido?
+## Prueba técnica: ¿se distinguen 128 bichos y va fluido?
 
 const SEGUNDOS_PASO := 1.0 / Combate.PASOS_POR_SEGUNDO
 const MARCAS: Array[String] = ["Círculo", "Suelo iluminado", "Contorno", "Cuerpo teñido"]
-const ORDEN: Array[String] = ["duelo", "mezcla", "maximo", "plan_b"]
+const BARRAS: Array[String] = ["al recibir daño", "siempre", "por escuadrón"]
+const ORDEN: Array[String] = ["duelo", "mezcla", "maximo", "antes_192"]
 
 var unidades := DatosJuego.unidades()
 var ejercitos := DatosJuego.ejercitos()
@@ -19,7 +20,7 @@ var camara := Camera3D.new()
 var barras := Barras.new()
 var medidor := Medidor.new()
 var _acumulado := 0.0
-var _zoom := 1.0
+var _zoom := 0.9
 var _ms_combate := 0.0
 var _texto := Label.new()
 var _resultado := Label.new()
@@ -27,6 +28,7 @@ var _botones := VBoxContainer.new()
 var _boton_modelo: Button
 var _botones_marca: Array[Button] = []
 var _boton_separacion: Button
+var _boton_barras: Button
 var _ultimo_texto := 0.0
 
 
@@ -68,6 +70,7 @@ func _crear_mundo() -> void:
 	camara.fov = 38.0
 	add_child(camara)
 	_colocar_camara()
+	vista.unidades = unidades
 	add_child(vista)
 
 
@@ -122,6 +125,8 @@ func _crear_interfaz() -> void:
 	_selector_color(fila, "   Tu color", Combate.AZUL)
 	_selector_color(fila, "Rival", Combate.ROJO)
 	_boton_separacion = _boton(fila, "", _cambiar_separacion)
+	_boton_barras = _boton(fila, "", _cambiar_barras)
+	_cambiar_barras(0)
 
 	medidor.terminado.connect(_al_terminar_medicion)
 	add_child(medidor)
@@ -208,13 +213,22 @@ func _marcar(cual: int) -> void:
 	empezar()
 
 
+## Sin reiniciar, para comparar sobre el mismo momento del combate.
+func _cambiar_barras(cual := (vista.barras + 1) % BARRAS.size()) -> void:
+	vista.barras = cual as VistaCombate.Vida
+	_boton_barras.text = "B · Vida: " + BARRAS[cual]
+	if vista.combate != null:
+		vista.actualizar(0.0, clampf(_acumulado / SEGUNDOS_PASO, 0.0, 1.0))
+
+
 func _cambiar_separacion() -> void:
 	separados = not separados
 	empezar()
 
 
-## La usa el medidor: 192 bichos que pelean sin morir.
-func preparar_medicion(huesos: bool) -> void:
+## La usa el medidor: 128 bichos que pelean sin morir.
+func preparar_medicion(huesos: bool, vida: VistaCombate.Vida) -> void:
+	_cambiar_barras(vida)
 	escenario = "maximo"
 	con_huesos = huesos
 	_iniciar(true)
@@ -227,6 +241,7 @@ func medir() -> void:
 
 func _al_terminar_medicion() -> void:
 	_botones.visible = true
+	_cambiar_barras(VistaCombate.Vida.AL_HERIR)
 	con_huesos = true
 	empezar()
 
@@ -286,5 +301,7 @@ func _unhandled_input(evento: InputEvent) -> void:
 				_marcar((marca + 1) % MARCAS.size())
 			KEY_S:
 				_cambiar_separacion()
+			KEY_B:
+				_cambiar_barras()
 			KEY_M:
 				medir()

@@ -1,6 +1,6 @@
 {
   "duelo": {
-    "nombre": "12 contra 1",
+    "nombre": "8 contra 1",
     "azul": [
       ["hormiga_obrera", 3, 0]
     ],
@@ -20,7 +20,7 @@
     ]
   },
   "maximo": {
-    "nombre": "Máximo: 192",
+    "nombre": "Máximo: 128",
     "azul": [
       ["hormiga_obrera", 0, 0], ["hormiga_obrera", 2, 0], ["hormiga_obrera", 4, 0], ["hormiga_obrera", 6, 0],
       ["hormiga_obrera", 0, 2], ["hormiga_obrera", 2, 2], ["hormiga_obrera", 4, 2], ["hormiga_obrera", 6, 2]
@@ -30,15 +30,15 @@
       ["hormiga_obrera", 0, 2], ["hormiga_obrera", 2, 2], ["hormiga_obrera", 4, 2], ["hormiga_obrera", 6, 2]
     ]
   },
-  "plan_b": {
-    "nombre": "Plan B: 128",
+  "antes_192": {
+    "nombre": "Antes: 192",
     "azul": [
-      ["hormiga_obrera_8", 0, 0], ["hormiga_obrera_8", 2, 0], ["hormiga_obrera_8", 4, 0], ["hormiga_obrera_8", 6, 0],
-      ["hormiga_obrera_8", 0, 2], ["hormiga_obrera_8", 2, 2], ["hormiga_obrera_8", 4, 2], ["hormiga_obrera_8", 6, 2]
+      ["hormiga_obrera_12", 0, 0], ["hormiga_obrera_12", 2, 0], ["hormiga_obrera_12", 4, 0], ["hormiga_obrera_12", 6, 0],
+      ["hormiga_obrera_12", 0, 2], ["hormiga_obrera_12", 2, 2], ["hormiga_obrera_12", 4, 2], ["hormiga_obrera_12", 6, 2]
     ],
     "rojo": [
-      ["hormiga_obrera_8", 0, 0], ["hormiga_obrera_8", 2, 0], ["hormiga_obrera_8", 4, 0], ["hormiga_obrera_8", 6, 0],
-      ["hormiga_obrera_8", 0, 2], ["hormiga_obrera_8", 2, 2], ["hormiga_obrera_8", 4, 2], ["hormiga_obrera_8", 6, 2]
+      ["hormiga_obrera_12", 0, 0], ["hormiga_obrera_12", 2, 0], ["hormiga_obrera_12", 4, 0], ["hormiga_obrera_12", 6, 0],
+      ["hormiga_obrera_12", 0, 2], ["hormiga_obrera_12", 2, 2], ["hormiga_obrera_12", 4, 2], ["hormiga_obrera_12", 6, 2]
     ]
   }
 }

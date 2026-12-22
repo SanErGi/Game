@@ -13,7 +13,11 @@ func _initialize() -> void:
 	for elegido in OS.get_cmdline_user_args():
 		ejercitos = {elegido: ejercitos[elegido]}
 
-	_comprobar(Combate.new(unidades, m.azul, m.rojo, 1).cantidad == 192, "el escenario máximo tiene 192 bichos")
+	_comprobar(Combate.new(unidades, m.azul, m.rojo, 1).cantidad == 128, "el escenario máximo tiene 128 bichos")
+	for tipo: String in unidades:
+		var esperado: int = {"enjambre": 8, "grupo": 3, "solitario": 1}[unidades[tipo].escuadron]
+		if tipo != "hormiga_obrera_12":
+			_comprobar(unidades[tipo].bichos == esperado, "%s: %d por escuadrón" % [tipo, esperado])
 
 	for nombre: String in ejercitos:
 		for amplia: bool in [false, true]:
@@ -28,7 +32,7 @@ func _initialize() -> void:
 	quieto.sin_bajas = true
 	for n in 600:
 		quieto.avanzar()
-	_comprobar(quieto.vivos[0] + quieto.vivos[1] == 192, "sin bajas: siguen los 192 tras 30 s")
+	_comprobar(quieto.vivos[0] + quieto.vivos[1] == 128, "sin bajas: siguen los 128 tras 30 s")
 
 	print("TODO BIEN" if _fallos == 0 else "%d FALLOS" % _fallos)
 	quit(1 if _fallos else 0)
