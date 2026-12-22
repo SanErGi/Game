@@ -1,0 +1,27 @@
+{
+  "hormiga_obrera": {
+    "nombre": "Hormiga obrera", "escuadron": "enjambre",
+    "bichos": 12, "por_fila": 4, "separacion": 480,
+    "vida": 60, "dano": 9, "alcance": 150, "espera": 16, "velocidad": 130, "radio": 230, "area": 0
+  },
+  "hormiga_obrera_8": {
+    "nombre": "Hormiga obrera (8)", "escuadron": "enjambre",
+    "bichos": 8, "por_fila": 4, "separacion": 480,
+    "vida": 90, "dano": 13, "alcance": 150, "espera": 16, "velocidad": 130, "radio": 230, "area": 0
+  },
+  "hormiga_soldado": {
+    "nombre": "Hormiga soldado", "escuadron": "grupo",
+    "bichos": 4, "por_fila": 2, "separacion": 900,
+    "vida": 260, "dano": 16, "alcance": 200, "espera": 22, "velocidad": 95, "radio": 360, "area": 0
+  },
+  "arana_saltarina": {
+    "nombre": "Araña saltarina", "escuadron": "grupo",
+    "bichos": 5, "por_fila": 3, "separacion": 720,
+    "vida": 140, "dano": 24, "alcance": 200, "espera": 18, "velocidad": 150, "radio": 320, "area": 0
+  },
+  "escarabajo_rinoceronte": {
+    "nombre": "Escarabajo rinoceronte", "escuadron": "solitario",
+    "bichos": 1, "por_fila": 1, "separacion": 0,
+    "vida": 620, "dano": 32, "alcance": 350, "espera": 32, "velocidad": 80, "radio": 800, "area": 700
+  }
+}
