@@ -6,7 +6,7 @@ extends RefCounted
 
 const ALTO_DE_TRABAJO := 2.0
 ## Unidades por segundo que recorre "andar" a velocidad 1, para que los pies no patinen.
-const PASO_POR_SEGUNDO := 2.2
+const PASO_POR_SEGUNDO := 2.5
 const EN_BUCLE: Array[String] = ["esperar", "andar"]
 const COMPARTIDOS := {"hormiga_obrera_12": "hormiga_obrera"}
 
