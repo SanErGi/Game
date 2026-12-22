@@ -16,31 +16,13 @@ func _initialize() -> void:
 	_comprobar(Combate.new(unidades, m.azul, m.rojo, 1).cantidad == 192, "el escenario máximo tiene 192 bichos")
 
 	for nombre: String in ejercitos:
+		for amplia: bool in [false, true]:
+			_probar(unidades, ejercitos[nombre], nombre, amplia)
+
+	for nombre: String in ejercitos:
 		var a := _huellas(unidades, ejercitos[nombre], 7)
 		_comprobar(a == _huellas(unidades, ejercitos[nombre], 7), "%s: misma semilla, mismo combate paso a paso" % nombre)
 		_comprobar(a != _huellas(unidades, ejercitos[nombre], 8), "%s: otra semilla cambia el combate" % nombre)
-
-	for nombre: String in ejercitos:
-		var cuenta := [0, 0, 0]
-		var segundos: Array[float] = []
-		var coste := 0
-		var pasos := 0
-		for semilla in range(1, 41):
-			var c := Combate.new(unidades, ejercitos[nombre].azul, ejercitos[nombre].rojo, semilla)
-			var t := Time.get_ticks_usec()
-			while c.ganador == Combate.EN_CURSO:
-				c.avanzar()
-			coste += Time.get_ticks_usec() - t
-			pasos += c.paso
-			cuenta[c.ganador] += 1
-			segundos.append(float(c.paso) / Combate.PASOS_POR_SEGUNDO)
-		segundos.sort()
-		print("  %s: azul %d, rojo %d, empate %d; dura %.0f-%.0f s; %.2f ms por paso" % [
-			nombre, cuenta[0], cuenta[1], cuenta[2], segundos[0], segundos[-1], coste / 1000.0 / pasos])
-		_comprobar(segundos[-1] < 45.0, "%s: ningún combate pasa de 45 s" % nombre)
-		if ejercitos[nombre].azul == ejercitos[nombre].rojo:
-			# Con ejércitos iguales, 40 combates repartidos por azar caen entre 10 y 30 (más de 3 sigmas).
-			_comprobar(cuenta[0] >= 10 and cuenta[0] <= 30, "%s: ejércitos iguales, ningún bando con ventaja" % nombre)
 
 	var quieto := Combate.new(unidades, m.azul, m.rojo, 1)
 	quieto.sin_bajas = true
@@ -50,6 +32,32 @@ func _initialize() -> void:
 
 	print("TODO BIEN" if _fallos == 0 else "%d FALLOS" % _fallos)
 	quit(1 if _fallos else 0)
+
+
+func _probar(unidades: Dictionary, e: Dictionary, nombre: String, amplia: bool) -> void:
+	var titulo := nombre + (" (separación amplia)" if amplia else "")
+	var cuenta := [0, 0, 0]
+	var segundos: Array[float] = []
+	var coste := 0
+	var pasos := 0
+	for semilla in range(1, 41):
+		var c := Combate.new(unidades, e.azul, e.rojo, semilla)
+		if amplia:
+			c.separar_mas()
+		var t := Time.get_ticks_usec()
+		while c.ganador == Combate.EN_CURSO:
+			c.avanzar()
+		coste += Time.get_ticks_usec() - t
+		pasos += c.paso
+		cuenta[c.ganador] += 1
+		segundos.append(float(c.paso) / Combate.PASOS_POR_SEGUNDO)
+	segundos.sort()
+	print("  %s: azul %d, rojo %d, empate %d; dura %.0f-%.0f s; %.2f ms por paso" % [
+		titulo, cuenta[0], cuenta[1], cuenta[2], segundos[0], segundos[-1], coste / 1000.0 / pasos])
+	_comprobar(segundos[-1] < 45.0, "%s: ningún combate pasa de 45 s" % titulo)
+	if e.azul == e.rojo:
+		# Con ejércitos iguales, 40 combates repartidos por azar caen entre 10 y 30 (más de 3 sigmas).
+		_comprobar(cuenta[0] >= 10 and cuenta[0] <= 30, "%s: ejércitos iguales, ningún bando con ventaja" % titulo)
 
 
 func _huellas(unidades: Dictionary, e: Dictionary, semilla: int) -> Array[int]:

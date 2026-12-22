@@ -17,9 +17,10 @@ const FILAS := 4
 const LIMITE_X := COLUMNAS * CASILLA / 2
 const LIMITE_Y := FILAS * CASILLA
 const PASOS_ENTRE_BUSQUEDAS := 8
-const CELDA := 1700
-const CELDAS_X := 11
-const CELDAS_Y := 11
+# Mayor que la distancia máxima a la que dos cuerpos se apartan (dos rinocerontes con hueco amplio).
+const CELDA := 2200
+const CELDAS_X := 8
+const CELDAS_Y := 8
 
 const AZUL := 0
 const ROJO := 1
@@ -31,6 +32,9 @@ var ganador := EN_CURSO
 var cantidad := 0
 ## Para medir el rendimiento sin que baje el número de bichos.
 var sin_bajas := false
+## Hueco extra, en milímetros, entre compañeros del mismo escuadrón y de escuadrones distintos.
+var hueco_escuadron := 0
+var hueco_bando := 0
 
 # Un elemento por bicho.
 var bando := PackedInt32Array()
@@ -68,9 +72,14 @@ func _init(unidades: Dictionary, azul: Array, rojo: Array, semilla: int) -> void
 	y_antes = y.duplicate()
 
 
+func separar_mas() -> void:
+	hueco_escuadron = 380
+	hueco_bando = 600
+
+
 func _desplegar(unidades: Dictionary, lado: int, tipo: String, columna: int, fila: int) -> void:
 	var u: Dictionary = unidades[tipo]
-	var centro_x := columna * CASILLA + CASILLA / 2 - LIMITE_X
+	var centro_x: int = columna * CASILLA + u.ancho * CASILLA / 2 - LIMITE_X
 	var centro_y := fila * CASILLA + CASILLA / 2
 	var por_fila: int = u.por_fila
 	var filas: int = (u.bichos + por_fila - 1) / por_fila
@@ -141,6 +150,9 @@ func avanzar() -> void:
 			_listo_en[i] = paso + _espera[i]
 			paso_ataque[i] = paso
 
+		var avance_x := mx
+		var avance_y := my
+		var cede := false
 		# Los cuerpos se apartan entre sí. Un bicho grande empuja más de lo que le empujan.
 		var cx := _celda(x[i], CELDAS_X)
 		var cy := _celda(y[i], CELDAS_Y)
@@ -152,6 +164,8 @@ func avanzar() -> void:
 					var sx := x[i] - x[j]
 					var sy := y[i] - y[j]
 					var minimo := radio[i] + radio[j]
+					if bando[i] == bando[j]:
+						minimo += hueco_escuadron if escuadron[i] == escuadron[j] else hueco_bando
 					var d2 := sx * sx + sy * sy
 					if d2 >= minimo * minimo:
 						continue
@@ -159,15 +173,21 @@ func avanzar() -> void:
 						sx = 1 if i > j else -1
 						d2 = 1
 					var d := maxi(1, int(sqrt(float(d2))))
-					var empuje := (minimo - d) * radio[j] / minimo
+					var empuje := (minimo - d) * radio[j] / (radio[i] + radio[j])
 					mx += sx * empuje / d
 					my += sy * empuje / d
 					# Si estorba justo delante, rodearlo en vez de empujar de frente.
 					if hueco > _alcance[i] and -(sx * dx + sy * dy) * 2 > d * distancia:
+						# Con hueco amplio, además espera su turno detrás en vez de apretar.
+						if hueco_escuadron > 0 and bando[i] == bando[j]:
+							cede = true
 						var lado := 1 if (sx * dy - sy * dx) > 0 or (sx * dy == sy * dx and i % 2 == 0) else -1
 						mx += lado * dy * _velocidad[i] / distancia / 2
 						my -= lado * dx * _velocidad[i] / distancia / 2
 
+		if cede:
+			mx -= avance_x
+			my -= avance_y
 		var tope := _velocidad[i] * 3 / 2
 		var m := int(sqrt(float(mx * mx + my * my)))
 		if m > tope:

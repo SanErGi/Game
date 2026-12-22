@@ -1,40 +1,44 @@
 {
   "duelo": {
     "nombre": "12 contra 1",
-    "azul": [["hormiga_obrera", 3, 0]],
-    "rojo": [["escarabajo_rinoceronte", 4, 0]]
+    "azul": [
+      ["hormiga_obrera", 3, 0]
+    ],
+    "rojo": [
+      ["escarabajo_rinoceronte", 4, 0]
+    ]
   },
   "mezcla": {
     "nombre": "Los tres tamaños",
     "azul": [
-      ["hormiga_obrera", 1, 0], ["hormiga_soldado", 3, 0], ["escarabajo_rinoceronte", 4, 0], ["hormiga_obrera", 6, 0],
-      ["arana_saltarina", 0, 1], ["hormiga_obrera", 3, 2], ["arana_saltarina", 5, 2], ["hormiga_soldado", 7, 1]
+      ["hormiga_obrera", 0, 0], ["hormiga_soldado", 2, 0], ["escarabajo_rinoceronte", 4, 0], ["hormiga_obrera", 6, 0],
+      ["arana_saltarina", 1, 1], ["hormiga_soldado", 5, 1], ["hormiga_obrera", 2, 2], ["arana_saltarina", 6, 2]
     ],
     "rojo": [
-      ["hormiga_obrera", 1, 0], ["hormiga_soldado", 3, 0], ["escarabajo_rinoceronte", 4, 0], ["hormiga_obrera", 6, 0],
-      ["arana_saltarina", 0, 1], ["hormiga_obrera", 3, 2], ["arana_saltarina", 5, 2], ["hormiga_soldado", 7, 1]
+      ["hormiga_obrera", 0, 0], ["hormiga_soldado", 2, 0], ["escarabajo_rinoceronte", 4, 0], ["hormiga_obrera", 6, 0],
+      ["arana_saltarina", 1, 1], ["hormiga_soldado", 5, 1], ["hormiga_obrera", 2, 2], ["arana_saltarina", 6, 2]
     ]
   },
   "maximo": {
     "nombre": "Máximo: 192",
     "azul": [
-      ["hormiga_obrera", 0, 0], ["hormiga_obrera", 2, 0], ["hormiga_obrera", 5, 0], ["hormiga_obrera", 7, 0],
-      ["hormiga_obrera", 1, 1], ["hormiga_obrera", 3, 1], ["hormiga_obrera", 4, 1], ["hormiga_obrera", 6, 1]
+      ["hormiga_obrera", 0, 0], ["hormiga_obrera", 2, 0], ["hormiga_obrera", 4, 0], ["hormiga_obrera", 6, 0],
+      ["hormiga_obrera", 0, 2], ["hormiga_obrera", 2, 2], ["hormiga_obrera", 4, 2], ["hormiga_obrera", 6, 2]
     ],
     "rojo": [
-      ["hormiga_obrera", 0, 0], ["hormiga_obrera", 2, 0], ["hormiga_obrera", 5, 0], ["hormiga_obrera", 7, 0],
-      ["hormiga_obrera", 1, 1], ["hormiga_obrera", 3, 1], ["hormiga_obrera", 4, 1], ["hormiga_obrera", 6, 1]
+      ["hormiga_obrera", 0, 0], ["hormiga_obrera", 2, 0], ["hormiga_obrera", 4, 0], ["hormiga_obrera", 6, 0],
+      ["hormiga_obrera", 0, 2], ["hormiga_obrera", 2, 2], ["hormiga_obrera", 4, 2], ["hormiga_obrera", 6, 2]
     ]
   },
   "plan_b": {
     "nombre": "Plan B: 128",
     "azul": [
-      ["hormiga_obrera_8", 0, 0], ["hormiga_obrera_8", 2, 0], ["hormiga_obrera_8", 5, 0], ["hormiga_obrera_8", 7, 0],
-      ["hormiga_obrera_8", 1, 1], ["hormiga_obrera_8", 3, 1], ["hormiga_obrera_8", 4, 1], ["hormiga_obrera_8", 6, 1]
+      ["hormiga_obrera_8", 0, 0], ["hormiga_obrera_8", 2, 0], ["hormiga_obrera_8", 4, 0], ["hormiga_obrera_8", 6, 0],
+      ["hormiga_obrera_8", 0, 2], ["hormiga_obrera_8", 2, 2], ["hormiga_obrera_8", 4, 2], ["hormiga_obrera_8", 6, 2]
     ],
     "rojo": [
-      ["hormiga_obrera_8", 0, 0], ["hormiga_obrera_8", 2, 0], ["hormiga_obrera_8", 5, 0], ["hormiga_obrera_8", 7, 0],
-      ["hormiga_obrera_8", 1, 1], ["hormiga_obrera_8", 3, 1], ["hormiga_obrera_8", 4, 1], ["hormiga_obrera_8", 6, 1]
+      ["hormiga_obrera_8", 0, 0], ["hormiga_obrera_8", 2, 0], ["hormiga_obrera_8", 4, 0], ["hormiga_obrera_8", 6, 0],
+      ["hormiga_obrera_8", 0, 2], ["hormiga_obrera_8", 2, 2], ["hormiga_obrera_8", 4, 2], ["hormiga_obrera_8", 6, 2]
     ]
   }
 }

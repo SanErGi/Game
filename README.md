@@ -14,7 +14,9 @@ Hasta 192 bichos provisionales peleando en 3D, para contestar dos preguntas ante
 |---|---|
 | 1, 2, 3, 4 | 12 contra 1 · los tres tamaños · máximo, 192 · plan B, 128 |
 | R / N | Repetir exactamente el mismo combate / otro distinto |
-| C | Bando: cuerpo teñido, o colores naturales con círculo y borde |
+| C | Cómo se marca el bando: círculo, suelo iluminado, contorno o cuerpo teñido |
+| Tu color / Rival | Elegir el color de cada bando |
+| S | Separación entre bichos: amplia o normal |
 | T | Modelos ligeros, o pesados con esqueleto |
 | Espacio, rueda del ratón | Pausa, acercar y alejar |
 | M | Medir el PC (unos 40 segundos). Copia el resultado para pegarlo en el chat |

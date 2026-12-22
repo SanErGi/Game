@@ -24,7 +24,7 @@ func _draw() -> void:
 		var caja := Rect2(sitio - Vector2(32, 10), Vector2(64, 8))
 		draw_rect(caja.grow(2), Color(0, 0, 0, 0.75))
 		var lleno := Rect2(caja.position, Vector2(caja.size.x * vida / datos.vida_total, caja.size.y))
-		draw_rect(lleno, VistaCombate.COLORES[datos.bando].lightened(0.15))
+		draw_rect(lleno, vista.colores[datos.bando].lightened(0.15))
 		if datos.bichos > 1:
 			var vivos := 0
 			for i in range(datos.primero, datos.primero + datos.bichos):

@@ -2,15 +2,19 @@ class_name VistaCombate
 extends Node3D
 ## Dibuja un Combate. Solo lee de él; nunca lo modifica.
 
-const COLORES: Array[Color] = [Color("2f8dff"), Color("ff3b30")]
+## Formas de marcar el bando.
+enum Marca { CIRCULO, FOCO, CONTORNO, TENIDO }
+
 const SEGUNDOS_CADAVER := 1.2
 const SEGUNDOS_GOLPE := 0.35
 
 var combate: Combate
 var con_huesos := false
-var tinte := 0.0
+var marca := Marca.CIRCULO
+var colores: Array[Color] = [Color("2f8dff"), Color("ff3b30")]
 var triangulos_totales := 0
 
+var _materiales: Array[Dictionary] = []  # {material, bando}, para cambiar el color sin reiniciar
 var _alto := PackedFloat32Array()
 var _rumbo := PackedFloat32Array()
 var _fase := PackedFloat32Array()
@@ -25,6 +29,7 @@ func preparar(nuevo: Combate, huesos: bool) -> void:
 	for hijo in get_children():
 		remove_child(hijo)
 		hijo.queue_free()
+	_materiales.clear()
 	_grupos.clear()
 	_anillos.clear()
 	_figuras.clear()
@@ -54,10 +59,8 @@ func _crear_anillos() -> void:
 	for lado in 2:
 		var plano := PlaneMesh.new()
 		plano.size = Vector2.ONE
-		var material := ShaderMaterial.new()
-		material.shader = preload("res://vista/anillo.gdshader")
-		material.set_shader_parameter("color_bando", COLORES[lado])
-		plano.material = material
+		plano.material = _nuevo_material(lado,
+			preload("res://vista/foco.gdshader") if marca == Marca.FOCO else preload("res://vista/anillo.gdshader"))
 		var mm := _multimalla(plano, combate.bando.count(lado), false)
 		_anillos.append(mm)
 
@@ -74,7 +77,8 @@ func _crear_ligeros() -> void:
 		var malla := Figuras.ligera(grupo.tipo)
 		var mm := _multimalla(malla, grupo.bichos.size(), true)
 		var nodo: MultiMeshInstance3D = get_child(-1)
-		nodo.material_override = _material(grupo.bando, preload("res://vista/bicho.gdshader"))
+		nodo.material_override = _material_cuerpo(grupo.bando,
+			preload("res://vista/bicho.gdshader"), preload("res://vista/contorno.gdshader"))
 		triangulos_totales += Figuras.triangulos(malla) * grupo.bichos.size()
 		grupo.multimalla = mm
 		_grupos.append(grupo)
@@ -83,7 +87,8 @@ func _crear_ligeros() -> void:
 func _crear_con_huesos() -> void:
 	var materiales: Array[ShaderMaterial] = []
 	for lado in 2:
-		materiales.append(_material(lado, preload("res://vista/bicho_huesos.gdshader")))
+		materiales.append(_material_cuerpo(lado,
+			preload("res://vista/bicho_huesos.gdshader"), preload("res://vista/contorno_huesos.gdshader")))
 	var animaciones := Animaciones.crear()
 	for i in combate.cantidad:
 		var malla := Figuras.con_huesos(combate.escuadrones[combate.escuadron[i]].tipo)
@@ -128,12 +133,28 @@ func _multimalla(malla: Mesh, cuantos: int, con_datos: bool) -> MultiMesh:
 	return mm
 
 
-func _material(lado: int, sombreador: Shader) -> ShaderMaterial:
+func _nuevo_material(lado: int, sombreador: Shader) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = sombreador
-	material.set_shader_parameter("color_bando", COLORES[lado])
-	material.set_shader_parameter("tinte", tinte)
+	material.set_shader_parameter("color_bando", colores[lado])
+	_materiales.append({"material": material, "bando": lado})
 	return material
+
+
+func _material_cuerpo(lado: int, sombreador: Shader, contorno: Shader) -> ShaderMaterial:
+	var material := _nuevo_material(lado, sombreador)
+	material.set_shader_parameter("tinte", 0.6 if marca == Marca.TENIDO else 0.0)
+	material.set_shader_parameter("foco", 0.55 if marca == Marca.FOCO else 0.0)
+	if marca == Marca.CONTORNO:
+		material.next_pass = _nuevo_material(lado, contorno)
+	return material
+
+
+func cambiar_color(lado: int, color: Color) -> void:
+	colores[lado] = color
+	for m in _materiales:
+		if m.bando == lado:
+			m.material.set_shader_parameter("color_bando", color)
 
 
 ## entre_pasos (0-1): cuánto falta para el siguiente paso del combate, para que el movimiento sea suave.
@@ -175,7 +196,7 @@ func actualizar(delta: float, entre_pasos: float) -> void:
 		transformadas[i] = Transform3D(base.scaled(Vector3.ONE * maxf(escala, 0.0001)), sitio)
 
 		var lado := combate.bando[i]
-		var ancho := combate.radio[i] * 2.5 / 1000.0 if vivo else 0.0001
+		var ancho := combate.radio[i] * (4.6 if marca == Marca.FOCO else 2.5) / 1000.0 if vivo else 0.0001
 		_anillos[lado].set_instance_transform(usados[lado],
 			Transform3D(Basis.from_scale(Vector3(ancho, 1, ancho)), sitio + Vector3(0, 0.02 + i * 0.0001, 0)))
 		usados[lado] += 1

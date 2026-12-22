@@ -51,7 +51,8 @@ func empezar(principal: Node) -> void:
 	_vsync = DisplayServer.window_get_vsync_mode()
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	var ventana := DisplayServer.window_get_size()
-	informe = "MEDICIÓN: 192 bichos peleando sin bajas\n%s\n%s\n%d x %d · %s\n" % [
+	informe = "MEDICIÓN (versión 2, bando: %s): 192 bichos peleando sin bajas\n%s\n%s\n%d x %d · %s\n" % [
+		principal.MARCAS[principal.marca],
 		RenderingServer.get_video_adapter_name(), OS.get_processor_name(),
 		ventana.x, ventana.y, RenderingServer.get_current_rendering_driver_name()]
 	_iniciar_fase(0)

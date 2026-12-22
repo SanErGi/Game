@@ -3,7 +3,7 @@ extends RefCounted
 ## Lee las unidades y los ejércitos de /datos. Los números se cambian allí, no en el código.
 
 const CAMPOS_ENTEROS: Array[String] = [
-	"bichos", "por_fila", "separacion", "vida", "dano",
+	"bichos", "por_fila", "ancho", "separacion", "vida", "dano",
 	"alcance", "espera", "velocidad", "radio", "area",
 ]
 
