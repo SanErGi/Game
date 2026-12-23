@@ -38,7 +38,7 @@ Aros sobre los bichos: amarillo, inmovilizado; verde, envenenado; morado, pega m
 
 ## Qué falta
 
-- La hormiga obrera, la libélula y el escarabajo rinoceronte usan su modelo de Blender. Las otras siete son figuras provisionales.
+- La hormiga obrera, la libélula, el escarabajo rinoceronte, el escorpión y la mantis usan su modelo de Blender. Las otras cinco son figuras provisionales.
 - No hay sonido, música ni guardado de la partida.
 - La IA no compra ni se adapta: son 12 ejércitos fijos.
 - El equilibrio se ha ajustado con un jugador automático, no con personas.
