@@ -39,6 +39,7 @@ var color_rival := ColorPickerButton.new()
 var marca := OptionButton.new()
 var vida := OptionButton.new()
 var detallados := CheckButton.new()
+var plantas := CheckButton.new()
 
 var _raiz := Control.new()
 var _marcador := RichTextLabel.new()
@@ -291,9 +292,12 @@ func _crear_opciones() -> void:
 	rejilla.add_child(vida)
 	_etiqueta(rejilla, "Bichos detallados")
 	rejilla.add_child(detallados)
+	_etiqueta(rejilla, "Hierba y flores")
+	rejilla.add_child(plantas)
 	marca.item_selected.connect(func(_n: int) -> void: opcion_cambiada.emit())
 	vida.item_selected.connect(func(_n: int) -> void: opcion_cambiada.emit())
 	detallados.toggled.connect(func(_si: bool) -> void: opcion_cambiada.emit())
+	plantas.toggled.connect(func(_si: bool) -> void: opcion_cambiada.emit())
 	_boton(rejilla, "Medir mi PC (cierra la partida)", func() -> void: medir.emit())
 	_boton(rejilla, "Empezar de nuevo", func() -> void:
 		_opciones.visible = false
