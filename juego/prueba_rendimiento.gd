@@ -4,7 +4,7 @@ extends Node3D
 const SEGUNDOS_PASO := 1.0 / Combate.PASOS_POR_SEGUNDO
 const MARCAS: Array[String] = ["Círculo", "Suelo iluminado", "Contorno", "Cuerpo teñido"]
 const BARRAS: Array[String] = ["al recibir daño", "siempre", "por escuadrón"]
-const ORDEN: Array[String] = ["duelo", "mezcla", "maximo", "antes_192"]
+const ORDEN: Array[String] = ["duelo", "mezcla", "maximo"]
 
 var unidades := DatosJuego.unidades()
 var ejercitos := DatosJuego.ejercitos()
@@ -40,33 +40,7 @@ func _ready() -> void:
 
 
 func _crear_mundo() -> void:
-	var suelo := MeshInstance3D.new()
-	var plano := PlaneMesh.new()
-	plano.size = Vector2(60, 60)
-	suelo.mesh = plano
-	var material := ShaderMaterial.new()
-	material.shader = preload("res://vista/suelo.gdshader")
-	suelo.material_override = material
-	add_child(suelo)
-
-	var sol := DirectionalLight3D.new()
-	sol.rotation_degrees = Vector3(-55, -35, 0)
-	sol.light_energy = 1.5
-	sol.light_color = Color("fff1dc")
-	sol.shadow_enabled = true
-	sol.directional_shadow_max_distance = 45.0
-	add_child(sol)
-
-	var entorno := WorldEnvironment.new()
-	entorno.environment = Environment.new()
-	entorno.environment.background_mode = Environment.BG_COLOR
-	entorno.environment.background_color = Color("14161a")
-	entorno.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	entorno.environment.ambient_light_color = Color("a9b8d0")
-	entorno.environment.ambient_light_energy = 0.7
-	entorno.environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	add_child(entorno)
-
+	Escenario.montar(self)
 	camara.fov = 38.0
 	add_child(camara)
 	_colocar_camara()
@@ -115,6 +89,7 @@ func _crear_interfaz() -> void:
 	_boton(fila, "Espacio · Pausa", _pausar)
 	_boton_modelo = _boton(fila, "", _cambiar_modelo)
 	_boton(fila, "M · MEDIR MI PC", medir)
+	_boton(fila, "Esc · Volver al juego", _volver)
 
 	fila = _fila()
 	_etiqueta(fila, "C · Bando:")
@@ -239,6 +214,10 @@ func medir() -> void:
 	medidor.empezar(self)
 
 
+func _volver() -> void:
+	get_tree().change_scene_to_file("res://juego/juego.tscn")
+
+
 func _al_terminar_medicion() -> void:
 	_botones.visible = true
 	_cambiar_barras(VistaCombate.Vida.AL_HERIR)
@@ -287,7 +266,7 @@ func _unhandled_input(evento: InputEvent) -> void:
 		_colocar_camara()
 	if evento is InputEventKey and evento.pressed and not evento.echo:
 		match evento.keycode:
-			KEY_1, KEY_2, KEY_3, KEY_4:
+			KEY_1, KEY_2, KEY_3:
 				_elegir(ORDEN[evento.keycode - KEY_1])
 			KEY_R:
 				empezar()
@@ -305,3 +284,5 @@ func _unhandled_input(evento: InputEvent) -> void:
 				_cambiar_barras()
 			KEY_M:
 				medir()
+			KEY_ESCAPE:
+				_volver()

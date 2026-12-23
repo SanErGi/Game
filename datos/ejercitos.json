@@ -12,11 +12,11 @@
     "nombre": "Los tres tamaños",
     "azul": [
       ["hormiga_obrera", 0, 0], ["hormiga_soldado", 2, 0], ["escarabajo_rinoceronte", 4, 0], ["hormiga_obrera", 6, 0],
-      ["arana_saltarina", 1, 1], ["hormiga_soldado", 5, 1], ["hormiga_obrera", 2, 2], ["arana_saltarina", 6, 2]
+      ["arana_tejedora", 1, 1], ["hormiga_soldado", 5, 1], ["hormiga_obrera", 2, 2], ["arana_tejedora", 6, 2]
     ],
     "rojo": [
       ["hormiga_obrera", 0, 0], ["hormiga_soldado", 2, 0], ["escarabajo_rinoceronte", 4, 0], ["hormiga_obrera", 6, 0],
-      ["arana_saltarina", 1, 1], ["hormiga_soldado", 5, 1], ["hormiga_obrera", 2, 2], ["arana_saltarina", 6, 2]
+      ["arana_tejedora", 1, 1], ["hormiga_soldado", 5, 1], ["hormiga_obrera", 2, 2], ["arana_tejedora", 6, 2]
     ]
   },
   "maximo": {
@@ -28,17 +28,6 @@
     "rojo": [
       ["hormiga_obrera", 0, 0], ["hormiga_obrera", 2, 0], ["hormiga_obrera", 4, 0], ["hormiga_obrera", 6, 0],
       ["hormiga_obrera", 0, 2], ["hormiga_obrera", 2, 2], ["hormiga_obrera", 4, 2], ["hormiga_obrera", 6, 2]
-    ]
-  },
-  "antes_192": {
-    "nombre": "Antes: 192",
-    "azul": [
-      ["hormiga_obrera_12", 0, 0], ["hormiga_obrera_12", 2, 0], ["hormiga_obrera_12", 4, 0], ["hormiga_obrera_12", 6, 0],
-      ["hormiga_obrera_12", 0, 2], ["hormiga_obrera_12", 2, 2], ["hormiga_obrera_12", 4, 2], ["hormiga_obrera_12", 6, 2]
-    ],
-    "rojo": [
-      ["hormiga_obrera_12", 0, 0], ["hormiga_obrera_12", 2, 0], ["hormiga_obrera_12", 4, 0], ["hormiga_obrera_12", 6, 0],
-      ["hormiga_obrera_12", 0, 2], ["hormiga_obrera_12", 2, 2], ["hormiga_obrera_12", 4, 2], ["hormiga_obrera_12", 6, 2]
     ]
   }
 }

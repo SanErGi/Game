@@ -16,8 +16,7 @@ func _initialize() -> void:
 	_comprobar(Combate.new(unidades, m.azul, m.rojo, 1).cantidad == 128, "el escenario máximo tiene 128 bichos")
 	for tipo: String in unidades:
 		var esperado: int = {"enjambre": 8, "grupo": 3, "solitario": 1}[unidades[tipo].escuadron]
-		if tipo != "hormiga_obrera_12":
-			_comprobar(unidades[tipo].bichos == esperado, "%s: %d por escuadrón" % [tipo, esperado])
+		_comprobar(unidades[tipo].bichos == esperado, "%s: %d por escuadrón" % [tipo, esperado])
 
 	for nombre: String in ejercitos:
 		for amplia: bool in [false, true]:

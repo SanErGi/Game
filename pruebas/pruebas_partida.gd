@@ -1,0 +1,169 @@
+extends SceneTree
+## Pruebas de la tienda, el tablero, las sinergias y las habilidades, sin ventana:
+##   godot --headless --path . --script res://pruebas/pruebas_partida.gd
+
+var _fallos := 0
+
+
+func _initialize() -> void:
+	_tienda()
+	_tablero()
+	_rondas()
+	_sinergias()
+	_habilidades()
+	_ejercitos_iguales()
+	print("TODO BIEN" if _fallos == 0 else "%d FALLOS" % _fallos)
+	quit(1 if _fallos else 0)
+
+
+func _con_oferta(p: Partida, tipo: String) -> String:
+	p.tienda[0] = tipo
+	return p.comprar(0)
+
+
+func _tienda() -> void:
+	var p := Partida.new(1)
+	_comprobar(p.tienda == Partida.new(1).tienda, "misma semilla, mismas ofertas")
+	p.oro = 2
+	_comprobar(_con_oferta(p, "mantis") != "" and p.oro == 2, "sin oro no se compra ni se cobra")
+	_comprobar(_con_oferta(p, "mariquita") == "" and p.oro == 1 and p.tienda[0] == "", "comprar cobra y vacía la oferta")
+	_comprobar(p.comprar(0) != "", "una oferta vendida no se compra otra vez")
+	p.oro = 100
+	p.colocar(p.escuadrones[0].id, 3, 1)
+	for n in 2:
+		_con_oferta(p, "mariquita")
+	_comprobar(p.escuadrones.size() == 1 and p.escuadrones[0].nivel == 2 and p.escuadrones[0].columna == 3,
+		"tres copias se funden en una de nivel 2, en el tablero")
+	for n in 6:
+		_con_oferta(p, "mariquita")
+	_comprobar(p.escuadrones.size() == 1 and p.escuadrones[0].nivel == 3, "nueve copias dan una de nivel 3")
+	_comprobar(p.precio_de_venta(p.escuadrones[0]) == 9, "se vende por lo que costó")
+	for tipo: String in ["mantis", "mantis", "libelula", "escorpion", "hormiga_bala", "hormiga_obrera"]:
+		_con_oferta(p, tipo)
+	var oro := p.oro
+	_comprobar(_con_oferta(p, "hormiga_soldado") != "" and p.oro == oro, "con el banquillo lleno no se compra")
+	_comprobar(_con_oferta(p, "mantis") == "", "salvo si completa un trío")
+	p.vender(p.escuadrones[0].id)
+	_comprobar(p.oro == oro - 3 + 9, "vender devuelve el oro")
+
+
+func _tablero() -> void:
+	var p := Partida.new(2)
+	p.oro = 100
+	for tipo: String in ["hormiga_obrera", "mariquita", "libelula"]:
+		_con_oferta(p, tipo)
+	var obrera: int = p.escuadrones[0].id
+	var mariquita: int = p.escuadrones[1].id
+	var libelula: int = p.escuadrones[2].id
+	_comprobar(p.colocar(obrera, 7, 0) != "", "un enjambre no cabe a medias en el borde")
+	_comprobar(p.colocar(mariquita, 0, 4) != "", "no se coloca fuera de tu mitad")
+	p.colocar(obrera, 2, 0)
+	p.colocar(mariquita, 5, 0)
+	_comprobar(p.colocar(mariquita, 3, 0) == "" and p.buscar(obrera).columna == 5, "si está ocupada, se cambian el sitio")
+	p.colocar(libelula, 6, 1)
+	p.colocar(mariquita, 5, 1)
+	_comprobar(p.colocar(obrera, 5, 1) != "" and p.buscar(obrera).fila == 0, "no se cambia el sitio con dos a la vez")
+	_comprobar(p.al_banquillo(mariquita, 0) == "" and p.buscar(mariquita).columna == -1, "vuelve al banquillo")
+	_comprobar(p.colocar(mariquita, 6, 1) == "" and p.buscar(libelula).hueco == 0, "del banquillo se cambia con el del tablero")
+	p.escuadrones.clear()
+	for n in 9:
+		p.escuadrones.append({"id": 100 + n, "tipo": "mariquita", "nivel": 3, "columna": -1, "fila": -1, "hueco": n})
+	for n in 8:
+		p.colocar(100 + n, n, 0)
+	_comprobar(p.colocar(108, 0, 1) != "" and p.en_tablero().size() == 8, "no se pasa de 8 escuadrones")
+
+
+func _rondas() -> void:
+	var p := Partida.new(3)
+	for ronda: Dictionary in p.reglas.rondas:
+		var usadas := {}
+		var bien: bool = ronda.ejercito.size() <= p.reglas.maximo_en_tablero
+		for puesto: Array in ronda.ejercito:
+			for n: int in p.unidades[puesto[0]].ancho:
+				var casilla := Vector2i(puesto[1] + n, puesto[2])
+				bien = bien and not usadas.has(casilla) and casilla.x < 8 and casilla.y < 4
+				usadas[casilla] = true
+		_comprobar(bien, "ronda «%s»: nadie se pisa ni se sale" % ronda.nombre)
+	p.cerrar_ronda(Combate.ROJO)
+	_comprobar(p.vidas == 2 and p.ronda == 2 and p.oro == 12, "perder quita una vida y se sigue")
+	p.cerrar_ronda(Combate.EMPATE)
+	_comprobar(p.vidas == 2, "empatar no quita vida")
+	p.ronda = p.rondas_totales()
+	p.cerrar_ronda(Combate.EMPATE)
+	_comprobar(p.final == Partida.Final.DERROTA, "contra el jefe hay que ganar")
+	p = Partida.new(3)
+	p.ronda = p.rondas_totales()
+	p.cerrar_ronda(Combate.AZUL)
+	_comprobar(p.final == Partida.Final.VICTORIA, "ganar al jefe gana la partida")
+
+
+func _sinergias() -> void:
+	var unidades := DatosJuego.unidades()
+	var datos := DatosJuego.sinergias()
+	var c := Sinergias.contar(["mariquita", "mariquita"], unidades, datos)
+	_comprobar(c.escarabajos.cuantas == 1 and c.escarabajos.nivel == 0, "las copias no suman para la sinergia")
+	c = Sinergias.contar(["hormiga_obrera", "hormiga_soldado", "hormiga_bala"], unidades, datos)
+	_comprobar(c.hormigas.nivel == 2 and c.venenoso.nivel == 1 and c.acorazado.nivel == 0, "niveles de sinergia")
+	var rival := [["mariquita", 3, 0, 3], ["mariquita", 4, 0, 3]]
+	var vuelven := _jugar(Combate.new(unidades,
+		[["hormiga_obrera", 2, 0], ["hormiga_soldado", 4, 0], ["hormiga_bala", 5, 0]], rival, 1))
+	_comprobar(_hubo(vuelven, "vuelve"), "tres hormigas: vuelven caídas")
+	_comprobar(_hubo(_jugar(Combate.new(unidades, [["mantis", 3, 0], ["libelula", 4, 0]], rival, 1)), "esquiva"),
+		"dos alados: esquivan")
+	_comprobar(_hubo(_jugar(Combate.new(unidades,
+		[["mariquita", 3, 0], ["escarabajo_bombardero", 3, 1], ["escarabajo_rinoceronte", 4, 0]], rival, 1)), "onda"),
+		"tres escarabajos: el escudo empuja al romperse")
+
+
+## Cualquier unidad tiene que poder llevar cualquier habilidad. Empiezan con la barra llena: así se
+## prueba que se lanza, no si a cada unidad le da tiempo a cargarla.
+func _habilidades() -> void:
+	var habilidades := DatosJuego.habilidades()
+	for habilidad: String in habilidades:
+		var no_la_lanzan: Array[String] = []
+		for tipo: String in DatosJuego.unidades():
+			var unidades := DatosJuego.unidades()
+			unidades[tipo].habilidad = habilidad
+			var c := Combate.new(unidades, [[tipo, 3, 0]], [["mariquita", 3, 0, 3]], 1)
+			c.escuadrones[0].carga = habilidades[habilidad].cuanto
+			_jugar(c)
+			if c.escuadrones[0].cargas == 0:
+				no_la_lanzan.append(tipo)
+		_comprobar(no_la_lanzan.is_empty(), "%s: la puede lanzar cualquiera %s" % [habilidad, no_la_lanzan])
+	# Y con su propia habilidad, cada unidad llega a cargar la barra.
+	for tipo: String in DatosJuego.unidades():
+		var c := _jugar(Combate.new(DatosJuego.unidades(), [[tipo, 3, 0, 2]], [["mariquita", 2, 0, 2], ["mariquita", 4, 0, 2]], 1))
+		_comprobar(c.escuadrones[0].cargas > 0, "%s: carga y lanza la suya" % tipo)
+
+
+## Con el mismo ejército a los dos lados, ninguno debe tener ventaja.
+func _ejercitos_iguales() -> void:
+	var unidades := DatosJuego.unidades()
+	var rondas: Array = DatosJuego.partida().rondas
+	for n: int in [6, 9, 11]:
+		var cuenta := [0, 0, 0]
+		var mas_largo := 0
+		for semilla in 100:
+			var c := Combate.new(unidades, rondas[n].ejercito, rondas[n].ejercito, semilla)
+			c.separar_mas()
+			_jugar(c)
+			cuenta[c.ganador] += 1
+			mas_largo = maxi(mas_largo, c.paso / Combate.PASOS_POR_SEGUNDO)
+		_comprobar(cuenta[0] >= 35 and cuenta[1] >= 35, "«%s» contra sí mismo: azul %d, rojo %d, empate %d; máximo %d s" % [
+			rondas[n].nombre, cuenta[0], cuenta[1], cuenta[2], mas_largo])
+
+
+func _jugar(c: Combate) -> Combate:
+	while c.ganador == Combate.EN_CURSO:
+		c.avanzar()
+	return c
+
+
+func _hubo(c: Combate, que: String) -> bool:
+	return c.eventos.any(func(e: Dictionary) -> bool: return e.que == que)
+
+
+func _comprobar(bien: bool, texto: String) -> void:
+	print(("bien   " if bien else "FALLO  ") + texto)
+	if not bien:
+		_fallos += 1

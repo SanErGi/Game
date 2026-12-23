@@ -1,0 +1,279 @@
+extends Node3D
+## La partida en pantalla: prepara, enseña el combate y pasa de ronda. Las reglas están en Partida y Combate.
+
+enum Fase { PREPARAR, COMBATE, RESUMEN }
+
+const SEGUNDOS_PASO := 1.0 / Combate.PASOS_POR_SEGUNDO
+const OPCIONES := "user://opciones.cfg"
+const COLOR_CABE := Color(0.55, 0.9, 0.4, 0.4)
+const COLOR_NO_CABE := Color(1.0, 0.3, 0.2, 0.4)
+
+var partida: Partida
+var fase := Fase.PREPARAR
+var vista := VistaCombate.new()
+var camara := Camera3D.new()
+var interfaz := Interfaz.new()
+
+var _velocidad := 1
+var _acumulado := 0.0
+var _espera_final := 0.0
+var _zoom := 1.0
+var _arrastrando := -1  # id del escuadrón
+var _casilla := Vector2i(-1, -1)
+var _huella := MeshInstance3D.new()
+
+
+func _ready() -> void:
+	Escenario.montar(self)
+	camara.fov = 38.0
+	add_child(camara)
+	_crear_huella()
+	add_child(vista)
+	add_child(interfaz)
+	interfaz.barras.vista = vista
+	interfaz.barras.camara = camara
+	interfaz.pelear.connect(_pelear)
+	interfaz.comprar.connect(func(n: int) -> void: _hacer(partida.comprar(n)))
+	interfaz.cambiar_ofertas.connect(func() -> void: _hacer(partida.cambiar_ofertas()))
+	interfaz.coger_del_banquillo.connect(_coger)
+	interfaz.seguir.connect(_preparar)
+	interfaz.nueva_partida.connect(empezar)
+	interfaz.velocidad_cambiada.connect(_cambiar_velocidad)
+	interfaz.opcion_cambiada.connect(_aplicar_opciones)
+	interfaz.medir.connect(func() -> void: get_tree().change_scene_to_file("res://juego/prueba_rendimiento.tscn"))
+	_leer_opciones()
+	empezar()
+
+
+func _crear_huella() -> void:
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_huella.mesh = PlaneMesh.new()
+	_huella.material_override = material
+	_huella.visible = false
+	add_child(_huella)
+
+
+func empezar(semilla := randi() % 1000000) -> void:
+	partida = Partida.new(semilla)
+	interfaz.partida = partida
+	_preparar()
+	interfaz.avisar("Compra escuadrones abajo, arrástralos a tu mitad del tablero y pulsa PELEAR", Color.WHITE, 9.0)
+
+
+# --- Opciones -----------------------------------------------------------------------------------
+
+func _leer_opciones() -> void:
+	var archivo := ConfigFile.new()
+	archivo.load(OPCIONES)  # Si no existe, valen los valores por defecto.
+	interfaz.color_mio.color = archivo.get_value("bando", "mio", vista.colores[0])
+	interfaz.color_rival.color = archivo.get_value("bando", "rival", vista.colores[1])
+	interfaz.marca.selected = archivo.get_value("bando", "marca", VistaCombate.Marca.CONTORNO)
+	interfaz.vida.selected = archivo.get_value("bando", "vida", VistaCombate.Vida.AL_HERIR)
+	interfaz.detallados.set_pressed_no_signal(archivo.get_value("bando", "detallados", true))
+	_pasar_opciones()
+
+
+func _pasar_opciones() -> void:
+	vista.unidades = DatosJuego.unidades()
+	vista.cambiar_color(Combate.AZUL, interfaz.color_mio.color)
+	vista.cambiar_color(Combate.ROJO, interfaz.color_rival.color)
+	vista.marca = interfaz.marca.selected as VistaCombate.Marca
+	vista.barras = interfaz.vida.selected as VistaCombate.Vida
+
+
+func _aplicar_opciones() -> void:
+	var marca_antes := vista.marca
+	_pasar_opciones()
+	if marca_antes != vista.marca or vista.con_huesos != interfaz.detallados.button_pressed:
+		vista.preparar(vista.combate, interfaz.detallados.button_pressed)
+	var archivo := ConfigFile.new()
+	archivo.set_value("bando", "mio", interfaz.color_mio.color)
+	archivo.set_value("bando", "rival", interfaz.color_rival.color)
+	archivo.set_value("bando", "marca", interfaz.marca.selected)
+	archivo.set_value("bando", "vida", interfaz.vida.selected)
+	archivo.set_value("bando", "detallados", interfaz.detallados.button_pressed)
+	archivo.save(OPCIONES)
+
+
+# --- Fases --------------------------------------------------------------------------------------
+
+func _preparar() -> void:
+	fase = Fase.PREPARAR
+	_zoom = 1.0
+	interfaz.mostrar_preparacion()
+	_redibujar()
+
+
+## Repite lo que se ve en el tablero: es el mismo combate que se va a jugar, todavía sin empezar.
+func _redibujar() -> void:
+	vista.preparar(partida.crear_combate(), interfaz.detallados.button_pressed)
+
+
+func _hacer(error: String) -> void:
+	if error != "":
+		interfaz.avisar(error, Interfaz.MAL)
+	else:
+		interfaz.refrescar()
+		_redibujar()
+
+
+func _pelear() -> void:
+	if fase != Fase.PREPARAR or partida.en_tablero().is_empty():
+		return
+	_soltar_arrastre()
+	fase = Fase.COMBATE
+	_acumulado = 0.0
+	_espera_final = 0.0
+	if _velocidad == 0:
+		_velocidad = 1
+	interfaz.mostrar_combate(_velocidad)
+	interfaz.avisar(partida.datos_ronda().nombre)
+
+
+func _cambiar_velocidad(veces: int) -> void:
+	_velocidad = veces
+	interfaz.marcar_velocidad(veces)
+
+
+func _process(delta: float) -> void:
+	_mover_camara(delta)
+	if fase == Fase.PREPARAR:
+		vista.actualizar(delta, 0.0)
+		return
+	var avance := delta * _velocidad
+	_acumulado += minf(avance, 0.5)
+	while _acumulado >= SEGUNDOS_PASO:
+		_acumulado -= SEGUNDOS_PASO
+		vista.combate.avanzar()
+	vista.actualizar(avance, clampf(_acumulado / SEGUNDOS_PASO, 0.0, 1.0))
+	if fase == Fase.COMBATE and vista.combate.ganador != Combate.EN_CURSO:
+		_espera_final += delta
+		if _espera_final > 1.2:
+			fase = Fase.RESUMEN
+			partida.cerrar_ronda(vista.combate.ganador)
+			interfaz.mostrar_resumen(vista.combate, vista.colores)
+
+
+## Al preparar, el tablero se ve más arriba, para que la tienda no lo tape.
+func _mover_camara(delta: float) -> void:
+	var baja := 1.0 if fase == Fase.PREPARAR else 0.0
+	camara.v_offset = lerpf(camara.v_offset, -2.6 * baja, minf(1.0, delta * 6.0))
+	var lejos := _zoom * (1.0 + 0.17 * baja)
+	var destino := Vector3(0, 19.5, 16.5) * lejos
+	camara.position = destino if camara.position == Vector3.ZERO else camara.position.lerp(destino, minf(1.0, delta * 6.0))
+	camara.look_at(Vector3(0, 0, 0.7))
+
+
+# --- Ratón --------------------------------------------------------------------------------------
+
+func _en_el_suelo(raton: Vector2) -> Vector3:
+	var punto: Variant = Plane.PLANE_XZ.intersects_ray(camara.project_ray_origin(raton), camara.project_ray_normal(raton))
+	return punto if punto != null else Vector3.INF
+
+
+## Escuadrón propio o del rival bajo el ratón: {tipo, nivel, id (solo los propios)}, o {}.
+func _escuadron_en(raton: Vector2) -> Dictionary:
+	var punto := _en_el_suelo(raton)
+	if not punto.is_finite() or absf(punto.x) >= 8.0 or absf(punto.z) >= 8.0:
+		return {}
+	var columna := floori(punto.x / 2.0) + Combate.COLUMNAS / 2
+	var fila := floori(absf(punto.z) / 2.0)
+	if punto.z >= 0.0:
+		var mios := partida.ocupantes(columna, fila, 1)
+		return {} if mios.is_empty() else mios[0]
+	for puesto: Array in partida.datos_ronda().ejercito:
+		if puesto[2] == fila and puesto[1] <= columna and columna < puesto[1] + partida.unidades[puesto[0]].ancho:
+			return {"tipo": puesto[0], "nivel": puesto[3] if puesto.size() > 3 else 1}
+	return {}
+
+
+func _coger(id: int) -> void:
+	if fase != Fase.PREPARAR:
+		return
+	_arrastrando = id
+	_arrastrar(get_viewport().get_mouse_position())
+
+
+func _arrastrar(raton: Vector2) -> void:
+	var e := partida.buscar(_arrastrando)
+	var u: Dictionary = partida.unidades[e.tipo]
+	var punto := _en_el_suelo(raton)
+	_casilla = Vector2i(-1, -1)
+	if punto.is_finite() and not interfaz.sobre_panel(raton):
+		_casilla = Vector2i(roundi(punto.x / 2.0 + Combate.COLUMNAS / 2 - u.ancho / 2.0), floori(punto.z / 2.0))
+	_huella.visible = _casilla.x >= 0 and _casilla.x + u.ancho <= Combate.COLUMNAS and _casilla.y >= 0 and _casilla.y < Combate.FILAS
+	(_huella.mesh as PlaneMesh).size = Vector2(u.ancho * 2.0 - 0.08, 1.92)
+	_huella.position = Vector3((_casilla.x - Combate.COLUMNAS / 2) * 2.0 + u.ancho, 0.03, _casilla.y * 2.0 + 1.0)
+	var cabe := partida.colocar(_arrastrando, _casilla.x, _casilla.y, true) == ""
+	(_huella.material_override as StandardMaterial3D).albedo_color = COLOR_CABE if cabe else COLOR_NO_CABE
+	var en_tablero: bool = e.hueco < 0
+	if en_tablero:
+		vista.arrastrado = _indice_en_vista(e)
+		vista.desplazamiento = punto - Vector3((e.columna - Combate.COLUMNAS / 2) * 2.0 + u.ancho, -0.3, e.fila * 2.0 + 1.0)
+	interfaz.arrastrar(e, raton, not en_tablero or interfaz.sobre_panel(raton))
+
+
+func _indice_en_vista(e: Dictionary) -> int:
+	for n in vista.combate.escuadrones.size():
+		var otro := vista.combate.escuadrones[n]
+		if otro.bando == Combate.AZUL and otro.columna == e.columna and otro.fila == e.fila:
+			return n
+	return -1
+
+
+func _soltar_arrastre() -> void:
+	_arrastrando = -1
+	_huella.visible = false
+	vista.arrastrado = -1
+	interfaz.arrastrar({}, Vector2.ZERO, false)
+
+
+func _soltar(raton: Vector2) -> void:
+	var id := _arrastrando
+	_soltar_arrastre()
+	var hueco := interfaz.hueco_en(raton)
+	if interfaz.sobre_vender(raton):
+		partida.vender(id)
+		_hacer("")
+	elif hueco >= 0:
+		_hacer(partida.al_banquillo(id, hueco))
+	elif not interfaz.sobre_panel(raton):
+		_hacer(partida.colocar(id, _casilla.x, _casilla.y))
+
+
+func _input(evento: InputEvent) -> void:
+	if _arrastrando < 0:
+		return
+	if evento is InputEventMouseMotion:
+		_arrastrar(evento.position)
+	elif evento is InputEventMouseButton and evento.button_index == MOUSE_BUTTON_LEFT and not evento.pressed:
+		_arrastrar(evento.position)
+		_soltar(evento.position)
+
+
+func _unhandled_input(evento: InputEvent) -> void:
+	if evento is InputEventMouseButton and evento.pressed:
+		if evento.button_index == MOUSE_BUTTON_WHEEL_UP:
+			_zoom = maxf(0.4, _zoom - 0.07)
+		elif evento.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			_zoom = minf(1.3, _zoom + 0.07)
+		elif evento.button_index == MOUSE_BUTTON_LEFT and fase == Fase.PREPARAR:
+			var e := _escuadron_en(evento.position)
+			if e.has("id"):
+				_coger(e.id)
+	elif evento is InputEventMouseMotion and fase == Fase.PREPARAR and _arrastrando < 0:
+		var e := _escuadron_en(evento.position)
+		if e.is_empty():
+			interfaz.ocultar_ficha()
+		else:
+			interfaz.mostrar_unidad(e.tipo, e.nivel)
+	elif evento is InputEventKey and evento.pressed and not evento.echo and fase == Fase.COMBATE:
+		match evento.keycode:
+			KEY_SPACE:
+				_cambiar_velocidad(0 if _velocidad > 0 else 1)
+			KEY_1, KEY_2:
+				_cambiar_velocidad(evento.keycode - KEY_0)
+			KEY_4:
+				_cambiar_velocidad(4)
