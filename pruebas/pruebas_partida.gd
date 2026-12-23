@@ -10,7 +10,11 @@ func _initialize() -> void:
 	_tablero()
 	_rondas()
 	_sinergias()
+	_mejoras()
+	_armadura()
 	_habilidades()
+	_azar_de_los_bandos()
+	_empujones()
 	_ejercitos_iguales()
 	print("TODO BIEN" if _fallos == 0 else "%d FALLOS" % _fallos)
 	quit(1 if _fallos else 0)
@@ -115,6 +119,52 @@ func _sinergias() -> void:
 		"tres escarabajos: el escudo empuja al romperse")
 
 
+func _mejoras() -> void:
+	var p := Partida.new(4)
+	for ronda in range(1, 12):
+		p.cerrar_ronda(Combate.AZUL)
+		_comprobar(p.mejoras_ofrecidas.size() == (3 if ronda in [3, 6, 9] else 0), "tras la ronda %d, mejoras ofrecidas: %d" % [ronda, p.mejoras_ofrecidas.size()])
+		if ronda in [3, 6, 9]:
+			_comprobar(not p.mejoras_ofrecidas.any(p.mis_mejoras.has), "no se repite ninguna que ya tengas")
+			p.elegir_mejora(p.mejoras_ofrecidas[0])
+	_comprobar(p.mis_mejoras.size() == 3, "se eligen tres por partida")
+	# Cada mejora de combate tiene que cambiar el combate de un ejército al que le afecta.
+	var unidades := DatosJuego.unidades()
+	var mio := [["hormiga_obrera", 2, 0], ["hormiga_soldado", 4, 0], ["escorpion", 5, 0], ["arana_tejedora", 3, 3]]
+	var rival := [["mariquita", 2, 0, 2], ["mariquita", 4, 0, 2], ["escarabajo_bombardero", 3, 1, 2]]
+	var sin := _jugar(Combate.new(unidades, mio, rival, 1)).huella()
+	for cual: String in DatosJuego.mejoras():
+		if cual not in ["noveno", "despensa"]:
+			_comprobar(_jugar(Combate.new(unidades, mio, rival, 1, [cual])).huella() != sin, "mejora %s: hace algo" % cual)
+	p = Partida.new(5)
+	p.mejoras_ofrecidas.assign(["despensa", "noveno", "hermandad"])
+	p.elegir_mejora("despensa")
+	_comprobar(p.oro == 8 and p.oro_por_ronda() == 8, "despensa: 2 de oro más")
+	p.mis_mejoras.append("noveno")
+	_comprobar(p.maximo_en_tablero() == 9, "hormiguero ampliado: 9 escuadrones")
+
+
+func _armadura() -> void:
+	var unidades := DatosJuego.unidades()
+	unidades.hormiga_obrera.armadura = 0
+	unidades.mariquita.armadura = 10
+	var c := Combate.new(unidades, [["hormiga_obrera", 3, 0]], [["mariquita", 3, 0], ["mariquita", 5, 0, 2]], 1)
+	var armado := c.cantidad - 6
+	var esperado := {100: 90, 12: 3, 1: 1}
+	for dano: int in esperado:
+		c._golpes = PackedInt64Array()
+		c._golpes.resize(c.cantidad)
+		c._anotar_golpe(0, armado, dano)
+		_comprobar(c._golpes[armado] == esperado[dano], "armadura 10: de un golpe de %d pasan %d" % [dano, c._golpes[armado]])
+	_comprobar(c.armadura[c.cantidad - 1] == 18, "la armadura sube con el nivel")
+	c = Combate.new(DatosJuego.unidades(), [["mariquita", 3, 0], ["hormiga_soldado", 4, 0], ["escorpion", 5, 0],
+		["mantis", 3, 1], ["libelula", 7, 1]], [["mantis", 3, 0]], 1)
+	var de := func(e: int) -> int: return c.armadura[c.escuadrones[e].primero]
+	_comprobar(de.call(0) == DatosJuego.unidades().mariquita.armadura + 5, "acorazado: gana 5 de armadura")
+	_comprobar(de.call(3) == DatosJuego.unidades().mantis.armadura + 5 and de.call(4) == DatosJuego.unidades().libelula.armadura,
+		"acorazado, nivel 2: también el de justo detrás, y solo ese")
+
+
 ## Cualquier unidad tiene que poder llevar cualquier habilidad. Empiezan con la barra llena: así se
 ## prueba que se lanza, no si a cada unidad le da tiempo a cargarla.
 func _habilidades() -> void:
@@ -134,6 +184,28 @@ func _habilidades() -> void:
 	for tipo: String in DatosJuego.unidades():
 		var c := _jugar(Combate.new(DatosJuego.unidades(), [[tipo, 3, 0, 2]], [["mariquita", 2, 0, 2], ["mariquita", 4, 0, 2]], 1))
 		_comprobar(c.escuadrones[0].cargas > 0, "%s: carga y lanza la suya" % tipo)
+
+
+## El azar de un bando no puede ser el del otro desplazado.
+func _azar_de_los_bandos() -> void:
+	var diferencias := {}
+	for semilla in 200:
+		var c := Combate.new(DatosJuego.unidades(), [["escorpion", 3, 0]], [["escorpion", 3, 0]], semilla)
+		diferencias[c._listo_en[1] - c._listo_en[0]] = true
+	_comprobar(diferencias.size() > 15, "el azar de cada bando es independiente: %d diferencias distintas" % diferencias.size())
+	var libelulas := Combate.new(DatosJuego.unidades(), [["libelula", 3, 0]], [["libelula", 3, 0]], 1)
+	_comprobar(libelulas._puesto == PackedInt32Array([0, 1, 2, 0, 1, 2]), "los dos bandos buscan rival en los mismos turnos")
+
+
+## Si en el mismo paso uno salta y lo empujan, manda el empujón en los dos bandos.
+func _empujones() -> void:
+	var c := Combate.new(DatosJuego.unidades(), [["escorpion", 3, 0]], [["escorpion", 3, 0]], 1)
+	c._lanzar_por_los_aires(0, c.x[0], c.y[0] - 100, 800)
+	c._lanzar_por_los_aires(1, c.x[1], c.y[1] + 100, 800)
+	c._saltar_a(0, c.x[0], c.y[0] - 800)
+	c._saltar_a(1, c.x[1], c.y[1] + 800)
+	c._aplicar_saltos()
+	_comprobar(c._salto_y[0] > 0 and c._salto_y[1] == -c._salto_y[0], "un empujón manda sobre el salto propio, sea del bando que sea")
 
 
 ## Con el mismo ejército a los dos lados, ninguno debe tener ventaja.

@@ -40,7 +40,7 @@ func _fotografiar(tipo: String) -> Texture2D:
 		bicho = figura
 	estudio.add_child(bicho)
 	var camara := Camera3D.new()
-	camara.fov = 24
+	camara.fov = 26
 	camara.environment = Escenario.ambiente()
 	estudio.add_child(camara)
 	camara.look_at_from_position(Vector3(-0.95, 1.05, -2.5), Vector3(0, 0.52, 0))

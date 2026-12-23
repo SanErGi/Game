@@ -5,7 +5,7 @@ extends Node3D
 ## Formas de marcar el bando.
 enum Marca { CIRCULO, FOCO, CONTORNO, TENIDO }
 
-## Qué barras de vida se ven. AL_HERIR: en los enjambres, solo la de los bichos heridos.
+## Qué barras de vida se ven. AL_HERIR: la de los bichos heridos y siempre la de los solitarios.
 enum Vida { AL_HERIR, SIEMPRE, ESCUADRON }
 
 ## Ancho y alto en píxeles de la barra de cada bicho, según su escuadrón.
@@ -143,7 +143,7 @@ func _barra_visible(i: int) -> bool:
 	if combate.vida[i] <= 0 or barras == Vida.ESCUADRON:
 		return false
 	return barras == Vida.SIEMPRE or combate.vida[i] < combate.vida_maxima[i] \
-		or _tamano_barra[i] != BARRAS.enjambre
+		or _tamano_barra[i] == BARRAS.solitario
 
 
 func _crear_ligeros() -> void:
@@ -216,8 +216,12 @@ func _crear_modelo(i: int, tipo: String, materiales: Dictionary) -> void:
 			var original: BaseMaterial3D = malla.mesh.surface_get_material(s)
 			var clave := [original, combate.bando[i]]
 			if not materiales.has(clave):
+				var es_ala := original.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED
 				var material := _material_cuerpo(combate.bando[i],
-					preload("res://vista/bicho_modelo.gdshader"), preload("res://vista/contorno_huesos.gdshader"))
+					preload("res://vista/bicho_ala.gdshader") if es_ala else preload("res://vista/bicho_modelo.gdshader"),
+					preload("res://vista/contorno_huesos.gdshader"))
+				if es_ala:
+					material.next_pass = null  # El contorno rodearía cada ala entera.
 				material.set_shader_parameter("foco", 0.2 if marca == Marca.FOCO else 0.0)
 				if material.next_pass != null:
 					(material.next_pass as ShaderMaterial).set_shader_parameter("grosor", 0.022)

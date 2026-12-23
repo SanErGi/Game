@@ -8,11 +8,14 @@ signal cambiar_ofertas
 signal comprar(oferta: int)
 signal coger_del_banquillo(id: int)
 signal seguir
+signal elegir_mejora(cual: String)
 signal nueva_partida
 signal velocidad_cambiada(veces: int)
 signal opcion_cambiada
 signal medir
 
+const ANCHO_CARTA := 226
+const ALTO_CARTA := 152
 const FONDO := Color("1b1a17")
 const FONDO_CLARO := Color("2a2823")
 const BORDE := Color("4a4538")
@@ -175,7 +178,7 @@ func _crear_inferior() -> void:
 	_banquillo.add_theme_constant_override("separation", 6)
 	columna.add_child(_banquillo)
 	columna.add_child(_zona_tienda)
-	_zona_tienda.custom_minimum_size = Vector2(5 * 196 + 4 * 8, 132)
+	_zona_tienda.custom_minimum_size = Vector2(5 * ANCHO_CARTA + 4 * 8, ALTO_CARTA)
 	_tienda.add_theme_constant_override("separation", 8)
 	_zona_tienda.add_child(_tienda)
 	_vender.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -326,7 +329,7 @@ func refrescar() -> void:
 		_tono(MAL if ronda.has("jefe") else TEXTO_SUAVE, ("JEFE: " if ronda.has("jefe") else "Rival: ") + ronda.nombre),
 		_tono(ORO, "[font_size=24]%d de oro[/font_size]" % p.oro),
 		_tono(MAL if p.vidas == 1 else TEXTO, "%d %s" % [p.vidas, "vida" if p.vidas == 1 else "vidas"]),
-		_tono(TEXTO_SUAVE, "Escuadrones: %d de %d" % [p.en_tablero().size(), p.reglas.maximo_en_tablero])]
+		_tono(TEXTO_SUAVE, "Escuadrones: %d de %d" % [p.en_tablero().size(), p.maximo_en_tablero()])]
 	_pintar_sinergias()
 	_pintar_banquillo()
 	_pintar_tienda()
@@ -355,10 +358,17 @@ func _pintar_sinergias() -> void:
 		texto.add_theme_font_size_override("normal_font_size", 15)
 		var siguiente: int = datos.umbrales[mini(nivel, datos.umbrales.size() - 1)]
 		texto.text = _tono(ORO if nivel > 0 else TEXTO_SUAVE, "%s  %d/%d" % [datos.nombre, cuenta[clave].cuantas, siguiente])
-		for n: int in nivel:
-			texto.text += "\n[font_size=13]%s[/font_size]" % datos.textos[n]
 		panel.add_child(texto)
 		panel.mouse_entered.connect(_mostrar_sinergia.bind(clave))
+		panel.mouse_exited.connect(ocultar_ficha)
+	for cual in partida.mis_mejoras:
+		var mejora: Dictionary = partida.mejoras[cual]
+		var panel := PanelContainer.new()
+		panel.add_theme_stylebox_override("panel", _caja(Color("2c2140", 0.94), Color("a582e0"), 8))
+		_sinergias.add_child(panel)
+		_etiqueta(panel, mejora.nombre, 15, Color("cdb4f5")).mouse_filter = Control.MOUSE_FILTER_IGNORE
+		panel.mouse_entered.connect(func() -> void:
+			_poner_ficha("[font_size=21]%s[/font_size]\n%s\n\n%s" % [mejora.nombre, _tono(TEXTO_SUAVE, "Mejora"), mejora.texto]))
 		panel.mouse_exited.connect(ocultar_ficha)
 
 
@@ -395,7 +405,7 @@ func _pintar_tienda() -> void:
 	for n in partida.tienda.size():
 		var tipo := partida.tienda[n]
 		var carta := Button.new()
-		carta.custom_minimum_size = Vector2(196, 132)
+		carta.custom_minimum_size = Vector2(ANCHO_CARTA, ALTO_CARTA)
 		carta.focus_mode = Control.FOCUS_NONE
 		_tienda.add_child(carta)
 		if tipo == "":
@@ -411,24 +421,43 @@ func _pintar_tienda() -> void:
 		var foto := TextureRect.new()
 		foto.texture = retratos.de(tipo)
 		foto.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		foto.position = Vector2(2, 34)
-		foto.size = Vector2(94, 94)
+		foto.position = Vector2(2, 42)
+		foto.size = Vector2(88, 88)
 		foto.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		carta.add_child(foto)
-		var nombre := _etiqueta(carta, u.nombre, 15)
-		nombre.position = Vector2(10, 7)
-		var precio := _etiqueta(carta, "%d" % u.precio, 24, ORO)
-		precio.position = Vector2(170, 30)
+		_etiqueta(carta, u.nombre, 15).position = Vector2(10, 5)
+		_etiqueta(carta, str(u.precio), 24, ORO).position = Vector2(ANCHO_CARTA - 26, 0)
+		_etiqueta(carta, _clases(u), 12, TEXTO_SUAVE).position = Vector2(10, 25)
+		var y := 45
+		for dato: Array in _estadisticas(u, 1):
+			_etiqueta(carta, dato[0], 13, TEXTO_SUAVE).position = Vector2(88, y)
+			_etiqueta(carta, dato[1], 13).position = Vector2(156, y)
+			y += 17
+		_etiqueta(carta, habilidades[u.habilidad].nombre, 14, ORO).position = Vector2(88, y + 2)
 		var iguales := partida.copias(tipo, 1)
-		var detalle := "%s\n%s\n%s" % [
-			_tamano(u), partida.sinergias[u.familia].nombre,
-			partida.sinergias[u.rol].nombre if u.rol != "" else ""]
-		_etiqueta(carta, detalle, 13, TEXTO_SUAVE).position = Vector2(98, 42)
 		if iguales > 0:
-			_etiqueta(carta, "Tienes %d de 3" % (iguales % 3), 13, BIEN if iguales == 2 else ORO).position = Vector2(98, 104)
+			_etiqueta(carta, "Tienes %d de 3" % iguales, 12, BIEN if iguales == 2 else ORO).position = Vector2(8, y + 4)
 		carta.pressed.connect(func() -> void: comprar.emit(n))
 		carta.mouse_entered.connect(mostrar_unidad.bind(tipo, 1))
 		carta.mouse_exited.connect(ocultar_ficha)
+
+
+func _clases(u: Dictionary) -> String:
+	return partida.sinergias[u.familia].nombre + (" · " + partida.sinergias[u.rol].nombre if u.rol != "" else "")
+
+
+## Pares [nombre, valor], iguales en la carta y en la ficha.
+func _estadisticas(u: Dictionary, nivel: int) -> Array[Array]:
+	var por_nivel: int = Combate.POR_NIVEL[nivel - 1]
+	var vida_bicho: int = u.vida * por_nivel / 100
+	var golpes := "%.1f" % (float(Combate.PASOS_POR_SEGUNDO) / u.espera)
+	return [
+		["Vida", str(vida_bicho) if u.bichos == 1 else "%d × %d" % [u.bichos, vida_bicho]],
+		["Daño", "%d%s" % [u.dano * por_nivel / 100, " (zona)" if u.area > 0 else ""]],
+		["Ataque", golpes.replace(".", ",") + " por s"],
+		["Armadura", str(u.armadura * por_nivel / 100)],
+		["Alcance", "a distancia" if u.alcance > 2000 else "cerca"],
+	]
 
 
 func _tamano(u: Dictionary) -> String:
@@ -440,14 +469,11 @@ func _tamano(u: Dictionary) -> String:
 func mostrar_unidad(tipo: String, nivel: int) -> void:
 	var u: Dictionary = partida.unidades[tipo]
 	var h: Dictionary = habilidades[u.habilidad]
-	var por_nivel: int = Combate.POR_NIVEL[nivel - 1]
 	var texto := "[font_size=21]%s[/font_size]  %s\n" % [u.nombre, _tono(ORO, "nivel %d" % nivel)]
-	texto += _tono(TEXTO_SUAVE, "%s · %s%s\n\n" % [
-		_tamano(u), partida.sinergias[u.familia].nombre, " · " + partida.sinergias[u.rol].nombre if u.rol != "" else ""])
-	texto += "Vida: %d%s\n" % [u.vida * por_nivel / 100, " cada uno" if u.bichos > 1 else ""]
-	texto += "Daño: %d cada %.1f s%s\n" % [
-		u.dano * por_nivel / 100, float(u.espera) / Combate.PASOS_POR_SEGUNDO, ", en zona" if u.area > 0 else ""]
-	texto += "Alcance: %s\n\n" % ("a distancia" if u.alcance > 2000 else "cuerpo a cuerpo")
+	texto += _tono(TEXTO_SUAVE, "%s · %s\n\n" % [_tamano(u), _clases(u)])
+	for dato in _estadisticas(u, nivel):
+		texto += "%s  %s\n" % [_tono(TEXTO_SUAVE, dato[0]), dato[1]]
+	texto += "\n"
 	texto += "%s\n%s\n%s" % [_tono(ORO, h.nombre), h.texto, _tono(TEXTO_SUAVE, "Se carga %s." % CARGA[h.carga])]
 	_poner_ficha(texto)
 
@@ -516,6 +542,39 @@ func hueco_en(raton: Vector2) -> int:
 	return -1
 
 
+# --- Mejoras ---
+
+func mostrar_mejoras() -> void:
+	_vaciar(_ventana)
+	var columna := VBoxContainer.new()
+	columna.add_theme_constant_override("separation", 18)
+	_ventana.add_child(columna)
+	_etiqueta(columna, "Elige una mejora", 32).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_etiqueta(columna, "Te dura toda la partida.", 18, TEXTO_SUAVE).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var fila := HBoxContainer.new()
+	fila.add_theme_constant_override("separation", 16)
+	columna.add_child(fila)
+	for cual in partida.mejoras_ofrecidas:
+		var mejora: Dictionary = partida.mejoras[cual]
+		var carta := Button.new()
+		carta.custom_minimum_size = Vector2(280, 200)
+		carta.focus_mode = Control.FOCUS_NONE
+		carta.add_theme_stylebox_override("normal", _caja(Color("2c2140"), Color("a582e0"), 16, 2))
+		carta.add_theme_stylebox_override("hover", _caja(Color("3d2e59"), Color("cdb4f5"), 16, 2))
+		carta.pressed.connect(func() -> void: elegir_mejora.emit(cual))
+		fila.add_child(carta)
+		var dentro := VBoxContainer.new()
+		dentro.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 18)
+		dentro.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		dentro.add_theme_constant_override("separation", 12)
+		carta.add_child(dentro)
+		_etiqueta(dentro, mejora.nombre, 22, Color("cdb4f5"))
+		var texto := _etiqueta(dentro, mejora.texto, 17)
+		texto.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_ventana.visible = true
+	_ventana.reset_size()
+
+
 # --- Resumen ------------------------------------------------------------------------------------
 
 func mostrar_resumen(combate: Combate, colores: Array[Color]) -> void:
@@ -555,7 +614,7 @@ func mostrar_resumen(combate: Combate, colores: Array[Color]) -> void:
 	for lado in 2:
 		_tabla(lados, combate, lado, colores[lado].lightened(0.3))
 	var final := partida.final != Partida.Final.JUGANDO
-	var b := _boton(columna, "Empezar otra partida" if final else "Siguiente ronda (+%d de oro)" % partida.reglas.oro_por_ronda,
+	var b := _boton(columna, "Empezar otra partida" if final else "Siguiente ronda (+%d de oro)" % partida.oro_por_ronda(),
 		func() -> void: (nueva_partida if final else seguir).emit())
 	b.custom_minimum_size.y = 52
 	_ventana.visible = true

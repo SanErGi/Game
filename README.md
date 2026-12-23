@@ -16,7 +16,10 @@ preparados. Son 12 rondas, la última contra un jefe, y tienes 3 vidas.
 - Arrastra los escuadrones del banquillo a tu mitad del tablero (hasta 8). Puedes recolocarlos en cada ronda.
 - Para vender, arrastra un escuadrón encima de la tienda.
 - Tres escuadrones iguales se funden en uno de nivel superior (hasta el 3).
+- Tras las rondas 3, 6 y 9 eliges una mejora de tres. Dura toda la partida.
 - Tener unidades distintas de la misma familia o rol activa sinergias (a la izquierda).
+- La armadura se resta de cada golpe: frena mucho los golpes pequeños y poco los grandes. Siempre pasa al menos un
+  tercio del golpe, y el veneno la ignora.
 - Pasa el ratón por encima de una carta, un escuadrón o una sinergia para ver qué hace.
 - En combate: espacio para pausar; 1, 2 y 4 para la velocidad. La rueda del ratón acerca y aleja.
 - En **Opciones** están los colores de cada bando y **Medir mi PC**.
@@ -25,7 +28,7 @@ Aros sobre los bichos: amarillo, inmovilizado; verde, envenenado; morado, pega m
 
 ## Cómo está organizado
 
-- `datos/`: unidades, habilidades, sinergias y rondas. Los números se cambian aquí. Distancias en milímetros,
+- `datos/`: unidades, habilidades, sinergias, mejoras y rondas. Los números se cambian aquí. Distancias en milímetros,
   tiempos en pasos de 1/20 s. Para pasar una habilidad de una unidad a otra, cambia `"habilidad"` en `unidades.json`.
 - `combate/`: las reglas del combate. No sabe nada de gráficos y la misma semilla da siempre el mismo combate.
 - `partida/`: oro, tienda, tablero y rondas; y un jugador automático para probar el equilibrio.
@@ -37,7 +40,7 @@ Aros sobre los bichos: amarillo, inmovilizado; verde, envenenado; morado, pega m
 
 ## Qué falta
 
-- Solo la hormiga obrera usa su modelo de Blender. Las otras nueve son figuras provisionales.
-- No hay mejoras entre rondas, sonido, música ni guardado de la partida.
+- La hormiga obrera, la libélula, el escarabajo rinoceronte, el escorpión y la mantis usan su modelo de Blender. Las otras cinco son figuras provisionales.
+- No hay sonido, música ni guardado de la partida.
 - La IA no compra ni se adapta: son 12 ejércitos fijos.
 - El equilibrio se ha ajustado con un jugador automático, no con personas.
