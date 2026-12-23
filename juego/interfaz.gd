@@ -14,6 +14,8 @@ signal velocidad_cambiada(veces: int)
 signal opcion_cambiada
 signal medir
 
+const ANCHO_CARTA := 226
+const ALTO_CARTA := 146
 const FONDO := Color("1b1a17")
 const FONDO_CLARO := Color("2a2823")
 const BORDE := Color("4a4538")
@@ -176,7 +178,7 @@ func _crear_inferior() -> void:
 	_banquillo.add_theme_constant_override("separation", 6)
 	columna.add_child(_banquillo)
 	columna.add_child(_zona_tienda)
-	_zona_tienda.custom_minimum_size = Vector2(5 * 196 + 4 * 8, 132)
+	_zona_tienda.custom_minimum_size = Vector2(5 * ANCHO_CARTA + 4 * 8, ALTO_CARTA)
 	_tienda.add_theme_constant_override("separation", 8)
 	_zona_tienda.add_child(_tienda)
 	_vender.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -403,7 +405,7 @@ func _pintar_tienda() -> void:
 	for n in partida.tienda.size():
 		var tipo := partida.tienda[n]
 		var carta := Button.new()
-		carta.custom_minimum_size = Vector2(196, 132)
+		carta.custom_minimum_size = Vector2(ANCHO_CARTA, ALTO_CARTA)
 		carta.focus_mode = Control.FOCUS_NONE
 		_tienda.add_child(carta)
 		if tipo == "":
@@ -419,24 +421,42 @@ func _pintar_tienda() -> void:
 		var foto := TextureRect.new()
 		foto.texture = retratos.de(tipo)
 		foto.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		foto.position = Vector2(2, 34)
-		foto.size = Vector2(94, 94)
+		foto.position = Vector2(2, 42)
+		foto.size = Vector2(88, 88)
 		foto.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		carta.add_child(foto)
-		var nombre := _etiqueta(carta, u.nombre, 15)
-		nombre.position = Vector2(10, 7)
-		var precio := _etiqueta(carta, "%d" % u.precio, 24, ORO)
-		precio.position = Vector2(170, 30)
+		_etiqueta(carta, u.nombre, 15).position = Vector2(10, 5)
+		_etiqueta(carta, str(u.precio), 24, ORO).position = Vector2(ANCHO_CARTA - 26, 0)
+		_etiqueta(carta, _clases(u), 12, TEXTO_SUAVE).position = Vector2(10, 25)
+		var y := 45
+		for dato: Array in _estadisticas(u, 1):
+			_etiqueta(carta, dato[0], 13, TEXTO_SUAVE).position = Vector2(94, y)
+			_etiqueta(carta, dato[1], 13).position = Vector2(150, y)
+			y += 19
+		_etiqueta(carta, habilidades[u.habilidad].nombre, 14, ORO).position = Vector2(94, y + 2)
 		var iguales := partida.copias(tipo, 1)
-		var detalle := "%s\n%s\n%s" % [
-			_tamano(u), partida.sinergias[u.familia].nombre,
-			partida.sinergias[u.rol].nombre if u.rol != "" else ""]
-		_etiqueta(carta, detalle, 13, TEXTO_SUAVE).position = Vector2(98, 42)
 		if iguales > 0:
-			_etiqueta(carta, "Tienes %d de 3" % (iguales % 3), 13, BIEN if iguales == 2 else ORO).position = Vector2(98, 104)
+			_etiqueta(carta, "Tienes %d de 3" % iguales, 12, BIEN if iguales == 2 else ORO).position = Vector2(8, y + 4)
 		carta.pressed.connect(func() -> void: comprar.emit(n))
 		carta.mouse_entered.connect(mostrar_unidad.bind(tipo, 1))
 		carta.mouse_exited.connect(ocultar_ficha)
+
+
+func _clases(u: Dictionary) -> String:
+	return partida.sinergias[u.familia].nombre + (" · " + partida.sinergias[u.rol].nombre if u.rol != "" else "")
+
+
+## Pares [nombre, valor], iguales en la carta y en la ficha.
+func _estadisticas(u: Dictionary, nivel: int) -> Array[Array]:
+	var por_nivel: int = Combate.POR_NIVEL[nivel - 1]
+	var vida_bicho: int = u.vida * por_nivel / 100
+	var golpes := "%.1f" % (float(Combate.PASOS_POR_SEGUNDO) / u.espera)
+	return [
+		["Vida", str(vida_bicho) if u.bichos == 1 else "%d × %d" % [u.bichos, vida_bicho]],
+		["Daño", "%d%s" % [u.dano * por_nivel / 100, " en zona" if u.area > 0 else ""]],
+		["Ataque", golpes.replace(".", ",") + " por s"],
+		["Alcance", "a distancia" if u.alcance > 2000 else "cerca"],
+	]
 
 
 func _tamano(u: Dictionary) -> String:
@@ -448,14 +468,11 @@ func _tamano(u: Dictionary) -> String:
 func mostrar_unidad(tipo: String, nivel: int) -> void:
 	var u: Dictionary = partida.unidades[tipo]
 	var h: Dictionary = habilidades[u.habilidad]
-	var por_nivel: int = Combate.POR_NIVEL[nivel - 1]
 	var texto := "[font_size=21]%s[/font_size]  %s\n" % [u.nombre, _tono(ORO, "nivel %d" % nivel)]
-	texto += _tono(TEXTO_SUAVE, "%s · %s%s\n\n" % [
-		_tamano(u), partida.sinergias[u.familia].nombre, " · " + partida.sinergias[u.rol].nombre if u.rol != "" else ""])
-	texto += "Vida: %d%s\n" % [u.vida * por_nivel / 100, " cada uno" if u.bichos > 1 else ""]
-	texto += "Daño: %d cada %.1f s%s\n" % [
-		u.dano * por_nivel / 100, float(u.espera) / Combate.PASOS_POR_SEGUNDO, ", en zona" if u.area > 0 else ""]
-	texto += "Alcance: %s\n\n" % ("a distancia" if u.alcance > 2000 else "cuerpo a cuerpo")
+	texto += _tono(TEXTO_SUAVE, "%s · %s\n\n" % [_tamano(u), _clases(u)])
+	for dato in _estadisticas(u, nivel):
+		texto += "%s  %s\n" % [_tono(TEXTO_SUAVE, dato[0]), dato[1]]
+	texto += "\n"
 	texto += "%s\n%s\n%s" % [_tono(ORO, h.nombre), h.texto, _tono(TEXTO_SUAVE, "Se carga %s." % CARGA[h.carga])]
 	_poner_ficha(texto)
 
