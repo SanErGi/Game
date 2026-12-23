@@ -1,0 +1,91 @@
+extends SceneTree
+## Enfrenta ejércitos y juega partidas solo, para ver qué está descompensado.
+##   godot --headless --path . --script res://pruebas/simulador.gd -- duelos
+##   godot --headless --path . --script res://pruebas/simulador.gd -- sensato 100
+##   godot --headless --path . --script res://pruebas/simulador.gd -- azar 100
+
+
+func _initialize() -> void:
+	var opciones := OS.get_cmdline_user_args()
+	var que := opciones[0] if opciones.size() > 0 else "duelos"
+	var cuantas := int(opciones[1]) if opciones.size() > 1 else 60
+	if que == "duelos":
+		_duelos()
+	else:
+		_partidas(JugadorAutomatico.Estilo.SENSATO if que == "sensato" else JugadorAutomatico.Estilo.AL_AZAR, cuantas)
+	quit()
+
+
+## Cada unidad contra cada otra, con 6 de oro por bando.
+func _duelos() -> void:
+	var unidades := DatosJuego.unidades()
+	print("Victorias de la fila sobre la columna, de 10. Cada bando lleva 6 de oro de una sola unidad.")
+	var cabecera := " ".repeat(24)
+	for b: String in unidades:
+		cabecera += b.right(6).rpad(8)
+	print(cabecera + "total")
+	for a: String in unidades:
+		var linea := a.rpad(24)
+		var total := 0
+		for b: String in unidades:
+			var gana := 0
+			for semilla in 10:
+				var c := Combate.new(unidades, _seis_de_oro(unidades, a), _seis_de_oro(unidades, b), semilla)
+				c.separar_mas()
+				while c.ganador == Combate.EN_CURSO:
+					c.avanzar()
+				gana += int(c.ganador == Combate.AZUL)
+			total += gana
+			linea += str(gana).rpad(8)
+		print(linea + str(total))
+
+
+func _seis_de_oro(unidades: Dictionary, tipo: String) -> Array:
+	var ejercito := []
+	var ancho: int = unidades[tipo].ancho
+	for n: int in 6 / unidades[tipo].precio:
+		if ancho == 2:
+			ejercito.append([tipo, (n % 3) * 2 + 1, n / 3])
+		else:
+			ejercito.append([tipo, [3, 4, 2, 5, 1, 6][n], 0])
+	return ejercito
+
+
+func _partidas(estilo: JugadorAutomatico.Estilo, cuantas: int) -> void:
+	var jugadas := {}
+	var ganadas := {}
+	var duracion := {}
+	var completas := 0
+	var llega := 0
+	var empates := 0
+	var uso := {}
+	for semilla in range(1, cuantas + 1):
+		var p := Partida.new(semilla)
+		var jugador := JugadorAutomatico.new(estilo, semilla)
+		while p.final == Partida.Final.JUGANDO:
+			jugador.preparar_ronda(p)
+			var c := p.crear_combate()
+			while c.ganador == Combate.EN_CURSO:
+				c.avanzar()
+			for e in p.en_tablero():
+				var u: Array = uso.get_or_add(e.tipo, [0, 0, 0])
+				u[0] += 1
+				u[1] += int(c.ganador == Combate.AZUL)
+			for e in c.escuadrones:
+				if e.bando == Combate.AZUL:
+					uso[e.tipo][2] += e.cargas
+			jugadas[p.ronda] = jugadas.get(p.ronda, 0) + 1
+			ganadas[p.ronda] = ganadas.get(p.ronda, 0) + int(c.ganador == Combate.AZUL)
+			duracion[p.ronda] = duracion.get(p.ronda, 0) + c.paso / Combate.PASOS_POR_SEGUNDO
+			empates += int(c.ganador == Combate.EMPATE)
+			p.cerrar_ronda(c.ganador)
+		completas += int(p.final == Partida.Final.VICTORIA)
+		llega += p.ronda
+	print("%d partidas: gana al jefe %d %%, ronda media %.1f, empates %d" % [
+		cuantas, completas * 100 / cuantas, float(llega) / cuantas, empates])
+	for r: int in jugadas:
+		print("  ronda %2d: gana %3d %% de %d, dura %d s" % [
+			r, ganadas[r] * 100 / jugadas[r], jugadas[r], duracion[r] / jugadas[r]])
+	for tipo: String in uso:
+		print("  %s: usada %d veces, gana %d %%, %.1f habilidades por combate" % [
+			tipo, uso[tipo][0], uso[tipo][1] * 100 / uso[tipo][0], float(uso[tipo][2]) / uso[tipo][0]])

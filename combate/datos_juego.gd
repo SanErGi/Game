@@ -1,29 +1,43 @@
 class_name DatosJuego
 extends RefCounted
-## Lee las unidades y los ejércitos de /datos. Los números se cambian allí, no en el código.
-
-const CAMPOS_ENTEROS: Array[String] = [
-	"bichos", "por_fila", "ancho", "separacion", "vida", "dano",
-	"alcance", "espera", "velocidad", "radio", "area",
-]
+## Lee los archivos de /datos. Los números se cambian allí, no en el código.
 
 
 static func unidades() -> Dictionary:
-	var datos: Dictionary = _leer("res://datos/unidades.json")
-	# JSON da todos los números con decimales; el combate solo trabaja con enteros.
-	for clave: String in datos:
-		for campo in CAMPOS_ENTEROS:
-			datos[clave][campo] = int(datos[clave][campo])
-	return datos
+	return _leer("res://datos/unidades.json")
+
+
+static func habilidades() -> Dictionary:
+	return _leer("res://datos/habilidades.json")
+
+
+static func sinergias() -> Dictionary:
+	return _leer("res://datos/sinergias.json")
 
 
 static func ejercitos() -> Dictionary:
 	return _leer("res://datos/ejercitos.json")
 
 
+static func partida() -> Dictionary:
+	return _leer("res://datos/partida.json")
+
+
 static func _leer(ruta: String) -> Dictionary:
 	var datos: Variant = JSON.parse_string(FileAccess.get_file_as_string(ruta))
 	if datos is Dictionary:
-		return datos
+		return _a_enteros(datos)
 	push_error("No se puede leer %s: revisa comas y comillas." % ruta)
 	return {}
+
+
+## JSON da todos los números con decimales; el juego solo calcula con enteros.
+static func _a_enteros(valor: Variant) -> Variant:
+	if valor is float:
+		return int(valor)
+	if valor is Array:
+		return valor.map(_a_enteros)
+	if valor is Dictionary:
+		for clave: Variant in valor:
+			valor[clave] = _a_enteros(valor[clave])
+	return valor

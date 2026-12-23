@@ -36,8 +36,9 @@ const HUESOS: Array[Array] = [
 
 ## Altura en metros, por tipo de unidad.
 const ALTURAS := {
-	"hormiga_obrera": 0.9, "hormiga_obrera_12": 0.9, "hormiga_soldado": 1.5,
-	"arana_saltarina": 1.45, "escarabajo_rinoceronte": 2.9,
+	"hormiga_obrera": 0.9, "hormiga_soldado": 1.5, "hormiga_bala": 1.45, "arana_tejedora": 1.45,
+	"escorpion": 2.6, "mariquita": 1.25, "escarabajo_bombardero": 1.4, "escarabajo_rinoceronte": 2.9,
+	"mantis": 2.7, "libelula": 1.5,
 }
 
 ## Qué gira en la versión ligera: 0 nada, 1 y 2 piernas, 3 y 4 brazos, 5 cabeza, 6 patas de la espalda.
@@ -92,10 +93,22 @@ static func _piezas(tipo: String) -> Array[Array]:
 	match tipo:
 		"hormiga_soldado":
 			return _hormiga(Color("5a2d1c"), Color("2a1512"), true)
-		"arana_saltarina":
+		"hormiga_bala":
+			return _hormiga_bala()
+		"arana_tejedora":
 			return _arana()
+		"escorpion":
+			return _escorpion()
+		"mariquita":
+			return _mariquita()
+		"escarabajo_bombardero":
+			return _bombardero()
 		"escarabajo_rinoceronte":
 			return _rinoceronte()
+		"mantis":
+			return _mantis()
+		"libelula":
+			return _libelula()
 	return _hormiga(Color("b5532a"), Color("3a1c14"), false)
 
 
@@ -141,7 +154,7 @@ static func _hormiga(placa: Color, junta: Color, soldado: bool) -> Array[Array]:
 
 static func _arana() -> Array[Array]:
 	var p: Array[Array] = []
-	var placa := Color("6f6a78")
+	var placa := Color("7a6a90")
 	var junta := Color("26222e")
 	_cuerpo(p, placa, junta, 0.85)
 	p.append(["pecho", "bola", Vector3(0, 0.06, 0), Vector3(0.12, 0.13, 0.1), 0, 0, placa])
@@ -179,6 +192,115 @@ static func _rinoceronte() -> Array[Array]:
 	p.append(["cabeza", "tubo", Vector3(0, 0.04, -0.13), Vector3(0, 0.12, -0.3), 0.05, 0.035, cuerno])
 	p.append(["cabeza", "tubo", Vector3(0, 0.12, -0.3), Vector3(0, 0.32, -0.36), 0.035, 0.008, cuerno])
 	p.append(["pecho", "tubo", Vector3(0, 0.2, -0.04), Vector3(0, 0.36, -0.2), 0.045, 0.008, cuerno])
+	return p
+
+
+static func _hormiga_bala() -> Array[Array]:
+	# Casi negra, con un aguijón largo en el abdomen y otro en cada mano.
+	var p := _hormiga(Color("37303c"), Color("7a1f1a"), false)
+	var rojo := Color("d8452e")
+	p.append(["abdomen2", "tubo", Vector3(0, -0.12, 0.1), Vector3(0, -0.26, 0.26), 0.04, 0.004, rojo])
+	for l: String in ["i", "d"]:
+		p.append(["mano_" + l, "tubo", Vector3.ZERO, Vector3(0, 0.05, -0.3), 0.034, 0.003, rojo])
+	return p
+
+
+static func _escorpion() -> Array[Array]:
+	var p: Array[Array] = []
+	var placa := Color("8a5a24")
+	var junta := Color("2a1a10")
+	var claro := Color("c08a3a")
+	_cuerpo(p, placa, junta, 1.4)
+	p.append(["pecho", "bola", Vector3(0, 0.07, 0), Vector3(0.19, 0.16, 0.13), 0, 0, placa])
+	p.append(["cabeza", "bola", Vector3(0, 0.04, -0.03), Vector3(0.11, 0.08, 0.1), 0, 0, claro])
+	# Cola por encima de la cabeza, con el aguijón hacia delante.
+	var cola: Array[Vector3] = [Vector3(0, 0, 0.05), Vector3(0, 0.0, 0.26), Vector3(0, 0.22, 0.4), Vector3(0, 0.48, 0.38),
+		Vector3(0, 0.66, 0.2), Vector3(0, 0.68, 0.0)]
+	for n in cola.size() - 1:
+		p.append(["abdomen", "tubo", cola[n], cola[n + 1], 0.075 - n * 0.008, 0.066 - n * 0.008, placa if n % 2 == 0 else claro])
+		p.append(["abdomen", "bola", cola[n + 1], Vector3.ONE * (0.076 - n * 0.008), 0, 0, junta])
+	p.append(["abdomen", "tubo", cola[5], cola[5] + Vector3(0, -0.12, -0.16), 0.055, 0.004, Color("d8452e")])
+	for l: String in ["i", "d"]:
+		var s := -1.0 if l == "i" else 1.0
+		p.append(["brazo_" + l, "bola", Vector3(0.02 * s, 0.02, 0), Vector3(0.1, 0.08, 0.1), 0, 0, claro])
+		p.append(["mano_" + l, "bola", Vector3(0.02 * s, 0, -0.06), Vector3(0.09, 0.08, 0.12), 0, 0, claro])
+		p.append(["mano_" + l, "tubo", Vector3(0.07 * s, 0.01, -0.12), Vector3(0.05 * s, 0.02, -0.34), 0.045, 0.006, placa])
+		p.append(["mano_" + l, "tubo", Vector3(-0.04 * s, 0.01, -0.12), Vector3(0.0, 0.02, -0.32), 0.035, 0.006, placa])
+	return p
+
+
+static func _mariquita() -> Array[Array]:
+	var p: Array[Array] = []
+	var rojo := Color("c9261c")
+	var negro := Color("18161a")
+	_cuerpo(p, Color("2c282e"), negro, 1.15)
+	p.append(["pecho", "bola", Vector3(0, 0.05, -0.02), Vector3(0.15, 0.15, 0.11), 0, 0, negro])
+	p.append(["cabeza", "bola", Vector3(0, 0.04, -0.03), Vector3(0.11, 0.09, 0.1), 0, 0, negro])
+	# Cúpula roja con lunares a la espalda; asoma por encima de los hombros para que se vea de frente.
+	for s: float in [-1.0, 1.0]:
+		p.append(["pecho", "bola", Vector3(0.09 * s, 0.0, 0.1), Vector3(0.19, 0.27, 0.17), 0, 0, rojo])
+		p.append(["pecho", "bola", Vector3(0.18 * s, 0.17, 0.0), Vector3(0.1, 0.07, 0.1), 0, 0, rojo])
+		for punto: Vector3 in [Vector3(0.12, 0.14, 0.22), Vector3(0.2, 0.0, 0.2), Vector3(0.1, -0.12, 0.23)]:
+			p.append(["pecho", "bola", Vector3(punto.x * s, punto.y, punto.z), Vector3(0.045, 0.045, 0.04), 0, 0, negro])
+		p.append(["cabeza", "bola", Vector3(0.06 * s, 0.08, -0.1), Vector3.ONE * 0.03, 0, 0, Color("f2ead8")])
+		p.append(["mano_i" if s < 0 else "mano_d", "bola", Vector3.ZERO, Vector3.ONE * 0.055, 0, 0, negro])
+	return p
+
+
+static func _bombardero() -> Array[Array]:
+	var p: Array[Array] = []
+	var azul := Color("1f5a63")
+	var naranja := Color("d97a1e")
+	var junta := Color("1c1614")
+	_cuerpo(p, naranja, junta, 1.05)
+	p.append(["pecho", "bola", Vector3(0, 0.07, 0), Vector3(0.14, 0.13, 0.1), 0, 0, naranja])
+	p.append(["cabeza", "bola", Vector3(0, 0.05, -0.03), Vector3(0.095, 0.085, 0.11), 0, 0, naranja.lightened(0.15)])
+	for s: float in [-1.0, 1.0]:
+		var antena := "antena_i" if s < 0 else "antena_d"
+		p.append(["pecho", "bola", Vector3(0.07 * s, -0.04, 0.12), Vector3(0.12, 0.25, 0.1), 0, 0, azul])
+		p.append([antena, "tubo", Vector3.ZERO, Vector3(0.12 * s, 0.14, -0.08), 0.012, 0.008, junta])
+	# Depósito de ácido que pasa bajo el brazo y apunta hacia delante.
+	p.append(["pecho", "tubo", Vector3(0.2, 0.2, 0.2), Vector3(0.2, 0.24, -0.26), 0.085, 0.055, azul.lightened(0.15)])
+	p.append(["pecho", "bola", Vector3(0.2, 0.24, -0.27), Vector3.ONE * 0.05, 0, 0, Color("e8d44a")])
+	return p
+
+
+static func _mantis() -> Array[Array]:
+	var p: Array[Array] = []
+	var verde := Color("5f9a2e")
+	var junta := Color("1e2a14")
+	var magenta := Color("d62f8a")
+	_cuerpo(p, verde, junta, 0.85)
+	p.append(["pecho", "bola", Vector3(0, 0.05, 0), Vector3(0.12, 0.16, 0.09), 0, 0, verde])
+	# Cabeza triangular con ojos a los lados.
+	p.append(["cabeza", "tubo", Vector3(0, -0.02, -0.06), Vector3(0, 0.07, -0.01), 0.025, 0.09, verde.lightened(0.1)])
+	p.append(["abdomen2", "bola", Vector3(0, -0.04, 0.02), Vector3(0.07, 0.2, 0.08), 0, 0, verde.darkened(0.15)])
+	for s: float in [-1.0, 1.0]:
+		var l := "i" if s < 0 else "d"
+		p.append(["cabeza", "bola", Vector3(0.09 * s, 0.08, -0.03), Vector3(0.04, 0.05, 0.045), 0, 0, magenta])
+		p.append(["antena_" + l, "tubo", Vector3.ZERO, Vector3(0.06 * s, 0.2, 0.04), 0.009, 0.004, junta])
+		# Alas magenta plegadas y guadañas.
+		p.append(["pata_%s1" % l, "bola", Vector3(0.12 * s, -0.12, 0.08), Vector3(0.1, 0.3, 0.015), 0, 0, magenta])
+		p.append(["mano_" + l, "tubo", Vector3.ZERO, Vector3(0.02 * s, 0.2, -0.16), 0.034, 0.028, verde])
+		p.append(["mano_" + l, "tubo", Vector3(0.02 * s, 0.2, -0.16), Vector3(0.02 * s, -0.12, -0.36), 0.036, 0.003, Color("d8e0a8")])
+	return p
+
+
+static func _libelula() -> Array[Array]:
+	var p: Array[Array] = []
+	var azul := Color("1f7fa8")
+	var junta := Color("14222c")
+	var ala := Color("a8d8e8")
+	_cuerpo(p, azul, junta, 0.8)
+	p.append(["pecho", "bola", Vector3(0, 0.06, 0), Vector3(0.11, 0.12, 0.1), 0, 0, azul])
+	p.append(["cabeza", "bola", Vector3(0, 0.03, -0.02), Vector3(0.06, 0.06, 0.07), 0, 0, azul.lightened(0.1)])
+	p.append(["abdomen", "tubo", Vector3.ZERO, Vector3(0, -0.02, 0.5), 0.045, 0.018, azul.lightened(0.15)])
+	for s: float in [-1.0, 1.0]:
+		var l := "i" if s < 0 else "d"
+		p.append(["cabeza", "bola", Vector3(0.055 * s, 0.06, -0.04), Vector3(0.055, 0.06, 0.06), 0, 0, Color("2fc49a")])
+		p.append(["pata_%s1" % l, "bola", Vector3(0.28 * s, 0.1, 0.02), Vector3(0.28, 0.05, 0.01), 0, 0, ala])
+		p.append(["pata_%s2" % l, "bola", Vector3(0.25 * s, 0.0, 0.05), Vector3(0.25, 0.05, 0.01), 0, 0, ala])
+		p.append(["mano_" + l, "tubo", Vector3.ZERO, Vector3(0, 0, -0.26), 0.022, 0.003, ala])
 	return p
 
 

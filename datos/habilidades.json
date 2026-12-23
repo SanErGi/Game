@@ -1,0 +1,42 @@
+{
+  "marea": {
+    "nombre": "Marea", "carga": "atacar", "cuanto": 5000, "pasos": 40, "dano": 100, "radio": 0,
+    "texto": "Todas saltan sobre un enemigo y lo inmovilizan."
+  },
+  "furia": {
+    "nombre": "Furia", "carga": "baja", "cuanto": 1000, "pasos": 160, "dano": 0, "radio": 0,
+    "texto": "Las que quedan atacan el doble de rápido."
+  },
+  "aguijonazo": {
+    "nombre": "Aguijonazo", "carga": "atacar", "cuanto": 2000, "pasos": 40, "dano": 250, "radio": 0,
+    "texto": "Un golpe enorme que paraliza."
+  },
+  "red": {
+    "nombre": "Red", "carga": "tiempo", "cuanto": 160, "pasos": 50, "dano": 0, "radio": 0,
+    "texto": "Atrapa a un escuadrón entero."
+  },
+  "aguijon": {
+    "nombre": "Aguijón", "carga": "atacar", "cuanto": 4000, "pasos": 100, "dano": 60, "radio": 0,
+    "texto": "Envenena a un enemigo. Si muere, el veneno salta a otro."
+  },
+  "liquido_toxico": {
+    "nombre": "Líquido tóxico", "carga": "dano", "cuanto": 350, "pasos": 100, "dano": 0, "radio": 2600,
+    "texto": "Los enemigos cercanos pegan un 40 % menos."
+  },
+  "chorro_hirviendo": {
+    "nombre": "Chorro hirviendo", "carga": "tiempo", "cuanto": 180, "pasos": 0, "dano": 200, "radio": 1700,
+    "texto": "Quema una zona grande. Barre enjambres."
+  },
+  "embestida": {
+    "nombre": "Embestida", "carga": "dano", "cuanto": 300, "pasos": 20, "dano": 200, "radio": 1100,
+    "texto": "Avanza en línea recta y lanza por los aires lo que pilla."
+  },
+  "tajo": {
+    "nombre": "Tajo", "carga": "atacar", "cuanto": 6000, "pasos": 0, "dano": 350, "radio": 0,
+    "texto": "Salta sobre el enemigo más débil y lo remata."
+  },
+  "pasada": {
+    "nombre": "Pasada", "carga": "tiempo", "cuanto": 140, "pasos": 0, "dano": 200, "radio": 900,
+    "texto": "Vuela por encima y golpea a los de atrás."
+  }
+}

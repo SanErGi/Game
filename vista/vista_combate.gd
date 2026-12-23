@@ -12,6 +12,13 @@ enum Vida { AL_HERIR, SIEMPRE, ESCUADRON }
 const BARRAS := {"enjambre": Vector2(24, 5), "grupo": Vector2(40, 6), "solitario": Vector2(84, 9)}
 const SEGUNDOS_CADAVER := 1.6
 const SEGUNDOS_GOLPE := 0.35
+const SEGUNDOS_PROYECTIL := 0.22
+const ALTO_SALTO := 1.4
+
+## Color de la señal que flota sobre un bicho afectado.
+const COLOR_ATURDIDO := Color("ffd84a")
+const COLOR_VENENO := Color("7be04a")
+const COLOR_DEBIL := Color("b06cff")
 
 var combate: Combate
 var con_huesos := false
@@ -20,6 +27,9 @@ var barras := Vida.AL_HERIR
 var unidades := {}
 var colores: Array[Color] = [Color("2f8dff"), Color("ff3b30")]
 var triangulos_totales := 0
+## Mientras se arrastra un escuadrón, cuánto se aparta de su sitio. -1 = ninguno.
+var arrastrado := -1
+var desplazamiento := Vector3.ZERO
 
 var _materiales: Array[Dictionary] = []  # {material, bando}, para cambiar el color sin reiniciar
 var _alto := PackedFloat32Array()
@@ -29,6 +39,9 @@ var _anda := PackedFloat32Array()
 var _grupos: Array[Dictionary] = []  # versión ligera: un MultiMesh por tipo y bando
 var _anillos: Array[MultiMesh] = []
 var _barras: Array[MultiMesh] = []
+var _senales: MultiMesh  # aturdido, envenenado o debilitado
+var _proyectiles: MultiMesh
+var _eventos_vistos := 0
 var _tamano_barra := PackedVector2Array()
 var _figuras: Array[Node3D] = []  # versión con huesos: un nodo por bicho
 var _animadores: Array[AnimationPlayer] = []
@@ -72,6 +85,9 @@ func preparar(nuevo: Combate, huesos: bool) -> void:
 		_tamano_barra[i] = BARRAS[unidades[combate.escuadrones[combate.escuadron[i]].tipo].escuadron]
 	_crear_anillos()
 	_crear_barras()
+	_crear_senales()
+	_eventos_vistos = 0
+	arrastrado = -1
 	if huesos:
 		_crear_con_huesos()
 	else:
@@ -96,6 +112,31 @@ func _crear_barras() -> void:
 		material.render_priority = 10
 		plano.material = material
 		_barras.append(_multimalla(plano, combate.bando.count(lado), true))
+
+
+func _crear_senales() -> void:
+	var aro := TorusMesh.new()
+	aro.inner_radius = 0.13
+	aro.outer_radius = 0.2
+	aro.rings = 12
+	aro.ring_segments = 6
+	aro.material = _material_de_color()
+	_senales = _multimalla(aro, combate.cantidad, false, true)
+	var gota := SphereMesh.new()
+	gota.radius = 0.14
+	gota.height = 0.28
+	gota.radial_segments = 8
+	gota.rings = 4
+	gota.material = _material_de_color()
+	_proyectiles = _multimalla(gota, combate.cantidad, false, true)
+
+
+func _material_de_color() -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.vertex_color_use_as_albedo = true
+	material.vertex_color_is_srgb = true
+	return material
 
 
 func _barra_visible(i: int) -> bool:
@@ -194,10 +235,11 @@ func _crear_modelo(i: int, tipo: String, materiales: Dictionary) -> void:
 	_animadores.append(animador)
 
 
-func _multimalla(malla: Mesh, cuantos: int, con_datos: bool) -> MultiMesh:
+func _multimalla(malla: Mesh, cuantos: int, con_datos: bool, con_color := false) -> MultiMesh:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = con_datos
+	mm.use_colors = con_color
 	mm.mesh = malla
 	mm.instance_count = cuantos
 	mm.custom_aabb = AABB(Vector3(-10, -1, -10), Vector3(20, 6, 20))
@@ -247,6 +289,11 @@ func actualizar(delta: float, entre_pasos: float) -> void:
 		var despues := Vector3(combate.x[i], 0, combate.y[i]) / 1000.0
 		var sitio := antes.lerp(despues, entre_pasos)
 		var vivo := combate.vida[i] > 0
+		if combate.escuadron[i] == arrastrado:
+			sitio += desplazamiento
+		var falta_salto := combate.salto_hasta[i] - ahora
+		if vivo and falta_salto > 0.0 and falta_salto <= Combate.PASOS_SALTO:
+			sitio.y = sin(falta_salto / Combate.PASOS_SALTO * PI) * ALTO_SALTO
 		var metros := antes.distance_to(despues) * Combate.PASOS_POR_SEGUNDO
 
 		if vivo and combate.objetivo[i] >= 0:
@@ -280,7 +327,10 @@ func actualizar(delta: float, entre_pasos: float) -> void:
 		_barras[lado].set_instance_custom_data(usados[lado],
 			Color(float(combate.vida[i]) / combate.vida_maxima[i], tamano.x, tamano.y))
 		usados[lado] += 1
+		_senalar(i, sitio, vivo)
+		_disparar(i, sitio, ahora)
 
+	_mostrar_eventos()
 	if con_huesos:
 		_mover_figuras(transformadas)
 	else:
@@ -293,6 +343,58 @@ func actualizar(delta: float, entre_pasos: float) -> void:
 				k += 1
 
 
+func _senalar(i: int, sitio: Vector3, vivo: bool) -> void:
+	var color := Color.BLACK
+	if vivo and combate.tiene(i, Combate.Estado.ATURDIR):
+		color = COLOR_ATURDIDO
+	elif vivo and combate.paso <= combate.veneno_hasta[i]:
+		color = COLOR_VENENO
+	elif vivo and combate.tiene(i, Combate.Estado.DEBILITAR):
+		color = COLOR_DEBIL
+	var escala := 0.0001 if color == Color.BLACK else 0.6 + _alto[i] * 0.35
+	_senales.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * escala), sitio + Vector3(0, _alto[i] * 1.03, 0)))
+	_senales.set_instance_color(i, color)
+
+
+## Los que atacan de lejos lanzan una gota. El daño ya está hecho; esto es solo lo que se ve.
+func _disparar(i: int, sitio: Vector3, ahora: float) -> void:
+	var t := (ahora - combate.paso_ataque[i]) / Combate.PASOS_POR_SEGUNDO / SEGUNDOS_PROYECTIL
+	var o := combate.objetivo[i]
+	var escala := 0.0001
+	var donde := sitio
+	if t >= 0.0 and t < 1.0 and o >= 0 and unidades[combate.escuadrones[combate.escuadron[i]].tipo].alcance > 2000:
+		escala = 1.0
+		donde = (sitio + Vector3(0, _alto[i] * 0.6, 0)).lerp(
+			Vector3(combate.x[o], 0, combate.y[o]) / 1000.0 + Vector3(0, _alto[o] * 0.5, 0), t)
+		donde.y += sin(t * PI) * 0.5
+	_proyectiles.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * escala), donde))
+	_proyectiles.set_instance_color(i, Color("e6ecf5") if combate.escuadrones[combate.escuadron[i]].tipo == "arana_tejedora" else Color("ff9a2e"))
+
+
+## Onda en el suelo donde cae cada habilidad.
+func _mostrar_eventos() -> void:
+	while _eventos_vistos < combate.eventos.size():
+		var evento := combate.eventos[_eventos_vistos]
+		_eventos_vistos += 1
+		if evento.radio == 0:
+			continue
+		var plano := PlaneMesh.new()
+		plano.size = Vector2.ONE
+		plano.material = ShaderMaterial.new()
+		plano.material.shader = preload("res://vista/anillo.gdshader")
+		plano.material.set_shader_parameter("color_bando", colores[combate.escuadrones[evento.escuadron].bando].lightened(0.35))
+		var onda := MeshInstance3D.new()
+		onda.mesh = plano
+		onda.position = Vector3(evento.x, 60, evento.y) / 1000.0
+		onda.scale = Vector3(0.3, 1, 0.3)
+		add_child(onda)
+		var ancho: float = evento.radio * 2 / 1000.0
+		var movimiento := onda.create_tween()
+		movimiento.tween_property(onda, "scale", Vector3(ancho, 1, ancho), 0.3).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+		movimiento.tween_interval(0.25)
+		movimiento.tween_callback(onda.queue_free)
+
+
 func _mover_figuras(transformadas: Array[Transform3D]) -> void:
 	for i in _figuras.size():
 		_figuras[i].transform = transformadas[i]
@@ -301,6 +403,11 @@ func _mover_figuras(transformadas: Array[Transform3D]) -> void:
 
 
 func _animar(i: int, animador: AnimationPlayer) -> void:
+	if _muerto_visto[i] and combate.vida[i] > 0:
+		# Ha vuelto (sinergia de hormigas).
+		_muerto_visto[i] = 0
+		animador.active = true
+		animador.play("esperar")
 	if combate.vida[i] <= 0:
 		if not _muerto_visto[i]:
 			_muerto_visto[i] = 1
@@ -310,6 +417,7 @@ func _animar(i: int, animador: AnimationPlayer) -> void:
 				animador.active = false
 		return
 	var haciendo := animador.current_animation
+	animador.speed_scale = 0.0 if combate.tiene(i, Combate.Estado.ATURDIR) else 1.0
 	if combate.paso_ataque[i] != _ataque_visto[i]:
 		_ataque_visto[i] = combate.paso_ataque[i]
 		animador.stop(true)

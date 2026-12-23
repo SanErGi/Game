@@ -1,0 +1,580 @@
+class_name Interfaz
+extends CanvasLayer
+## Todo lo que es 2D: marcador, sinergias, tienda, banquillo, ficha, resumen y opciones.
+## No decide nada: avisa con señales y pinta lo que hay en la Partida.
+
+signal pelear
+signal cambiar_ofertas
+signal comprar(oferta: int)
+signal coger_del_banquillo(id: int)
+signal seguir
+signal nueva_partida
+signal velocidad_cambiada(veces: int)
+signal opcion_cambiada
+signal medir
+
+const FONDO := Color("1b1a17")
+const FONDO_CLARO := Color("2a2823")
+const BORDE := Color("4a4538")
+const TEXTO := Color("ece4d2")
+const TEXTO_SUAVE := Color("a89f8b")
+const ORO := Color("f2c14e")
+const BIEN := Color("8fce5a")
+const MAL := Color("ff6b57")
+const POR_PRECIO: Array[Color] = [Color("8d8778"), Color("5aa06a"), Color("4f8fd8")]
+const CARGA := {
+	"tiempo": "con el tiempo", "atacar": "al atacar", "dano": "al recibir daño", "baja": "cuando cae una compañera",
+}
+
+var partida: Partida
+var retratos := Retratos.new()
+var habilidades := DatosJuego.habilidades()
+
+var barras := Barras.new()
+var color_mio := ColorPickerButton.new()
+var color_rival := ColorPickerButton.new()
+var marca := OptionButton.new()
+var vida := OptionButton.new()
+var detallados := CheckButton.new()
+
+var _raiz := Control.new()
+var _marcador := RichTextLabel.new()
+var _sinergias := VBoxContainer.new()
+var _panel_inferior := PanelContainer.new()
+var _banquillo := HBoxContainer.new()
+var _tienda := HBoxContainer.new()
+var _zona_tienda := Control.new()
+var _vender := PanelContainer.new()
+var _texto_vender := Label.new()
+var _boton_ofertas: Button
+var _boton_pelear: Button
+var _ficha := PanelContainer.new()
+var _texto_ficha := RichTextLabel.new()
+var _aviso := Label.new()
+var _controles_combate := HBoxContainer.new()
+var _botones_velocidad: Array[Button] = []
+var _ventana := PanelContainer.new()
+var _opciones := PanelContainer.new()
+var _arrastrado := TextureRect.new()
+var _movimiento_aviso: Tween
+
+
+func _ready() -> void:
+	add_child(retratos)
+	_raiz.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_raiz.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_raiz.theme = _tema()
+	add_child(_raiz)
+	barras.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	barras.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_raiz.add_child(barras)
+	_crear_marcador()
+	_crear_inferior()
+	_crear_ficha()
+	_crear_controles_combate()
+	_crear_aviso()
+	_crear_opciones()
+	_crear_ventana()
+	_arrastrado.size = Vector2(84, 84)
+	_arrastrado.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_arrastrado.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_arrastrado.visible = false
+	_raiz.add_child(_arrastrado)
+
+
+# --- Aspecto ------------------------------------------------------------------------------------
+
+static func _caja(fondo: Color, borde := BORDE, margen := 12.0, grosor := 1) -> StyleBoxFlat:
+	var c := StyleBoxFlat.new()
+	c.bg_color = fondo
+	c.border_color = borde
+	c.set_border_width_all(grosor)
+	c.set_corner_radius_all(6)
+	c.set_content_margin_all(margen)
+	return c
+
+
+func _tema() -> Theme:
+	var t := Theme.new()
+	t.default_font_size = 17
+	t.set_stylebox("panel", "PanelContainer", _caja(Color(FONDO, 0.94)))
+	for tipo: String in ["Button", "OptionButton"]:
+		t.set_stylebox("normal", tipo, _caja(FONDO_CLARO, BORDE, 9))
+		t.set_stylebox("hover", tipo, _caja(Color("3a372f"), Color("7a7058"), 9))
+		t.set_stylebox("pressed", tipo, _caja(Color("4a4536"), ORO, 9))
+		t.set_stylebox("disabled", tipo, _caja(Color("201f1b"), Color("322f28"), 9))
+		t.set_stylebox("focus", tipo, StyleBoxEmpty.new())
+		t.set_color("font_color", tipo, TEXTO)
+		t.set_color("font_disabled_color", tipo, Color("6d6656"))
+	t.set_color("font_color", "Label", TEXTO)
+	t.set_color("default_color", "RichTextLabel", TEXTO)
+	return t
+
+
+func _boton(padre: Node, texto: String, accion: Callable) -> Button:
+	var b := Button.new()
+	b.text = texto
+	b.focus_mode = Control.FOCUS_NONE
+	b.pressed.connect(accion)
+	padre.add_child(b)
+	return b
+
+
+func _etiqueta(padre: Node, texto: String, tamano := 17, color := TEXTO) -> Label:
+	var e := Label.new()
+	e.text = texto
+	e.add_theme_font_size_override("font_size", tamano)
+	e.add_theme_color_override("font_color", color)
+	padre.add_child(e)
+	return e
+
+
+func _vaciar(nodo: Node) -> void:
+	for hijo in nodo.get_children():
+		nodo.remove_child(hijo)
+		hijo.queue_free()
+
+
+static func _tono(color: Color, texto: Variant) -> String:
+	return "[color=#%s]%s[/color]" % [color.to_html(false), texto]
+
+
+# --- Construcción -------------------------------------------------------------------------------
+
+func _crear_marcador() -> void:
+	var columna := VBoxContainer.new()
+	columna.position = Vector2(14, 14)
+	columna.custom_minimum_size.x = 292
+	columna.add_theme_constant_override("separation", 10)
+	columna.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_raiz.add_child(columna)
+	var panel := PanelContainer.new()
+	columna.add_child(panel)
+	_marcador.bbcode_enabled = true
+	_marcador.fit_content = true
+	_marcador.scroll_active = false
+	_marcador.custom_minimum_size.x = 266
+	panel.add_child(_marcador)
+	_sinergias.add_theme_constant_override("separation", 5)
+	columna.add_child(_sinergias)
+
+
+func _crear_inferior() -> void:
+	_panel_inferior.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	_panel_inferior.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_panel_inferior.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_panel_inferior.offset_bottom = -8
+	_raiz.add_child(_panel_inferior)
+	var fila := HBoxContainer.new()
+	fila.add_theme_constant_override("separation", 14)
+	_panel_inferior.add_child(fila)
+
+	var columna := VBoxContainer.new()
+	columna.add_theme_constant_override("separation", 8)
+	fila.add_child(columna)
+	_banquillo.add_theme_constant_override("separation", 6)
+	columna.add_child(_banquillo)
+	columna.add_child(_zona_tienda)
+	_zona_tienda.custom_minimum_size = Vector2(5 * 196 + 4 * 8, 132)
+	_tienda.add_theme_constant_override("separation", 8)
+	_zona_tienda.add_child(_tienda)
+	_vender.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_vender.add_theme_stylebox_override("panel", _caja(Color("3a2a16"), ORO, 12, 2))
+	_vender.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_vender.visible = false
+	_texto_vender.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_texto_vender.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_texto_vender.add_theme_font_size_override("font_size", 22)
+	_vender.add_child(_texto_vender)
+	_zona_tienda.add_child(_vender)
+
+	var acciones := VBoxContainer.new()
+	acciones.custom_minimum_size.x = 170
+	acciones.add_theme_constant_override("separation", 8)
+	fila.add_child(acciones)
+	_boton_pelear = _boton(acciones, "PELEAR", func() -> void: pelear.emit())
+	_boton_pelear.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_boton_pelear.add_theme_font_size_override("font_size", 26)
+	_boton_pelear.add_theme_stylebox_override("normal", _caja(Color("7c3a1c"), Color("d9772f"), 9, 2))
+	_boton_pelear.add_theme_stylebox_override("hover", _caja(Color("99491f"), Color("ffa256"), 9, 2))
+	_boton_ofertas = _boton(acciones, "", func() -> void: cambiar_ofertas.emit())
+	_boton_ofertas.custom_minimum_size.y = 62
+
+
+func _crear_ficha() -> void:
+	_ficha.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
+	_ficha.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_ficha.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_ficha.offset_right = -14
+	_ficha.offset_top = -120
+	_ficha.offset_bottom = -120
+	_ficha.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ficha.visible = false
+	_raiz.add_child(_ficha)
+	_texto_ficha.bbcode_enabled = true
+	_texto_ficha.fit_content = true
+	_texto_ficha.scroll_active = false
+	_texto_ficha.custom_minimum_size.x = 270
+	_texto_ficha.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ficha.add_child(_texto_ficha)
+
+
+func _crear_controles_combate() -> void:
+	_controles_combate.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	_controles_combate.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_controles_combate.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_controles_combate.offset_bottom = -14
+	_raiz.add_child(_controles_combate)
+	for veces: int in [0, 1, 2, 4]:
+		var b := _boton(_controles_combate, "Pausa" if veces == 0 else "x%d" % veces,
+			func() -> void: velocidad_cambiada.emit(veces))
+		b.toggle_mode = true
+		b.set_meta("veces", veces)
+		b.custom_minimum_size.x = 72
+		_botones_velocidad.append(b)
+
+
+func _crear_aviso() -> void:
+	_aviso.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_aviso.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_aviso.offset_top = 18
+	_aviso.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_aviso.add_theme_font_size_override("font_size", 23)
+	_aviso.add_theme_constant_override("outline_size", 9)
+	_aviso.add_theme_color_override("font_outline_color", Color.BLACK)
+	_aviso.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_raiz.add_child(_aviso)
+
+
+func _crear_ventana() -> void:
+	_ventana.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_ventana.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_ventana.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_ventana.add_theme_stylebox_override("panel", _caja(Color(FONDO, 0.97), BORDE, 26))
+	_ventana.visible = false
+	_raiz.add_child(_ventana)
+
+
+func _crear_opciones() -> void:
+	var columna := VBoxContainer.new()
+	columna.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	columna.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	columna.offset_right = -14
+	columna.offset_top = 14
+	columna.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_raiz.add_child(columna)
+	var abrir := _boton(columna, "Opciones", func() -> void: _opciones.visible = not _opciones.visible)
+	abrir.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_opciones.visible = false
+	columna.add_child(_opciones)
+	var rejilla := GridContainer.new()
+	rejilla.columns = 2
+	rejilla.add_theme_constant_override("h_separation", 14)
+	rejilla.add_theme_constant_override("v_separation", 8)
+	_opciones.add_child(rejilla)
+	for par: Array in [["Tu color", color_mio], ["Color del rival", color_rival]]:
+		_etiqueta(rejilla, par[0])
+		par[1].edit_alpha = false
+		par[1].custom_minimum_size = Vector2(150, 34)
+		par[1].color_changed.connect(func(_c: Color) -> void: opcion_cambiada.emit())
+		rejilla.add_child(par[1])
+	_etiqueta(rejilla, "Marca del bando")
+	for texto: String in ["Círculo", "Suelo iluminado", "Contorno", "Cuerpo teñido"]:
+		marca.add_item(texto)
+	rejilla.add_child(marca)
+	_etiqueta(rejilla, "Barras de vida")
+	for texto: String in ["Al recibir daño", "Siempre", "Por escuadrón"]:
+		vida.add_item(texto)
+	rejilla.add_child(vida)
+	_etiqueta(rejilla, "Bichos detallados")
+	rejilla.add_child(detallados)
+	marca.item_selected.connect(func(_n: int) -> void: opcion_cambiada.emit())
+	vida.item_selected.connect(func(_n: int) -> void: opcion_cambiada.emit())
+	detallados.toggled.connect(func(_si: bool) -> void: opcion_cambiada.emit())
+	_boton(rejilla, "Medir mi PC (cierra la partida)", func() -> void: medir.emit())
+	_boton(rejilla, "Empezar de nuevo", func() -> void:
+		_opciones.visible = false
+		nueva_partida.emit())
+
+
+# --- Pintar -------------------------------------------------------------------------------------
+
+func mostrar_preparacion() -> void:
+	_panel_inferior.visible = true
+	_controles_combate.visible = false
+	_ventana.visible = false
+	refrescar()
+
+
+func mostrar_combate(veces: int) -> void:
+	_panel_inferior.visible = false
+	_controles_combate.visible = true
+	_ficha.visible = false
+	marcar_velocidad(veces)
+
+
+func marcar_velocidad(veces: int) -> void:
+	for b in _botones_velocidad:
+		b.set_pressed_no_signal(b.get_meta("veces") == veces)
+
+
+func refrescar() -> void:
+	var p := partida
+	var ronda := p.datos_ronda()
+	_marcador.text = "[font_size=22]Ronda %d de %d[/font_size]\n%s\n%s   %s\n%s" % [
+		p.ronda, p.rondas_totales(),
+		_tono(MAL if ronda.has("jefe") else TEXTO_SUAVE, ("JEFE: " if ronda.has("jefe") else "Rival: ") + ronda.nombre),
+		_tono(ORO, "[font_size=24]%d de oro[/font_size]" % p.oro),
+		_tono(MAL if p.vidas == 1 else TEXTO, "%d %s" % [p.vidas, "vida" if p.vidas == 1 else "vidas"]),
+		_tono(TEXTO_SUAVE, "Escuadrones: %d de %d" % [p.en_tablero().size(), p.reglas.maximo_en_tablero])]
+	_pintar_sinergias()
+	_pintar_banquillo()
+	_pintar_tienda()
+	_boton_ofertas.text = "Cambiar ofertas\n%d de oro" % p.reglas.cambiar_ofertas
+	_boton_ofertas.disabled = p.oro < p.reglas.cambiar_ofertas
+	_boton_pelear.disabled = p.en_tablero().is_empty()
+
+
+func _pintar_sinergias() -> void:
+	_vaciar(_sinergias)
+	var cuenta := partida.mis_sinergias()
+	var claves := cuenta.keys()
+	claves.sort_custom(func(a: String, b: String) -> bool:
+		return cuenta[a].nivel * 10 + cuenta[a].cuantas > cuenta[b].nivel * 10 + cuenta[b].cuantas)
+	for clave: String in claves:
+		var datos: Dictionary = partida.sinergias[clave]
+		var nivel: int = cuenta[clave].nivel
+		var panel := PanelContainer.new()
+		panel.add_theme_stylebox_override("panel", _caja(Color(FONDO, 0.9), ORO if nivel > 0 else Color("322f28"), 8))
+		_sinergias.add_child(panel)
+		var texto := RichTextLabel.new()
+		texto.bbcode_enabled = true
+		texto.fit_content = true
+		texto.scroll_active = false
+		texto.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		texto.add_theme_font_size_override("normal_font_size", 15)
+		var siguiente: int = datos.umbrales[mini(nivel, datos.umbrales.size() - 1)]
+		texto.text = _tono(ORO if nivel > 0 else TEXTO_SUAVE, "%s  %d/%d" % [datos.nombre, cuenta[clave].cuantas, siguiente])
+		for n: int in nivel:
+			texto.text += "\n[font_size=13]%s[/font_size]" % datos.textos[n]
+		panel.add_child(texto)
+		panel.mouse_entered.connect(_mostrar_sinergia.bind(clave))
+		panel.mouse_exited.connect(ocultar_ficha)
+
+
+func _pintar_banquillo() -> void:
+	_vaciar(_banquillo)
+	for hueco: int in partida.reglas.banquillo:
+		var e := partida.en_hueco(hueco)
+		var panel := PanelContainer.new()
+		panel.custom_minimum_size = Vector2(80, 80)
+		panel.add_theme_stylebox_override("panel", _caja(Color("141310"), BORDE, 3))
+		_banquillo.add_child(panel)
+		if e.is_empty():
+			continue
+		var foto := TextureRect.new()
+		foto.texture = retratos.de(e.tipo)
+		foto.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		foto.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		panel.add_child(foto)
+		var nivel := _etiqueta(panel, "Nv %d" % e.nivel, 14, ORO if e.nivel > 1 else TEXTO_SUAVE)
+		nivel.size_flags_vertical = Control.SIZE_SHRINK_END
+		nivel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		panel.gui_input.connect(func(evento: InputEvent) -> void:
+			if evento is InputEventMouseButton and evento.pressed and evento.button_index == MOUSE_BUTTON_LEFT:
+				coger_del_banquillo.emit(e.id))
+		panel.mouse_entered.connect(mostrar_unidad.bind(e.tipo, e.nivel))
+		panel.mouse_exited.connect(ocultar_ficha)
+	var ayuda := _etiqueta(_banquillo,
+		"Banquillo. Arrastra los escuadrones a tu mitad del tablero.\nTres iguales se funden en uno de nivel superior.", 14, TEXTO_SUAVE)
+	ayuda.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+
+
+func _pintar_tienda() -> void:
+	_vaciar(_tienda)
+	for n in partida.tienda.size():
+		var tipo := partida.tienda[n]
+		var carta := Button.new()
+		carta.custom_minimum_size = Vector2(196, 132)
+		carta.focus_mode = Control.FOCUS_NONE
+		_tienda.add_child(carta)
+		if tipo == "":
+			carta.disabled = true
+			carta.text = "Comprada"
+			continue
+		var u: Dictionary = partida.unidades[tipo]
+		var color := POR_PRECIO[u.precio - 1]
+		carta.add_theme_stylebox_override("normal", _caja(FONDO_CLARO, color, 8, 2))
+		carta.add_theme_stylebox_override("hover", _caja(Color("3a372f"), color.lightened(0.3), 8, 2))
+		if partida.oro < u.precio:
+			carta.modulate = Color(1, 1, 1, 0.45)
+		var foto := TextureRect.new()
+		foto.texture = retratos.de(tipo)
+		foto.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		foto.position = Vector2(2, 34)
+		foto.size = Vector2(94, 94)
+		foto.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		carta.add_child(foto)
+		var nombre := _etiqueta(carta, u.nombre, 15)
+		nombre.position = Vector2(10, 7)
+		var precio := _etiqueta(carta, "%d" % u.precio, 24, ORO)
+		precio.position = Vector2(170, 30)
+		var iguales := partida.copias(tipo, 1)
+		var detalle := "%s\n%s\n%s" % [
+			_tamano(u), partida.sinergias[u.familia].nombre,
+			partida.sinergias[u.rol].nombre if u.rol != "" else ""]
+		_etiqueta(carta, detalle, 13, TEXTO_SUAVE).position = Vector2(98, 42)
+		if iguales > 0:
+			_etiqueta(carta, "Tienes %d de 3" % (iguales % 3), 13, BIEN if iguales == 2 else ORO).position = Vector2(98, 104)
+		carta.pressed.connect(func() -> void: comprar.emit(n))
+		carta.mouse_entered.connect(mostrar_unidad.bind(tipo, 1))
+		carta.mouse_exited.connect(ocultar_ficha)
+
+
+func _tamano(u: Dictionary) -> String:
+	return "1 bicho" if u.bichos == 1 else "%d bichos" % u.bichos
+
+
+# --- Ficha --------------------------------------------------------------------------------------
+
+func mostrar_unidad(tipo: String, nivel: int) -> void:
+	var u: Dictionary = partida.unidades[tipo]
+	var h: Dictionary = habilidades[u.habilidad]
+	var por_nivel: int = Combate.POR_NIVEL[nivel - 1]
+	var texto := "[font_size=21]%s[/font_size]  %s\n" % [u.nombre, _tono(ORO, "nivel %d" % nivel)]
+	texto += _tono(TEXTO_SUAVE, "%s · %s%s\n\n" % [
+		_tamano(u), partida.sinergias[u.familia].nombre, " · " + partida.sinergias[u.rol].nombre if u.rol != "" else ""])
+	texto += "Vida: %d%s\n" % [u.vida * por_nivel / 100, " cada uno" if u.bichos > 1 else ""]
+	texto += "Daño: %d cada %.1f s%s\n" % [
+		u.dano * por_nivel / 100, float(u.espera) / Combate.PASOS_POR_SEGUNDO, ", en zona" if u.area > 0 else ""]
+	texto += "Alcance: %s\n\n" % ("a distancia" if u.alcance > 2000 else "cuerpo a cuerpo")
+	texto += "%s\n%s\n%s" % [_tono(ORO, h.nombre), h.texto, _tono(TEXTO_SUAVE, "Se carga %s." % CARGA[h.carga])]
+	_poner_ficha(texto)
+
+
+func _mostrar_sinergia(clave: String) -> void:
+	var datos: Dictionary = partida.sinergias[clave]
+	var texto := "[font_size=21]%s[/font_size]\n" % datos.nombre
+	for n: int in datos.umbrales.size():
+		texto += "\n%s %s\n" % [_tono(ORO, "%d distintas:" % datos.umbrales[n]), datos.textos[n]]
+	texto += "\n" + _tono(TEXTO_SUAVE, "Las unidades:")
+	for tipo: String in partida.unidades:
+		if partida.unidades[tipo][datos.campo] == clave:
+			texto += "\n" + partida.unidades[tipo].nombre
+	_poner_ficha(texto)
+
+
+func _poner_ficha(texto: String) -> void:
+	_texto_ficha.text = texto
+	_ficha.visible = true
+	_ficha.reset_size()
+
+
+func ocultar_ficha() -> void:
+	_ficha.visible = false
+
+
+# --- Avisos y arrastre --------------------------------------------------------------------------
+
+func avisar(texto: String, color := TEXTO, segundos := 2.5) -> void:
+	if _movimiento_aviso != null:
+		_movimiento_aviso.kill()
+	_aviso.text = texto
+	_aviso.modulate = color
+	if segundos > 0.0:
+		_movimiento_aviso = create_tween()
+		_movimiento_aviso.tween_interval(segundos)
+		_movimiento_aviso.tween_property(_aviso, "modulate:a", 0.0, 0.4)
+
+
+## e: el escuadrón que se arrastra, o {} al soltarlo. con_foto: cuando no se ve en el tablero.
+func arrastrar(e: Dictionary, raton: Vector2, con_foto: bool) -> void:
+	_vender.visible = not e.is_empty()
+	_tienda.visible = e.is_empty()
+	_arrastrado.visible = not e.is_empty() and con_foto
+	if e.is_empty():
+		return
+	_ficha.visible = false
+	_texto_vender.text = "Suelta aquí para vender por %d de oro" % partida.precio_de_venta(e)
+	_arrastrado.texture = retratos.de(e.tipo)
+	_arrastrado.position = raton - _arrastrado.size / 2.0
+
+
+func sobre_vender(raton: Vector2) -> bool:
+	return _zona_tienda.get_global_rect().has_point(raton)
+
+
+func sobre_panel(raton: Vector2) -> bool:
+	return _panel_inferior.visible and _panel_inferior.get_global_rect().has_point(raton)
+
+
+## Hueco del banquillo bajo el ratón, o -1.
+func hueco_en(raton: Vector2) -> int:
+	for n: int in partida.reglas.banquillo:
+		if _banquillo.get_child(n).get_global_rect().has_point(raton):
+			return n
+	return -1
+
+
+# --- Resumen ------------------------------------------------------------------------------------
+
+func mostrar_resumen(combate: Combate, colores: Array[Color]) -> void:
+	_vaciar(_ventana)
+	_controles_combate.visible = false
+	var columna := VBoxContainer.new()
+	columna.add_theme_constant_override("separation", 12)
+	_ventana.add_child(columna)
+	var titulo := ""
+	var color := TEXTO
+	var debajo := ""
+	match combate.ganador:
+		Combate.AZUL:
+			titulo = "Ganas el combate"
+			color = BIEN
+		Combate.ROJO:
+			titulo = "Pierdes el combate"
+			color = MAL
+			debajo = "Pierdes una vida."
+		_:
+			titulo = "Empate"
+			debajo = "No pierdes vida."
+	if partida.final == Partida.Final.VICTORIA:
+		titulo = "¡Has ganado la partida!"
+		debajo = "Has derrotado al jefe."
+	elif partida.final == Partida.Final.DERROTA:
+		titulo = "Fin de la partida"
+		debajo = "Has llegado a la ronda %d de %d." % [partida.ronda, partida.rondas_totales()]
+	elif debajo != "":
+		debajo += " Te %s." % ("queda 1" if partida.vidas == 1 else "quedan %d" % partida.vidas)
+	_etiqueta(columna, titulo, 32, color).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if debajo != "":
+		_etiqueta(columna, debajo, 18, TEXTO_SUAVE).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var lados := HBoxContainer.new()
+	lados.add_theme_constant_override("separation", 40)
+	columna.add_child(lados)
+	for lado in 2:
+		_tabla(lados, combate, lado, colores[lado].lightened(0.3))
+	var final := partida.final != Partida.Final.JUGANDO
+	var b := _boton(columna, "Empezar otra partida" if final else "Siguiente ronda (+%d de oro)" % partida.reglas.oro_por_ronda,
+		func() -> void: (nueva_partida if final else seguir).emit())
+	b.custom_minimum_size.y = 52
+	_ventana.visible = true
+	_ventana.reset_size()
+
+
+## Daño hecho por cada escuadrón, para entender por qué se ha ganado o perdido.
+func _tabla(padre: Node, combate: Combate, lado: int, color: Color) -> void:
+	var rejilla := GridContainer.new()
+	rejilla.columns = 3
+	rejilla.add_theme_constant_override("h_separation", 18)
+	padre.add_child(rejilla)
+	_etiqueta(rejilla, "Tu ejército" if lado == Combate.AZUL else "Rival", 17, color)
+	_etiqueta(rejilla, "Daño hecho", 14, TEXTO_SUAVE)
+	_etiqueta(rejilla, "Quedan", 14, TEXTO_SUAVE)
+	var suyos := combate.escuadrones.filter(func(e: Dictionary) -> bool: return e.bando == lado)
+	suyos.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.dano_hecho > b.dano_hecho)
+	for e: Dictionary in suyos:
+		var quedan := combate.miembros(e).filter(func(i: int) -> bool: return combate.vida[i] > 0).size()
+		_etiqueta(rejilla, "%s%s" % [partida.unidades[e.tipo].nombre, " nv %d" % e.nivel if e.nivel > 1 else ""], 16)
+		_etiqueta(rejilla, str(e.dano_hecho), 16).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		_etiqueta(rejilla, "%d de %d" % [quedan, e.bichos], 16, TEXTO if quedan > 0 else MAL)
