@@ -23,7 +23,8 @@ preparados. Son 12 rondas, la última contra un jefe, y tienes 3 vidas.
 - Pasa el ratón por encima de una carta, un escuadrón o una sinergia para ver qué hace.
 - En combate: espacio para pausar; 1, 2 y 4 para la velocidad. La rueda del ratón acerca y aleja.
 - En **Opciones** están los colores de cada bando, **Medir mi PC** y **Hierba y flores**, que quita las plantas de la
-  pradera si el ordenador va justo.
+  pradera si el ordenador va justo. También el volumen de la **música** y de los **efectos de sonido**, y
+  **Chispas, polvo y temblor**, que quita los efectos visuales de los golpes.
 
 Aros sobre los bichos: amarillo, inmovilizado; verde, envenenado; morado, pega menos.
 
@@ -35,6 +36,9 @@ Aros sobre los bichos: amarillo, inmovilizado; verde, envenenado; morado, pega m
 - `partida/`: oro, tienda, tablero y rondas; y un jugador automático para probar el equilibrio.
 - `vista/`: dibuja lo que calcula `combate/`. El escenario es `pradera.gd` (plantas y piedras) y `suelo.gdshader` (el
   tablero); sus texturas salen de `vista/texturas/generar.py`.
+  Los efectos de golpes y habilidades son `efectos.gd` y `efectos.gdshader`.
+- `sonido/`: música y efectos. Volúmenes, límites y qué suena en cada ataque se cambian en `datos/efectos.json`. Para
+  sustituir un sonido, pon otro `.wav` con el mismo nombre. Origen y licencias, en `sonido/LICENCIAS.md`.
 - `juego/`: la pantalla de juego y la prueba de rendimiento.
 - `modelos/`: los modelos definitivos. Con dejar aquí `<tipo de unidad>.glb`, el juego lo usa (requisitos en `vista/modelos.gd`).
 - `pruebas/`: se lanzan sin ventana, por ejemplo `godot --headless --path . --script res://pruebas/pruebas_partida.gd`.
@@ -43,6 +47,7 @@ Aros sobre los bichos: amarillo, inmovilizado; verde, envenenado; morado, pega m
 ## Qué falta
 
 - La hormiga obrera, la libélula, el escarabajo rinoceronte, el escorpión y la mantis usan su modelo de Blender. Las otras cinco son figuras provisionales.
-- No hay sonido, música ni guardado de la partida.
+- No hay guardado de la partida.
+- La música y los sonidos son una primera versión, hecha por programa y sin oído humano que la haya revisado.
 - La IA no compra ni se adapta: son 12 ejércitos fijos.
 - El equilibrio se ha ajustado con un jugador automático, no con personas.
