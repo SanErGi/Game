@@ -18,6 +18,8 @@ preparados. Son 12 rondas, la última contra un jefe, y tienes 3 vidas.
 - Tres escuadrones iguales se funden en uno de nivel superior (hasta el 3).
 - Tras las rondas 3, 6 y 9 eliges una mejora de tres. Dura toda la partida.
 - Tener unidades distintas de la misma familia o rol activa sinergias (a la izquierda).
+- La armadura se resta de cada golpe: frena mucho los golpes pequeños y poco los grandes. Siempre pasa al menos un
+  tercio del golpe, y el veneno la ignora.
 - Pasa el ratón por encima de una carta, un escuadrón o una sinergia para ver qué hace.
 - En combate: espacio para pausar; 1, 2 y 4 para la velocidad. La rueda del ratón acerca y aleja.
 - En **Opciones** están los colores de cada bando y **Medir mi PC**.

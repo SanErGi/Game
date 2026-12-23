@@ -13,6 +13,6 @@
     "Sus ataques envenenan durante 3 segundos.",
     "El veneno también frena."]},
   "acorazado": {"nombre": "Acorazado", "campo": "rol", "umbrales": [2, 3], "textos": [
-    "Reciben un 20 % menos de daño.",
-    "También protegen al escuadrón que tienen justo detrás."]}
+    "Ganan 5 de armadura (más en niveles altos).",
+    "También se la dan al escuadrón que tienen justo detrás."]}
 }

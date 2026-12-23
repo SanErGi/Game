@@ -2,51 +2,51 @@
   "hormiga_obrera": {
     "nombre": "Hormiga obrera", "escuadron": "enjambre", "familia": "hormigas", "rol": "venenoso", "precio": 1, "habilidad": "marea",
     "bichos": 8, "por_fila": 4, "ancho": 2, "separacion": 850,
-    "vida": 80, "dano": 12, "alcance": 650, "espera": 16, "velocidad": 130, "radio": 230, "area": 0
+    "vida": 95, "armadura": 0, "dano": 16, "alcance": 650, "espera": 16, "velocidad": 130, "radio": 230, "area": 0
   },
   "mariquita": {
     "nombre": "Mariquita", "escuadron": "grupo", "familia": "escarabajos", "rol": "acorazado", "precio": 1, "habilidad": "liquido_toxico",
     "bichos": 3, "por_fila": 2, "ancho": 1, "separacion": 900,
-    "vida": 300, "dano": 18, "alcance": 420, "espera": 22, "velocidad": 95, "radio": 340, "area": 0
+    "vida": 330, "armadura": 4, "dano": 20, "alcance": 420, "espera": 22, "velocidad": 95, "radio": 340, "area": 0
   },
   "hormiga_soldado": {
     "nombre": "Hormiga soldado", "escuadron": "grupo", "familia": "hormigas", "rol": "acorazado", "precio": 2, "habilidad": "furia",
     "bichos": 3, "por_fila": 2, "ancho": 1, "separacion": 900,
-    "vida": 440, "dano": 36, "alcance": 420, "espera": 22, "velocidad": 95, "radio": 360, "area": 0
+    "vida": 460, "armadura": 5, "dano": 40, "alcance": 420, "espera": 22, "velocidad": 95, "radio": 360, "area": 0
   },
   "arana_tejedora": {
     "nombre": "Araña tejedora", "escuadron": "grupo", "familia": "aracnidos", "rol": "venenoso", "precio": 2, "habilidad": "red",
     "bichos": 3, "por_fila": 2, "ancho": 1, "separacion": 900,
-    "vida": 330, "dano": 50, "alcance": 4500, "espera": 26, "velocidad": 90, "radio": 320, "area": 0
+    "vida": 350, "armadura": 1, "dano": 56, "alcance": 4500, "espera": 26, "velocidad": 90, "radio": 320, "area": 0
   },
   "escarabajo_bombardero": {
     "nombre": "Escarabajo bombardero", "escuadron": "grupo", "familia": "escarabajos", "rol": "venenoso", "precio": 2, "habilidad": "chorro_hirviendo",
     "bichos": 3, "por_fila": 2, "ancho": 1, "separacion": 900,
-    "vida": 380, "dano": 44, "alcance": 3200, "espera": 34, "velocidad": 85, "radio": 340, "area": 900
+    "vida": 400, "armadura": 3, "dano": 54, "alcance": 3200, "espera": 34, "velocidad": 85, "radio": 340, "area": 900
   },
   "libelula": {
     "nombre": "Libélula", "escuadron": "grupo", "familia": "alados", "rol": "", "precio": 2, "habilidad": "pasada",
     "bichos": 3, "por_fila": 2, "ancho": 1, "separacion": 900,
-    "vida": 310, "dano": 42, "alcance": 420, "espera": 18, "velocidad": 200, "radio": 320, "area": 0
+    "vida": 345, "armadura": 1, "dano": 45, "alcance": 420, "espera": 18, "velocidad": 200, "radio": 320, "area": 0
   },
   "hormiga_bala": {
     "nombre": "Hormiga bala", "escuadron": "grupo", "familia": "hormigas", "rol": "venenoso", "precio": 3, "habilidad": "aguijonazo",
     "bichos": 3, "por_fila": 2, "ancho": 1, "separacion": 900,
-    "vida": 500, "dano": 130, "alcance": 420, "espera": 38, "velocidad": 110, "radio": 340, "area": 0
+    "vida": 460, "armadura": 2, "dano": 112, "alcance": 420, "espera": 38, "velocidad": 110, "radio": 340, "area": 0
   },
   "escorpion": {
     "nombre": "Escorpión", "escuadron": "solitario", "familia": "aracnidos", "rol": "acorazado", "precio": 3, "habilidad": "aguijon",
     "bichos": 1, "por_fila": 1, "ancho": 1, "separacion": 0,
-    "vida": 1550, "dano": 80, "alcance": 600, "espera": 24, "velocidad": 80, "radio": 700, "area": 0
+    "vida": 1550, "armadura": 6, "dano": 80, "alcance": 600, "espera": 24, "velocidad": 80, "radio": 700, "area": 0
   },
   "escarabajo_rinoceronte": {
     "nombre": "Escarabajo rinoceronte", "escuadron": "solitario", "familia": "escarabajos", "rol": "acorazado", "precio": 3, "habilidad": "embestida",
     "bichos": 1, "por_fila": 1, "ancho": 1, "separacion": 0,
-    "vida": 1900, "dano": 85, "alcance": 500, "espera": 32, "velocidad": 80, "radio": 800, "area": 850
+    "vida": 1900, "armadura": 7, "dano": 85, "alcance": 500, "espera": 32, "velocidad": 80, "radio": 800, "area": 850
   },
   "mantis": {
     "nombre": "Mantis", "escuadron": "solitario", "familia": "alados", "rol": "", "precio": 3, "habilidad": "tajo",
     "bichos": 1, "por_fila": 1, "ancho": 1, "separacion": 0,
-    "vida": 1200, "dano": 110, "alcance": 700, "espera": 15, "velocidad": 130, "radio": 550, "area": 0
+    "vida": 1200, "armadura": 2, "dano": 110, "alcance": 700, "espera": 15, "velocidad": 130, "radio": 550, "area": 0
   }
 }

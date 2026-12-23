@@ -15,7 +15,7 @@ signal opcion_cambiada
 signal medir
 
 const ANCHO_CARTA := 226
-const ALTO_CARTA := 146
+const ALTO_CARTA := 152
 const FONDO := Color("1b1a17")
 const FONDO_CLARO := Color("2a2823")
 const BORDE := Color("4a4538")
@@ -430,10 +430,10 @@ func _pintar_tienda() -> void:
 		_etiqueta(carta, _clases(u), 12, TEXTO_SUAVE).position = Vector2(10, 25)
 		var y := 45
 		for dato: Array in _estadisticas(u, 1):
-			_etiqueta(carta, dato[0], 13, TEXTO_SUAVE).position = Vector2(94, y)
-			_etiqueta(carta, dato[1], 13).position = Vector2(150, y)
-			y += 19
-		_etiqueta(carta, habilidades[u.habilidad].nombre, 14, ORO).position = Vector2(94, y + 2)
+			_etiqueta(carta, dato[0], 13, TEXTO_SUAVE).position = Vector2(88, y)
+			_etiqueta(carta, dato[1], 13).position = Vector2(156, y)
+			y += 17
+		_etiqueta(carta, habilidades[u.habilidad].nombre, 14, ORO).position = Vector2(88, y + 2)
 		var iguales := partida.copias(tipo, 1)
 		if iguales > 0:
 			_etiqueta(carta, "Tienes %d de 3" % iguales, 12, BIEN if iguales == 2 else ORO).position = Vector2(8, y + 4)
@@ -453,8 +453,9 @@ func _estadisticas(u: Dictionary, nivel: int) -> Array[Array]:
 	var golpes := "%.1f" % (float(Combate.PASOS_POR_SEGUNDO) / u.espera)
 	return [
 		["Vida", str(vida_bicho) if u.bichos == 1 else "%d × %d" % [u.bichos, vida_bicho]],
-		["Daño", "%d%s" % [u.dano * por_nivel / 100, " en zona" if u.area > 0 else ""]],
+		["Daño", "%d%s" % [u.dano * por_nivel / 100, " (zona)" if u.area > 0 else ""]],
 		["Ataque", golpes.replace(".", ",") + " por s"],
+		["Armadura", str(u.armadura * por_nivel / 100)],
 		["Alcance", "a distancia" if u.alcance > 2000 else "cerca"],
 	]
 

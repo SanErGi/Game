@@ -30,6 +30,11 @@ const EN_CURSO := -1
 ## Vida y daño según el nivel del escuadrón, en tanto por ciento.
 const POR_NIVEL: Array[int] = [100, 180, 320]
 
+## Armadura que da la sinergia Acorazado, a nivel 1.
+const ARMADURA_ACORAZADO := 5
+## Por mucha armadura que haya, de cada golpe pasa al menos este tanto por ciento.
+const GOLPE_MINIMO := 33
+
 const PASOS_SALTO := 8
 const PASOS_VENENO := 10  # El veneno hace daño cada medio segundo.
 
@@ -56,6 +61,8 @@ var y_antes := PackedInt64Array()
 var vida := PackedInt64Array()
 var vida_maxima := PackedInt64Array()
 var escudo := PackedInt64Array()
+## Lo que se resta a cada golpe. El veneno la ignora.
+var armadura := PackedInt64Array()
 var objetivo := PackedInt32Array()
 var paso_ataque := PackedInt32Array()
 var paso_muerte := PackedInt32Array()
@@ -72,7 +79,9 @@ var _salto_x := PackedInt64Array()
 var _salto_y := PackedInt64Array()
 var _esquiva := PackedByteArray()
 var _inmoviliza := PackedByteArray()
-var _proteccion := PackedInt32Array()
+## Número de cada bicho dentro de su ejército. Los turnos se reparten con él: con el número
+## global, un bando buscaría rival siempre unos pasos antes que el otro.
+var _puesto := PackedInt32Array()
 var _listo_en := PackedInt32Array()
 var _dano := PackedInt64Array()
 var _alcance := PackedInt64Array()
@@ -100,6 +109,7 @@ var _danos_veneno := PackedInt64Array()
 var _estados_nuevos: Array[PackedInt32Array] = []
 var _venenos_nuevos: Array[PackedInt64Array] = []
 var _saltos_nuevos: Array[PackedInt64Array] = []
+var _empujones_nuevos: Array[PackedInt64Array] = []
 ## Golpes que llegan más tarde, al aterrizar un salto: [paso, autor, objetivo, daño, radio].
 var _aplazados: Array[PackedInt64Array] = []
 ## Charcos de ácido de las hormigas caídas en el paso anterior: [bicho, daño].
@@ -157,9 +167,10 @@ func _desplegar(lado: int, tipo: String, columna: int, fila: int, nivel: int, se
 	var filas: int = (bichos + por_fila - 1) / por_fila
 	var vida_bicho: int = u.vida * POR_NIVEL[nivel - 1] / 100
 	var es_escarabajo: bool = u.familia == "escarabajos" and nivel_sinergia(lado, "escarabajos") > 0
+	var es_acorazado: bool = u.rol == "acorazado" and nivel_sinergia(lado, "acorazado") > 0
 	# El desorden depende solo del puesto: al comprar o mover un escuadrón, los demás no se mueven.
 	var azar_partida := _azar
-	_azar = (semilla * 7919 + lado * 1009 + columna * 101 + fila * 13 + 1) & 0x7fffffff
+	_azar = _mezclar(semilla * 7919 + lado * 1009 + columna * 101 + fila * 13 + 1)
 	_aleatorio(0, 1)
 	escuadrones.append({
 		"tipo": tipo, "bando": lado, "nivel": nivel, "columna": columna, "fila": fila,
@@ -174,6 +185,7 @@ func _desplegar(lado: int, tipo: String, columna: int, fila: int, nivel: int, se
 		var desorden: int = u.separacion / 8
 		px += _aleatorio(-desorden, desorden)
 		py += _aleatorio(-desorden, desorden)
+		_puesto.append(vivos[lado] + n)
 		bando.append(lado)
 		escuadron.append(escuadrones.size() - 1)
 		x.append(px)
@@ -196,7 +208,7 @@ func _desplegar(lado: int, tipo: String, columna: int, fila: int, nivel: int, se
 		_salto_y.append(0)
 		_esquiva.append(int(u.familia == "alados" and nivel_sinergia(lado, "alados") > 0))
 		_inmoviliza.append(int(u.familia == "aracnidos" and nivel_sinergia(lado, "aracnidos") > 0))
-		_proteccion.append(20 if u.rol == "acorazado" and nivel_sinergia(lado, "acorazado") > 0 else 0)
+		armadura.append((u.armadura + (ARMADURA_ACORAZADO if es_acorazado else 0)) * POR_NIVEL[nivel - 1] / 100)
 		_listo_en.append(_aleatorio(0, u.espera / 2))
 		_dano.append(u.dano * POR_NIVEL[nivel - 1] / 100)
 		_alcance.append(u.alcance)
@@ -242,18 +254,20 @@ func _mejorar_ejercitos() -> void:
 			e.vida_total = e.bichos * vida[e.primero]
 
 
-## Acorazado, nivel 2: el escuadrón situado justo detrás de un acorazado recibe la misma protección.
+## Acorazado, nivel 2: el escuadrón situado justo detrás de un acorazado gana la misma armadura.
+## Quien ya la tiene por ser acorazado, o por otro que tenga delante, no la suma otra vez.
 func _proteger_a_los_de_detras() -> void:
-	for delante in escuadrones:
-		var u: Dictionary = _unidades[delante.tipo]
-		if u.rol != "acorazado" or nivel_sinergia(delante.bando, "acorazado") < 2:
+	for detras in escuadrones:
+		var u: Dictionary = _unidades[detras.tipo]
+		if u.rol == "acorazado" or nivel_sinergia(detras.bando, "acorazado") < 2:
 			continue
-		for detras in escuadrones:
-			var ancho: int = _unidades[detras.tipo].ancho
-			if detras.bando == delante.bando and detras.fila == delante.fila + 1 \
-					and detras.columna < delante.columna + u.ancho and delante.columna < detras.columna + ancho:
-				for i in miembros(detras):
-					_proteccion[i] = 20
+		var protegido := escuadrones.any(func(delante: Dictionary) -> bool:
+			var otro: Dictionary = _unidades[delante.tipo]
+			return delante.bando == detras.bando and otro.rol == "acorazado" and detras.fila == delante.fila + 1 \
+				and detras.columna < delante.columna + otro.ancho and delante.columna < detras.columna + u.ancho)
+		if protegido:
+			for i: int in miembros(detras):
+				armadura[i] += ARMADURA_ACORAZADO * POR_NIVEL[detras.nivel - 1] / 100
 
 
 func miembros(e: Dictionary) -> Array:
@@ -301,7 +315,7 @@ func _mover_y_atacar() -> void:
 			y_nueva[i] = clampi(y[i] + _salto_y[i], radio[i] - LIMITE_Y, LIMITE_Y - radio[i])
 			continue
 		var o := objetivo[i]
-		if o < 0 or vida[o] <= 0 or (paso + i) % PASOS_ENTRE_BUSQUEDAS == 0:
+		if o < 0 or vida[o] <= 0 or (paso + _puesto[i]) % PASOS_ENTRE_BUSQUEDAS == 0:
 			o = _buscar_objetivo(i)
 			objetivo[i] = o
 		if o < 0:
@@ -357,7 +371,7 @@ func _mover_y_atacar() -> void:
 						# Con hueco amplio, además espera su turno detrás en vez de apretar.
 						if hueco_escuadron > 0 and bando[i] == bando[j]:
 							cede = true
-						var lado := 1 if (sx * dy - sy * dx) > 0 or (sx * dy == sy * dx and i % 2 == 0) else -1
+						var lado := 1 if (sx * dy - sy * dx) > 0 or (sx * dy == sy * dx and _puesto[i] % 2 == 0) else -1
 						mx += lado * dy * velocidad / distancia / 2
 						my -= lado * dx * velocidad / distancia / 2
 
@@ -424,7 +438,7 @@ func _anotar_golpe(autor: int, o: int, dano: int) -> void:
 		dano = dano * 60 / 100
 	if tiene(o, Estado.ATURDIR) and tiene_mejora(bando[autor], "a_por_ellos"):
 		dano = dano * 150 / 100
-	dano = maxi(1, dano * (100 - _proteccion[o]) / 100)
+	dano = maxi(maxi(1, dano * GOLPE_MINIMO / 100), dano - armadura[o])
 	_golpes[o] += dano
 	escuadrones[escuadron[autor]].dano_hecho += dano
 
@@ -464,8 +478,10 @@ func _aplicar_golpes() -> void:
 		vida[i] = maxi(0, vida[i] - golpe)
 		paso_herida[i] = paso
 		var e := escuadron[i]
+		# Se divide el total acumulado: con cada golpe por separado, los pequeños se perderían al redondear.
+		var antes: int = escuadrones[e].dano_recibido * 1000 / escuadrones[e].vida_total
 		escuadrones[e].dano_recibido += golpe
-		_cargar(e, "dano", golpe * 1000 / escuadrones[e].vida_total)
+		_cargar(e, "dano", escuadrones[e].dano_recibido * 1000 / escuadrones[e].vida_total - antes)
 		if vida[i] == 0:
 			paso_muerte[i] = paso
 			vivos[bando[i]] -= 1
@@ -538,7 +554,7 @@ func _lanzar_por_los_aires(j: int, desde_x: int, desde_y: int, lejos: int) -> vo
 	var d := maxi(1, int(sqrt(float(dx * dx + dy * dy))))
 	# A los grandes cuesta más lanzarlos.
 	lejos = lejos * 340 / maxi(340, radio[j])
-	_saltar_a(j, x[j] + dx * lejos / d, y[j] + dy * lejos / d)
+	_empujones_nuevos.append(PackedInt64Array([j, dx * lejos / d / PASOS_SALTO, dy * lejos / d / PASOS_SALTO]))
 
 
 func _aplicar_estados() -> void:
@@ -557,12 +573,14 @@ func _aplicar_estados() -> void:
 	_aplicar_saltos()
 
 
+## Si en el mismo paso uno salta y además lo empujan, manda el empujón, sea del bando que sea.
 func _aplicar_saltos() -> void:
-	for s in _saltos_nuevos:
+	for s in _saltos_nuevos + _empujones_nuevos:
 		_salto_x[s[0]] = s[1]
 		_salto_y[s[0]] = s[2]
 		salto_hasta[s[0]] = paso + PASOS_SALTO
 	_saltos_nuevos.clear()
+	_empujones_nuevos.clear()
 
 
 func _hacer_dano_veneno() -> void:
@@ -812,6 +830,14 @@ func huella() -> int:
 
 
 ## Generador congruencial (constantes de "minimal standard"): idéntico en cualquier versión de Godot.
+## Sin mezclar, dos semillas parecidas dan números desplazados siempre lo mismo: un bando
+## sacaría en todas las partidas casi los del otro, y con ejércitos iguales eso daba ventaja.
+func _mezclar(semilla: int) -> int:
+	for vuelta in 3:
+		semilla = ((semilla ^ (semilla >> 15)) * 0x2c1b3c6d) & 0x7fffffff
+	return semilla ^ (semilla >> 15)
+
+
 func _aleatorio(desde: int, hasta: int) -> int:
 	_azar = (_azar * 48271 + 11) % 2147483647
 	return desde + _azar % (hasta - desde + 1)
