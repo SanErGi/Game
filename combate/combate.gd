@@ -37,6 +37,11 @@ const GOLPE_MINIMO := 33
 
 const PASOS_SALTO := 8
 const PASOS_VENENO := 10  # El veneno hace daño cada medio segundo.
+## El que muerde se para este tiempo y el golpe llega a mitad: lo que dura la animación del ciempiés.
+const PASOS_MORDISCO := 24
+const PASOS_HASTA_MORDER := 10
+## Sinergia de miriápodos: tanto por ciento de su vida que recuperan cada segundo.
+const REGENERACION := 2
 
 enum Estado { ATURDIR, FRENAR, DEBILITAR, ACELERAR }
 
@@ -294,6 +299,7 @@ func avanzar() -> void:
 	_aplicar_estados()
 	if not sin_bajas:
 		_aplicar_golpes()
+		_regenerar()
 		_volver_hormigas()
 		_comprobar_final()
 
@@ -503,6 +509,15 @@ func _onda_de_escudo(i: int) -> void:
 		if vida[j] > 0 and bando[j] != bando[i] and _dentro(j, x[i], y[i], 1600):
 			_lanzar_por_los_aires(j, x[i], y[i], 1000)
 	_aplicar_saltos()
+
+
+## Miriápodos: a los que siguen vivos les vuelven a crecer las patas.
+func _regenerar() -> void:
+	if paso % PASOS_POR_SEGUNDO != 0:
+		return
+	for i in cantidad:
+		if vida[i] > 0 and _familia(i) == "miriapodos" and nivel_sinergia(bando[i], "miriapodos") > 0:
+			vida[i] = mini(vida_maxima[i], vida[i] + vida_maxima[i] * REGENERACION / 100)
 
 
 ## Hormigas, nivel 2: al caer la mitad, un tercio de las caídas vuelve con media vida donde cayó.
@@ -716,12 +731,53 @@ func _lanzar(e: int, capaces: Array[int]) -> bool:
 				var i := capaces[n]
 				_saltar_junto_a(i, o, (n * 2 - capaces.size() + 1) * 450)
 				_aplazar(i, o, _dano[i] * datos.dano / 100, zona)
+		"patada":
+			for i in capaces:
+				var rival := objetivo[i]
+				if rival >= 0 and vida[rival] > 0 and _distancia(i, rival) < 2500:
+					_golpear(i, rival, _dano[i] * datos.dano / 100, 0)
+					_lanzar_por_los_aires(rival, x[i], y[i], 1800)
+			zona = 900
+		"picado":
+			var elegidos := {}
+			for i in capaces:
+				var rival := _rival_sin_elegir(i, elegidos)
+				elegidos[rival] = true
+				_saltar_junto_a(i, rival)
+				_aplazar(i, rival, _dano[i] * datos.dano / 100, 0)
+				_envenenar(i, rival, maxi(1, _dano[i] * datos.veneno / 100), datos.pasos, false)
+			zona = 700
+		"blindaje":
+			for i in capaces:
+				escudo[i] += vida_maxima[i] * datos.dano / 100
+			ex = x[lider]
+			ey = y[lider]
+			zona = 900
+		"mordisco_venenoso":
+			for i in capaces:
+				_listo_en[i] = maxi(_listo_en[i], paso + PASOS_MORDISCO)
+				if objetivo[i] >= 0 and vida[objetivo[i]] > 0:
+					_aplazar(i, objetivo[i], _dano[i] * datos.dano / 100, 0, PASOS_HASTA_MORDER)
+					_envenenar(i, objetivo[i], maxi(1, _dano[i] * datos.veneno / 100), datos.pasos, false)
+			zona = 700
 	_evento("habilidad", e, ex, ey, zona)
 	return true
 
 
-func _aplazar(autor: int, o: int, dano: int, zona: int) -> void:
-	_aplazados.append(PackedInt64Array([paso + PASOS_SALTO, autor, o, dano, zona]))
+## El enemigo vivo más cercano que no esté en la lista; si ya están todos, el más cercano.
+func _rival_sin_elegir(i: int, elegidos: Dictionary) -> int:
+	var mejor := -1
+	for j in cantidad:
+		if vida[j] <= 0 or bando[j] == bando[i]:
+			continue
+		if mejor < 0 or (elegidos.has(mejor) and not elegidos.has(j)) \
+				or (elegidos.has(mejor) == elegidos.has(j) and _distancia(i, j) < _distancia(i, mejor)):
+			mejor = j
+	return mejor
+
+
+func _aplazar(autor: int, o: int, dano: int, zona: int, pasos := PASOS_SALTO) -> void:
+	_aplazados.append(PackedInt64Array([paso + pasos, autor, o, dano, zona]))
 
 
 ## a_un_lado: para que los que saltan sobre el mismo no caigan en el mismo punto.

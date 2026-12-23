@@ -9,6 +9,8 @@
     "Su primer ataque inmoviliza 1,5 segundos."]},
   "alados": {"nombre": "Alados", "campo": "familia", "umbrales": [2], "textos": [
     "Esquivan el primer golpe de cada combate."]},
+  "miriapodos": {"nombre": "Miriápodos", "campo": "familia", "umbrales": [2], "textos": [
+    "Recuperan un 2 % de su vida cada segundo."]},
   "venenoso": {"nombre": "Venenoso", "campo": "rol", "umbrales": [2, 3], "textos": [
     "Sus ataques envenenan durante 3 segundos.",
     "El veneno también frena."]},

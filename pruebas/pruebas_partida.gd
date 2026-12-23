@@ -13,6 +13,7 @@ func _initialize() -> void:
 	_mejoras()
 	_armadura()
 	_habilidades()
+	_habilidades_nuevas()
 	_azar_de_los_bandos()
 	_empujones()
 	_ejercitos_iguales()
@@ -184,6 +185,40 @@ func _habilidades() -> void:
 	for tipo: String in DatosJuego.unidades():
 		var c := _jugar(Combate.new(DatosJuego.unidades(), [[tipo, 3, 0, 2]], [["mariquita", 2, 0, 2], ["mariquita", 4, 0, 2]], 1))
 		_comprobar(c.escuadrones[0].cargas > 0, "%s: carga y lanza la suya" % tipo)
+
+
+## Lo que promete el texto de cada habilidad de los bichos de la versión 8, y la sinergia de miriápodos.
+func _habilidades_nuevas() -> void:
+	var c := _lanzar_ya("picado", "avispa")
+	var picados := {}
+	for g in c._aplazados:
+		picados[g[2]] = true
+	_comprobar(picados.size() == 3, "picado: cada avispa elige a un enemigo distinto")
+	c = _lanzar_ya("patada", "saltamontes")
+	_comprobar(c.salto_hasta[c.objetivo[0]] > c.paso and c._salto_y[c.objetivo[0]] < 0, "patada: manda lejos al rival")
+	c = _lanzar_ya("blindaje", "milpies")
+	_comprobar(c.escudo[0] > c.vida_maxima[0] * 25 / 100, "blindaje: da el escudo, menos lo que se lleva el primer golpe")
+	c = _lanzar_ya("mordisco_venenoso", "ciempies")
+	_comprobar(c._aplazados.size() == 1 and c.veneno_hasta[c.objetivo[0]] > c.paso, "mordisco: envenena y el golpe llega después")
+	for tambien: bool in [false, true]:
+		var mio := [["milpies", 3, 0]] + ([["ciempies", 5, 0]] if tambien else [])
+		c = Combate.new(DatosJuego.unidades(), mio, [["mariquita", 3, 3]], 1)
+		c.vida[0] = 500
+		for paso in Combate.PASOS_POR_SEGUNDO:
+			c.avanzar()
+		_comprobar(c.vida[0] == 500 + (c.vida_maxima[0] * 2 / 100 if tambien else 0), "miriápodos: %s" % ("dos se recuperan" if tambien else "uno solo no se recupera"))
+
+
+## Un escuadrón pegado a tres mariquitas, justo después de lanzar su habilidad.
+func _lanzar_ya(habilidad: String, tipo: String) -> Combate:
+	var c := Combate.new(DatosJuego.unidades(), [[tipo, 3, 0]], [["mariquita", 3, 0]], 1)
+	for paso in 200:
+		c.avanzar()
+		if c.objetivo[0] >= 0 and c._distancia(0, c.objetivo[0]) < 2000:
+			break
+	c.escuadrones[0].carga = c._habilidades[habilidad].cuanto
+	c.avanzar()
+	return c
 
 
 ## El azar de un bando no puede ser el del otro desplazado.

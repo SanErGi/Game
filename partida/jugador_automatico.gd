@@ -50,12 +50,14 @@ func _valor(p: Partida, tipo: String) -> float:
 			if p.copias(otro, 1) + p.copias(otro, 2) + p.copias(otro, 3) > 0:
 				valor += 0.4 * float(p.unidades[otro].familia == u.familia)
 				valor += 0.4 * float(u.rol != "" and p.unidades[otro].rol == u.rol)
+		# Con el ejército hecho, un tipo nuevo solo compensa si es mejor que lo más flojo que tiene.
 		if p.escuadrones.size() >= p.maximo_en_tablero() + 2:
-			valor = 0.0
+			var flojo := p.escuadrones.map(_fuerza.bind(p)).min() as int
+			valor = valor if u.precio * Combate.POR_NIVEL[0] > flojo else 0.0
 	return valor
 
 
-func _fuerza(p: Partida, e: Dictionary) -> int:
+func _fuerza(e: Dictionary, p: Partida) -> int:
 	return p.unidades[e.tipo].precio * Combate.POR_NIVEL[e.nivel - 1]
 
 
@@ -65,7 +67,7 @@ func _hacer_sitio(p: Partida) -> bool:
 		return true
 	var peor: Dictionary = p.escuadrones[0]
 	for e in p.escuadrones:
-		if _fuerza(p, e) < _fuerza(p, peor):
+		if _fuerza(e, p) < _fuerza(peor, p):
 			peor = e
 	p.vender(peor.id)
 	return p.hueco_libre() >= 0
@@ -73,7 +75,7 @@ func _hacer_sitio(p: Partida) -> bool:
 
 func _colocar(p: Partida) -> void:
 	var orden := p.escuadrones.duplicate()
-	orden.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return _fuerza(p, a) > _fuerza(p, b))
+	orden.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return _fuerza(a, p) > _fuerza(b, p))
 	var hueco := 0
 	var salen := orden.slice(0, p.maximo_en_tablero())
 	# Se vacía el tablero sobre los datos: es un reparto desde cero, no una jugada.

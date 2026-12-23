@@ -2,7 +2,7 @@ class_name Modelos
 extends RefCounted
 ## Carga los modelos definitivos. Basta con dejar en /modelos un archivo <tipo de unidad>.glb:
 ## unas 2 unidades de alto, pies en 0, mirando a +Z y con las animaciones esperar, andar, atacar,
-## golpe y morir. Los tipos sin archivo siguen usando la figura provisional.
+## golpe y morir. Si trae otra llamada habilidad, se usa al lanzarla. Los tipos sin archivo siguen usando la figura provisional.
 
 const ALTO_DE_TRABAJO := 2.0
 ## Unidades por segundo que recorre "andar" a velocidad 1, para que los pies no patinen.

@@ -38,5 +38,21 @@
   "pasada": {
     "nombre": "Pasada", "carga": "tiempo", "cuanto": 140, "pasos": 0, "dano": 200, "radio": 900,
     "texto": "Vuela por encima y golpea a los de atrás."
+  },
+  "patada": {
+    "nombre": "Patada", "carga": "atacar", "cuanto": 4000, "pasos": 0, "dano": 180, "radio": 0,
+    "texto": "Cada uno patea a su rival y lo manda lejos."
+  },
+  "picado": {
+    "nombre": "Picado", "carga": "tiempo", "cuanto": 150, "pasos": 80, "dano": 120, "veneno": 15, "radio": 0,
+    "texto": "Cada una se lanza a por un enemigo distinto y lo envenena."
+  },
+  "blindaje": {
+    "nombre": "Blindaje", "carga": "dano", "cuanto": 300, "pasos": 0, "dano": 30, "radio": 0,
+    "texto": "Cierra las placas y gana un escudo del 30 % de su vida."
+  },
+  "mordisco_venenoso": {
+    "nombre": "Mordisco venenoso", "carga": "atacar", "cuanto": 5000, "pasos": 100, "dano": 250, "veneno": 30, "radio": 0,
+    "texto": "Un gran mordisco que envenena durante 5 segundos."
   }
 }
