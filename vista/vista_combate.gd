@@ -431,7 +431,7 @@ func _golpear(i: int, o: int) -> void:
 	var hacia := (a - de).normalized()
 	# Da en la cara que mira al atacante, a la altura del más bajo de los dos.
 	var donde := a - hacia * combate.radio[o] / 1000.0 * 0.7 + Vector3(0, minf(_alto[i] * 0.7, _alto[o] * 0.6), 0)
-	efectos.golpe(_estilos[tipo], donde, hacia, SEGUNDOS_PROYECTIL if unidades[tipo].alcance > 2000 else 0.05)
+	efectos.golpe(_estilos.get(tipo, "golpe"), donde, hacia, SEGUNDOS_PROYECTIL if unidades[tipo].alcance > 2000 else 0.05)
 	ataque.emit(i, o)
 
 

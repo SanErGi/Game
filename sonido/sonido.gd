@@ -154,7 +154,7 @@ func _tipo(i: int) -> String:
 
 
 func _al_atacar(i: int, _o: int) -> void:
-	efecto(datos.ataques[_tipo(i)], _lado(_vista.combate.x[i]), true)
+	efecto(datos.ataques.get(_tipo(i), "golpe"), _lado(_vista.combate.x[i]), true)
 
 
 func _al_caer(i: int) -> void:
