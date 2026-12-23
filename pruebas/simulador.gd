@@ -59,6 +59,7 @@ func _partidas(estilo: JugadorAutomatico.Estilo, cuantas: int) -> void:
 	var llega := 0
 	var empates := 0
 	var uso := {}
+	var con_mejora := {}
 	for semilla in range(1, cuantas + 1):
 		var p := Partida.new(semilla)
 		var jugador := JugadorAutomatico.new(estilo, semilla)
@@ -74,6 +75,10 @@ func _partidas(estilo: JugadorAutomatico.Estilo, cuantas: int) -> void:
 			for e in c.escuadrones:
 				if e.bando == Combate.AZUL:
 					uso[e.tipo][2] += e.cargas
+			for m in p.mis_mejoras:
+				var u: Array = con_mejora.get_or_add(m, [0, 0])
+				u[0] += 1
+				u[1] += int(c.ganador == Combate.AZUL)
 			jugadas[p.ronda] = jugadas.get(p.ronda, 0) + 1
 			ganadas[p.ronda] = ganadas.get(p.ronda, 0) + int(c.ganador == Combate.AZUL)
 			duracion[p.ronda] = duracion.get(p.ronda, 0) + c.paso / Combate.PASOS_POR_SEGUNDO
@@ -89,3 +94,5 @@ func _partidas(estilo: JugadorAutomatico.Estilo, cuantas: int) -> void:
 	for tipo: String in uso:
 		print("  %s: usada %d veces, gana %d %%, %.1f habilidades por combate" % [
 			tipo, uso[tipo][0], uso[tipo][1] * 100 / uso[tipo][0], float(uso[tipo][2]) / uso[tipo][0]])
+	for m: String in con_mejora:
+		print("  con %s: %d combates, gana %d %%" % [m, con_mejora[m][0], con_mejora[m][1] * 100 / con_mejora[m][0]])

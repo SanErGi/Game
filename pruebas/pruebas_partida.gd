@@ -10,6 +10,7 @@ func _initialize() -> void:
 	_tablero()
 	_rondas()
 	_sinergias()
+	_mejoras()
 	_habilidades()
 	_ejercitos_iguales()
 	print("TODO BIEN" if _fallos == 0 else "%d FALLOS" % _fallos)
@@ -113,6 +114,31 @@ func _sinergias() -> void:
 	_comprobar(_hubo(_jugar(Combate.new(unidades,
 		[["mariquita", 3, 0], ["escarabajo_bombardero", 3, 1], ["escarabajo_rinoceronte", 4, 0]], rival, 1)), "onda"),
 		"tres escarabajos: el escudo empuja al romperse")
+
+
+func _mejoras() -> void:
+	var p := Partida.new(4)
+	for ronda in range(1, 12):
+		p.cerrar_ronda(Combate.AZUL)
+		_comprobar(p.mejoras_ofrecidas.size() == (3 if ronda in [3, 6, 9] else 0), "tras la ronda %d, mejoras ofrecidas: %d" % [ronda, p.mejoras_ofrecidas.size()])
+		if ronda in [3, 6, 9]:
+			_comprobar(not p.mejoras_ofrecidas.any(p.mis_mejoras.has), "no se repite ninguna que ya tengas")
+			p.elegir_mejora(p.mejoras_ofrecidas[0])
+	_comprobar(p.mis_mejoras.size() == 3, "se eligen tres por partida")
+	# Cada mejora de combate tiene que cambiar el combate de un ejército al que le afecta.
+	var unidades := DatosJuego.unidades()
+	var mio := [["hormiga_obrera", 2, 0], ["hormiga_soldado", 4, 0], ["escorpion", 5, 0], ["arana_tejedora", 3, 3]]
+	var rival := [["mariquita", 2, 0, 2], ["mariquita", 4, 0, 2], ["escarabajo_bombardero", 3, 1, 2]]
+	var sin := _jugar(Combate.new(unidades, mio, rival, 1)).huella()
+	for cual: String in DatosJuego.mejoras():
+		if cual not in ["noveno", "despensa"]:
+			_comprobar(_jugar(Combate.new(unidades, mio, rival, 1, [cual])).huella() != sin, "mejora %s: hace algo" % cual)
+	p = Partida.new(5)
+	p.mejoras_ofrecidas.assign(["despensa", "noveno", "hermandad"])
+	p.elegir_mejora("despensa")
+	_comprobar(p.oro == 8 and p.oro_por_ronda() == 8, "despensa: 2 de oro más")
+	p.mis_mejoras.append("noveno")
+	_comprobar(p.maximo_en_tablero() == 9, "hormiguero ampliado: 9 escuadrones")
 
 
 ## Cualquier unidad tiene que poder llevar cualquier habilidad. Empiezan con la barra llena: así se

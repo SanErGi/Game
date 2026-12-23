@@ -14,6 +14,8 @@ func _init(cual: Estilo, semilla: int) -> void:
 
 
 func preparar_ronda(p: Partida) -> void:
+	if not p.mejoras_ofrecidas.is_empty():
+		p.elegir_mejora(p.mejoras_ofrecidas[_azar.randi_range(0, 2)])
 	for intento in 6:
 		_comprar(p)
 		if p.oro < 3 or p.cambiar_ofertas() != "":
@@ -48,7 +50,7 @@ func _valor(p: Partida, tipo: String) -> float:
 			if p.copias(otro, 1) + p.copias(otro, 2) + p.copias(otro, 3) > 0:
 				valor += 0.4 * float(p.unidades[otro].familia == u.familia)
 				valor += 0.4 * float(u.rol != "" and p.unidades[otro].rol == u.rol)
-		if p.escuadrones.size() >= p.reglas.maximo_en_tablero + 2:
+		if p.escuadrones.size() >= p.maximo_en_tablero() + 2:
 			valor = 0.0
 	return valor
 
@@ -73,7 +75,7 @@ func _colocar(p: Partida) -> void:
 	var orden := p.escuadrones.duplicate()
 	orden.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return _fuerza(p, a) > _fuerza(p, b))
 	var hueco := 0
-	var salen := orden.slice(0, p.reglas.maximo_en_tablero)
+	var salen := orden.slice(0, p.maximo_en_tablero())
 	# Se vacía el tablero sobre los datos: es un reparto desde cero, no una jugada.
 	for e: Dictionary in orden:
 		e.columna = -1

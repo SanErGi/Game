@@ -13,6 +13,7 @@ enum Final { JUGANDO, VICTORIA, DERROTA }
 var unidades := DatosJuego.unidades()
 var sinergias := DatosJuego.sinergias()
 var reglas := DatosJuego.partida()
+var mejoras := DatosJuego.mejoras()
 var semilla: int
 var ronda := 1
 var vidas: int
@@ -20,6 +21,9 @@ var oro: int
 var final := Final.JUGANDO
 var tienda: Array[String] = []  # "" = ya vendida
 var escuadrones: Array[Dictionary] = []
+var mis_mejoras: Array[String] = []
+## Las tres entre las que hay que elegir ahora; vacía si no toca.
+var mejoras_ofrecidas: Array[String] = []
 
 var _azar := RandomNumberGenerator.new()
 var _siguiente_id := 1
@@ -132,6 +136,10 @@ func en_hueco(hueco: int) -> Dictionary:
 	return {}
 
 
+func maximo_en_tablero() -> int:
+	return reglas.maximo_en_tablero + int(mis_mejoras.has("noveno"))
+
+
 func hueco_libre() -> int:
 	for hueco: int in reglas.banquillo:
 		if en_hueco(hueco).is_empty():
@@ -160,8 +168,8 @@ func colocar(id: int, columna: int, fila: int, solo_mirar := false) -> String:
 	if estorban.size() > 1:
 		return "No cabe"
 	if estorban.is_empty():
-		if e.hueco >= 0 and en_tablero().size() >= reglas.maximo_en_tablero:
-			return "Ya tienes %d escuadrones en el tablero" % reglas.maximo_en_tablero
+		if e.hueco >= 0 and en_tablero().size() >= maximo_en_tablero():
+			return "Ya tienes %d escuadrones en el tablero" % maximo_en_tablero()
 	else:
 		var otro := estorban[0]
 		if e.hueco < 0:
@@ -213,7 +221,7 @@ func mis_sinergias() -> Dictionary:
 
 
 func crear_combate() -> Combate:
-	var combate := Combate.new(unidades, mi_ejercito(), datos_ronda().ejercito, semilla * 100 + ronda)
+	var combate := Combate.new(unidades, mi_ejercito(), datos_ronda().ejercito, semilla * 100 + ronda, mis_mejoras)
 	combate.separar_mas()
 	return combate
 
@@ -228,6 +236,30 @@ func cerrar_ronda(ganador: int) -> void:
 	elif ronda == rondas_totales():
 		final = Final.VICTORIA
 	else:
+		if reglas.rondas_con_mejora.has(ronda):
+			_ofrecer_mejoras()
 		ronda += 1
-		oro += reglas.oro_por_ronda
+		oro += oro_por_ronda()
 		_renovar_ofertas()
+
+
+func oro_por_ronda() -> int:
+	return reglas.oro_por_ronda + (2 if mis_mejoras.has("despensa") else 0)
+
+
+# --- Mejoras ------------------------------------------------------------------------------------
+
+func _ofrecer_mejoras() -> void:
+	var quedan := mejoras.keys().filter(func(m: String) -> bool: return not mis_mejoras.has(m))
+	mejoras_ofrecidas.clear()
+	for n in 3:
+		mejoras_ofrecidas.append(quedan.pop_at(_azar.randi_range(0, quedan.size() - 1)))
+
+
+func elegir_mejora(cual: String) -> void:
+	if not mejoras_ofrecidas.has(cual):
+		return
+	mis_mejoras.append(cual)
+	mejoras_ofrecidas.clear()
+	if cual == "despensa":
+		oro += 2

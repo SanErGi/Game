@@ -4,6 +4,7 @@ extends Control
 ## las habilidades al lanzarse y, si se elige, una barra de vida por escuadrón.
 
 const SEGUNDOS_LETRERO := 1.3
+const LETREROS_MAXIMOS := 6
 const COLOR_CARGA := Color("ffd84a")
 
 var vista: VistaCombate
@@ -42,8 +43,11 @@ func _leer_eventos(delta: float) -> void:
 				texto = "Esquiva"
 		# Si vuelven o esquivan varias del mismo escuadrón a la vez, un solo letrero.
 		var repetido := _letreros.any(func(l: Dictionary) -> bool:
-			return l.escuadron == evento.escuadron and l.texto == texto and l.tiempo < 0.4)
+			return l.texto == texto and l.bando == _combate.escuadrones[evento.escuadron].bando \
+				and (l.escuadron == evento.escuadron or evento.que != "habilidad") and l.tiempo < 0.7)
 		if texto != "" and not repetido:
+			if _letreros.size() >= LETREROS_MAXIMOS:
+				_letreros.pop_front()
 			_letreros.append({"texto": texto, "tiempo": 0.0, "escuadron": evento.escuadron, "bando": _combate.escuadrones[evento.escuadron].bando,
 				"grande": evento.que == "habilidad", "sitio": vista.centro_escuadron(evento.escuadron)})
 
@@ -53,8 +57,17 @@ func _draw() -> void:
 		return
 	for e in vista.combate.escuadrones.size():
 		_dibujar_escuadron(e)
+	# Los letreros no se pisan: el que no cabe sube hasta encontrar hueco.
+	var ocupado: Array[Rect2] = []
 	for l in _letreros:
-		var sitio := camara.unproject_position(l.sitio) - Vector2(0, 26 + l.tiempo * 24)
+		var sitio := camara.unproject_position(l.sitio) - Vector2(0, 30)
+		var ancho := get_theme_default_font().get_string_size(l.texto, HORIZONTAL_ALIGNMENT_LEFT, -1, 24 if l.grande else 16).x + 12.0
+		var caja := Rect2(sitio - Vector2(ancho / 2.0, 22), Vector2(ancho, 28))
+		for otra in ocupado:
+			if caja.intersects(otra):
+				caja.position.y = otra.position.y - 28
+		ocupado.append(caja)
+		sitio.y = caja.position.y + 22
 		var color: Color = vista.colores[l.bando].lightened(0.55)
 		color.a = clampf((SEGUNDOS_LETRERO - l.tiempo) * 3.0, 0.0, 1.0)
 		_escribir(sitio, l.texto, 24 if l.grande else 16, color)
@@ -70,7 +83,7 @@ func _dibujar_escuadron(e: int) -> void:
 	if e == vista.arrastrado:
 		donde += vista.desplazamiento
 	var sitio := camara.unproject_position(donde) - Vector2(0, 12)
-	var caja := Rect2(sitio - Vector2(27, 0), Vector2(54, 5))
+	var caja := Rect2(sitio - Vector2(20, 0), Vector2(40, 4))
 	if c.paso > 0:
 		draw_rect(caja.grow(1.5), Color(0, 0, 0, 0.75))
 		draw_rect(Rect2(caja.position, Vector2(caja.size.x * c.carga_de(e), caja.size.y)), COLOR_CARGA)

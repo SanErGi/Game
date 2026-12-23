@@ -5,7 +5,7 @@ extends Node3D
 ## Formas de marcar el bando.
 enum Marca { CIRCULO, FOCO, CONTORNO, TENIDO }
 
-## Qué barras de vida se ven. AL_HERIR: en los enjambres, solo la de los bichos heridos.
+## Qué barras de vida se ven. AL_HERIR: la de los bichos heridos y siempre la de los solitarios.
 enum Vida { AL_HERIR, SIEMPRE, ESCUADRON }
 
 ## Ancho y alto en píxeles de la barra de cada bicho, según su escuadrón.
@@ -143,7 +143,7 @@ func _barra_visible(i: int) -> bool:
 	if combate.vida[i] <= 0 or barras == Vida.ESCUADRON:
 		return false
 	return barras == Vida.SIEMPRE or combate.vida[i] < combate.vida_maxima[i] \
-		or _tamano_barra[i] != BARRAS.enjambre
+		or _tamano_barra[i] == BARRAS.solitario
 
 
 func _crear_ligeros() -> void:

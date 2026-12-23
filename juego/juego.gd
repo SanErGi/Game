@@ -37,6 +37,9 @@ func _ready() -> void:
 	interfaz.cambiar_ofertas.connect(func() -> void: _hacer(partida.cambiar_ofertas()))
 	interfaz.coger_del_banquillo.connect(_coger)
 	interfaz.seguir.connect(_preparar)
+	interfaz.elegir_mejora.connect(func(cual: String) -> void:
+		partida.elegir_mejora(cual)
+		_preparar())
 	interfaz.nueva_partida.connect(empezar)
 	interfaz.velocidad_cambiada.connect(_cambiar_velocidad)
 	interfaz.opcion_cambiada.connect(_aplicar_opciones)
@@ -100,6 +103,9 @@ func _aplicar_opciones() -> void:
 # --- Fases --------------------------------------------------------------------------------------
 
 func _preparar() -> void:
+	if not partida.mejoras_ofrecidas.is_empty():
+		interfaz.mostrar_mejoras()
+		return
 	fase = Fase.PREPARAR
 	_zoom = 1.0
 	interfaz.mostrar_preparacion()
@@ -161,7 +167,8 @@ func _mover_camara(delta: float) -> void:
 	var baja := 1.0 if fase == Fase.PREPARAR else 0.0
 	camara.v_offset = lerpf(camara.v_offset, -2.6 * baja, minf(1.0, delta * 6.0))
 	var lejos := _zoom * (1.0 + 0.17 * baja)
-	var destino := Vector3(0, 19.5, 16.5) * lejos
+	# En combate se mira desde más arriba: los de delante tapan menos a los de detrás.
+	var destino := (Vector3(0, 19.5, 16.5) if fase == Fase.PREPARAR else Vector3(0, 22.5, 12)) * lejos
 	camara.position = destino if camara.position == Vector3.ZERO else camara.position.lerp(destino, minf(1.0, delta * 6.0))
 	camara.look_at(Vector3(0, 0, 0.7))
 

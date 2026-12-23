@@ -15,6 +15,10 @@ static func sinergias() -> Dictionary:
 	return _leer("res://datos/sinergias.json")
 
 
+static func mejoras() -> Dictionary:
+	return _leer("res://datos/mejoras.json")
+
+
 static func ejercitos() -> Dictionary:
 	return _leer("res://datos/ejercitos.json")
 

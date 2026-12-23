@@ -8,6 +8,7 @@ signal cambiar_ofertas
 signal comprar(oferta: int)
 signal coger_del_banquillo(id: int)
 signal seguir
+signal elegir_mejora(cual: String)
 signal nueva_partida
 signal velocidad_cambiada(veces: int)
 signal opcion_cambiada
@@ -326,7 +327,7 @@ func refrescar() -> void:
 		_tono(MAL if ronda.has("jefe") else TEXTO_SUAVE, ("JEFE: " if ronda.has("jefe") else "Rival: ") + ronda.nombre),
 		_tono(ORO, "[font_size=24]%d de oro[/font_size]" % p.oro),
 		_tono(MAL if p.vidas == 1 else TEXTO, "%d %s" % [p.vidas, "vida" if p.vidas == 1 else "vidas"]),
-		_tono(TEXTO_SUAVE, "Escuadrones: %d de %d" % [p.en_tablero().size(), p.reglas.maximo_en_tablero])]
+		_tono(TEXTO_SUAVE, "Escuadrones: %d de %d" % [p.en_tablero().size(), p.maximo_en_tablero()])]
 	_pintar_sinergias()
 	_pintar_banquillo()
 	_pintar_tienda()
@@ -355,10 +356,17 @@ func _pintar_sinergias() -> void:
 		texto.add_theme_font_size_override("normal_font_size", 15)
 		var siguiente: int = datos.umbrales[mini(nivel, datos.umbrales.size() - 1)]
 		texto.text = _tono(ORO if nivel > 0 else TEXTO_SUAVE, "%s  %d/%d" % [datos.nombre, cuenta[clave].cuantas, siguiente])
-		for n: int in nivel:
-			texto.text += "\n[font_size=13]%s[/font_size]" % datos.textos[n]
 		panel.add_child(texto)
 		panel.mouse_entered.connect(_mostrar_sinergia.bind(clave))
+		panel.mouse_exited.connect(ocultar_ficha)
+	for cual in partida.mis_mejoras:
+		var mejora: Dictionary = partida.mejoras[cual]
+		var panel := PanelContainer.new()
+		panel.add_theme_stylebox_override("panel", _caja(Color("2c2140", 0.94), Color("a582e0"), 8))
+		_sinergias.add_child(panel)
+		_etiqueta(panel, mejora.nombre, 15, Color("cdb4f5")).mouse_filter = Control.MOUSE_FILTER_IGNORE
+		panel.mouse_entered.connect(func() -> void:
+			_poner_ficha("[font_size=21]%s[/font_size]\n%s\n\n%s" % [mejora.nombre, _tono(TEXTO_SUAVE, "Mejora"), mejora.texto]))
 		panel.mouse_exited.connect(ocultar_ficha)
 
 
@@ -516,6 +524,39 @@ func hueco_en(raton: Vector2) -> int:
 	return -1
 
 
+# --- Mejoras ---
+
+func mostrar_mejoras() -> void:
+	_vaciar(_ventana)
+	var columna := VBoxContainer.new()
+	columna.add_theme_constant_override("separation", 18)
+	_ventana.add_child(columna)
+	_etiqueta(columna, "Elige una mejora", 32).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_etiqueta(columna, "Te dura toda la partida.", 18, TEXTO_SUAVE).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var fila := HBoxContainer.new()
+	fila.add_theme_constant_override("separation", 16)
+	columna.add_child(fila)
+	for cual in partida.mejoras_ofrecidas:
+		var mejora: Dictionary = partida.mejoras[cual]
+		var carta := Button.new()
+		carta.custom_minimum_size = Vector2(280, 200)
+		carta.focus_mode = Control.FOCUS_NONE
+		carta.add_theme_stylebox_override("normal", _caja(Color("2c2140"), Color("a582e0"), 16, 2))
+		carta.add_theme_stylebox_override("hover", _caja(Color("3d2e59"), Color("cdb4f5"), 16, 2))
+		carta.pressed.connect(func() -> void: elegir_mejora.emit(cual))
+		fila.add_child(carta)
+		var dentro := VBoxContainer.new()
+		dentro.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 18)
+		dentro.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		dentro.add_theme_constant_override("separation", 12)
+		carta.add_child(dentro)
+		_etiqueta(dentro, mejora.nombre, 22, Color("cdb4f5"))
+		var texto := _etiqueta(dentro, mejora.texto, 17)
+		texto.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_ventana.visible = true
+	_ventana.reset_size()
+
+
 # --- Resumen ------------------------------------------------------------------------------------
 
 func mostrar_resumen(combate: Combate, colores: Array[Color]) -> void:
@@ -555,7 +596,7 @@ func mostrar_resumen(combate: Combate, colores: Array[Color]) -> void:
 	for lado in 2:
 		_tabla(lados, combate, lado, colores[lado].lightened(0.3))
 	var final := partida.final != Partida.Final.JUGANDO
-	var b := _boton(columna, "Empezar otra partida" if final else "Siguiente ronda (+%d de oro)" % partida.reglas.oro_por_ronda,
+	var b := _boton(columna, "Empezar otra partida" if final else "Siguiente ronda (+%d de oro)" % partida.oro_por_ronda(),
 		func() -> void: (nueva_partida if final else seguir).emit())
 	b.custom_minimum_size.y = 52
 	_ventana.visible = true

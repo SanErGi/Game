@@ -1,0 +1,14 @@
+{
+  "sangre_acida": {"nombre": "Sangre ácida", "texto": "Tus hormigas sueltan ácido al morir y queman a los enemigos cercanos."},
+  "nido_lleno": {"nombre": "Nido lleno", "texto": "Tus enjambres tienen 2 bichos más, pero cada uno con un 10 % menos de vida."},
+  "lobo_solitario": {"nombre": "Lobo solitario", "texto": "Si solo llevas un solitario en el tablero, ataca el doble de rápido."},
+  "tiro_lejano": {"nombre": "Tiro lejano", "texto": "Los que atacan a distancia pegan un 40 % más si están en tu última fila."},
+  "sangre_caliente": {"nombre": "Sangre caliente", "texto": "Tus habilidades empiezan el combate a media carga."},
+  "hermandad": {"nombre": "Hermandad", "texto": "Cuando cae un bicho de un grupo de 3, sus compañeros recuperan un 35 % de su vida."},
+  "primera_linea": {"nombre": "Primera línea", "texto": "Los escuadrones de tu primera fila empiezan con un escudo del 25 % de su vida."},
+  "veneno_lento": {"nombre": "Veneno persistente", "texto": "Tus venenos duran el doble."},
+  "a_por_ellos": {"nombre": "A por ellos", "texto": "Haces un 50 % más de daño a los enemigos inmovilizados."},
+  "colonia_mixta": {"nombre": "Colonia mixta", "texto": "Tus bichos ganan un 6 % de vida y daño por cada familia distinta que tengas en el tablero."},
+  "noveno": {"nombre": "Hormiguero ampliado", "texto": "Puedes tener 9 escuadrones en el tablero."},
+  "despensa": {"nombre": "Despensa", "texto": "Ganas 2 de oro más en cada ronda, desde ahora mismo."}
+}
