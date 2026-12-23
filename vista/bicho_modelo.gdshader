@@ -21,5 +21,5 @@ void fragment() {
 	ROUGHNESS = texture(textura_rugosidad, UV).g;
 	float borde = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.5);
 	float desde_abajo = 1.0 - smoothstep(0.0, 0.75, altura);
-	EMISSION = color_bando * (borde * 0.5 + desde_abajo * foco);
+	EMISSION = color_bando * (borde * 0.22 + desde_abajo * foco);
 }

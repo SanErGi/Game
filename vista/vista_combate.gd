@@ -216,8 +216,12 @@ func _crear_modelo(i: int, tipo: String, materiales: Dictionary) -> void:
 			var original: BaseMaterial3D = malla.mesh.surface_get_material(s)
 			var clave := [original, combate.bando[i]]
 			if not materiales.has(clave):
+				var es_ala := original.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED
 				var material := _material_cuerpo(combate.bando[i],
-					preload("res://vista/bicho_modelo.gdshader"), preload("res://vista/contorno_huesos.gdshader"))
+					preload("res://vista/bicho_ala.gdshader") if es_ala else preload("res://vista/bicho_modelo.gdshader"),
+					preload("res://vista/contorno_huesos.gdshader"))
+				if es_ala:
+					material.next_pass = null  # El contorno rodearía cada ala entera.
 				material.set_shader_parameter("foco", 0.2 if marca == Marca.FOCO else 0.0)
 				if material.next_pass != null:
 					(material.next_pass as ShaderMaterial).set_shader_parameter("grosor", 0.022)

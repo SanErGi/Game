@@ -694,8 +694,9 @@ func _lanzar(e: int, capaces: Array[int]) -> bool:
 					o = j
 			ex = x[o]
 			ey = y[o]
-			for i in capaces:
-				_saltar_junto_a(i, o)
+			for n in capaces.size():
+				var i := capaces[n]
+				_saltar_junto_a(i, o, (n * 2 - capaces.size() + 1) * 450)
 				_aplazar(i, o, _dano[i] * datos.dano / 100, zona)
 	_evento("habilidad", e, ex, ey, zona)
 	return true
@@ -705,13 +706,14 @@ func _aplazar(autor: int, o: int, dano: int, zona: int) -> void:
 	_aplazados.append(PackedInt64Array([paso + PASOS_SALTO, autor, o, dano, zona]))
 
 
-func _saltar_junto_a(i: int, o: int) -> void:
+## a_un_lado: para que los que saltan sobre el mismo no caigan en el mismo punto.
+func _saltar_junto_a(i: int, o: int, a_un_lado := 0) -> void:
 	objetivo[i] = o
 	var dx := x[i] - x[o]
 	var dy := y[i] - y[o]
 	var d := maxi(1, int(sqrt(float(dx * dx + dy * dy))))
 	var cerca := radio[i] + radio[o] + 100
-	_saltar_a(i, x[o] + dx * cerca / d, y[o] + dy * cerca / d)
+	_saltar_a(i, x[o] + (dx * cerca - dy * a_un_lado) / d, y[o] + (dy * cerca + dx * a_un_lado) / d)
 
 
 func _embestir(i: int, o: int, datos: Dictionary) -> void:
