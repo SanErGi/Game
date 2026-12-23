@@ -22,7 +22,8 @@ preparados. Son 12 rondas, la última contra un jefe, y tienes 3 vidas.
   tercio del golpe, y el veneno la ignora.
 - Pasa el ratón por encima de una carta, un escuadrón o una sinergia para ver qué hace.
 - En combate: espacio para pausar; 1, 2 y 4 para la velocidad. La rueda del ratón acerca y aleja.
-- En **Opciones** están los colores de cada bando y **Medir mi PC**.
+- En **Opciones** están los colores de cada bando, **Medir mi PC** y **Hierba y flores**, que quita las plantas de la
+  pradera si el ordenador va justo.
 
 Aros sobre los bichos: amarillo, inmovilizado; verde, envenenado; morado, pega menos.
 
@@ -32,7 +33,8 @@ Aros sobre los bichos: amarillo, inmovilizado; verde, envenenado; morado, pega m
   tiempos en pasos de 1/20 s. Para pasar una habilidad de una unidad a otra, cambia `"habilidad"` en `unidades.json`.
 - `combate/`: las reglas del combate. No sabe nada de gráficos y la misma semilla da siempre el mismo combate.
 - `partida/`: oro, tienda, tablero y rondas; y un jugador automático para probar el equilibrio.
-- `vista/`: dibuja lo que calcula `combate/`.
+- `vista/`: dibuja lo que calcula `combate/`. El escenario es `pradera.gd` (plantas y piedras) y `suelo.gdshader` (el
+  tablero); sus texturas salen de `vista/texturas/generar.py`.
 - `juego/`: la pantalla de juego y la prueba de rendimiento.
 - `modelos/`: los modelos definitivos. Con dejar aquí `<tipo de unidad>.glb`, el juego lo usa (requisitos en `vista/modelos.gd`).
 - `pruebas/`: se lanzan sin ventana, por ejemplo `godot --headless --path . --script res://pruebas/pruebas_partida.gd`.

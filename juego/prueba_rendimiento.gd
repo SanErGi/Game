@@ -16,6 +16,7 @@ var separados := true
 var en_pausa := false
 
 var vista := VistaCombate.new()
+var pradera: Pradera
 var camara := Camera3D.new()
 var barras := Barras.new()
 var medidor := Medidor.new()
@@ -40,7 +41,7 @@ func _ready() -> void:
 
 
 func _crear_mundo() -> void:
-	Escenario.montar(self)
+	pradera = Escenario.montar(self)
 	camara.fov = 38.0
 	add_child(camara)
 	_colocar_camara()
@@ -202,7 +203,8 @@ func _cambiar_separacion() -> void:
 
 
 ## La usa el medidor: 128 bichos que pelean sin morir.
-func preparar_medicion(huesos: bool, vida: VistaCombate.Vida) -> void:
+func preparar_medicion(huesos: bool, vida: VistaCombate.Vida, plantas: bool) -> void:
+	pradera.mostrar_plantas(plantas)
 	_cambiar_barras(vida)
 	escenario = "maximo"
 	con_huesos = huesos
@@ -220,6 +222,7 @@ func _volver() -> void:
 
 func _al_terminar_medicion() -> void:
 	_botones.visible = true
+	pradera.mostrar_plantas(true)
 	_cambiar_barras(VistaCombate.Vida.AL_HERIR)
 	con_huesos = true
 	empezar()
@@ -247,11 +250,11 @@ func _actualizar_texto() -> void:
 	var c := vista.combate
 	var rid := get_viewport().get_viewport_rid()
 	var tope := DisplayServer.window_get_vsync_mode() != DisplayServer.VSYNC_DISABLED
-	_texto.text = "%d FPS%s\nBichos vivos: %d (tuyos %d, rival %d)\nGráfica: %.1f ms · Combate: %.1f ms por paso\nTriángulos en bichos: %d mil\n%s\nCombate n.º %d" % [
+	_texto.text = "%d FPS%s\nBichos vivos: %d (tuyos %d, rival %d)\nGráfica: %.1f ms · Combate: %.1f ms por paso\nTriángulos: %d mil en bichos, %d mil en plantas\n%s\nCombate n.º %d" % [
 		Engine.get_frames_per_second(), " (con el tope de tu pantalla)" if tope else " (sin tope)",
 		c.vivos[0] + c.vivos[1], c.vivos[0], c.vivos[1],
 		RenderingServer.viewport_get_measured_render_time_gpu(rid), _ms_combate,
-		vista.triangulos_totales / 1000, RenderingServer.get_video_adapter_name(), semilla,
+		vista.triangulos_totales / 1000, pradera.triangulos() / 1000, RenderingServer.get_video_adapter_name(), semilla,
 	]
 
 
