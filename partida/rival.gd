@@ -1,0 +1,43 @@
+class_name Rival
+extends Colonia
+## El rival de una partida: compra, funde, coloca y elige mejoras con las mismas reglas que el jugador.
+##
+## Tiene una familia o un rol favoritos, así que cada uno monta un ejército distinto. Solo hace trampa en dos
+## cosas, las dos en datos/partida.json: el oro que recibe en cada ronda y el jefe de la última.
+
+var nombre: String
+var jefe: Dictionary
+var _jugador: JugadorAutomatico
+
+
+## cual: clave de datos/rivales.json; si no se dice, sale de la semilla.
+func _init(semilla: int, cual := "") -> void:
+	_azar.seed = semilla + 9000
+	var todos := DatosJuego.rivales()
+	if cual == "":
+		cual = todos.keys()[_azar.randi_range(0, todos.size() - 1)]
+	nombre = todos[cual].nombre
+	jefe = todos[cual].jefe
+	_jugador = JugadorAutomatico.new(JugadorAutomatico.Estilo.SENSATO, semilla + 9000, todos[cual].favoritas)
+	empezar_ronda(1)
+
+
+func empezar_ronda(cual: int) -> void:
+	if reglas.rondas_con_mejora.has(cual - 1):
+		_ofrecer_mejoras()
+	ronda = cual
+	oro += reglas.oro_del_rival[cual - 1] + oro_de_mejoras()
+	_renovar_ofertas()
+	_jugador.preparar_ronda(self)
+	if cual == reglas.rondas:
+		_sacar_jefe()
+
+
+## El jefe no ocupa sitio de los demás: se pone en el primer hueco libre, lo más al frente y al centro que quepa.
+func _sacar_jefe() -> void:
+	for fila in Combate.FILAS:
+		for columna: int in [3, 4, 2, 5, 1, 6, 0, 7]:
+			if ocupantes(columna, fila, unidades[jefe.tipo].ancho).is_empty():
+				escuadrones.append({"id": _siguiente_id, "tipo": jefe.tipo, "nivel": reglas.nivel_del_jefe, "columna": columna, "fila": fila, "hueco": -1})
+				_siguiente_id += 1
+				return

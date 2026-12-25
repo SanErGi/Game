@@ -32,6 +32,10 @@ const POR_NIVEL: Array[int] = [100, 180, 320]
 
 ## Armadura que da la sinergia Acorazado, a nivel 1.
 const ARMADURA_ACORAZADO := 5
+## La que ganan los propios acorazados con la sinergia completa, a nivel 1.
+const ARMADURA_COMPLETA := 12
+## Con los alados al completo, su daño en tanto por ciento.
+const DANO_ALADOS := 140
 ## Por mucha armadura que haya, de cada golpe pasa al menos este tanto por ciento.
 const GOLPE_MINIMO := 33
 
@@ -41,7 +45,7 @@ const PASOS_VENENO := 10  # El veneno hace daño cada medio segundo.
 const PASOS_MORDISCO := 24
 const PASOS_HASTA_MORDER := 10
 ## Sinergia de miriápodos: tanto por ciento de su vida que recuperan cada segundo.
-const REGENERACION := 2
+const REGENERACION := 3
 
 enum Estado { ATURDIR, FRENAR, DEBILITAR, ACELERAR }
 
@@ -171,8 +175,11 @@ func _desplegar(lado: int, tipo: String, columna: int, fila: int, nivel: int, se
 		por_fila += 1
 	var filas: int = (bichos + por_fila - 1) / por_fila
 	var vida_bicho: int = u.vida * POR_NIVEL[nivel - 1] / 100
-	var es_escarabajo: bool = u.familia == "escarabajos" and nivel_sinergia(lado, "escarabajos") > 0
-	var es_acorazado: bool = u.rol == "acorazado" and nivel_sinergia(lado, "acorazado") > 0
+	var escudo_bicho: int = vida_bicho * 20 * nivel_sinergia(lado, "escarabajos") / 100 if u.familia == "escarabajos" else 0
+	var armadura_extra: int = [0, ARMADURA_ACORAZADO, ARMADURA_COMPLETA][nivel_sinergia(lado, "acorazado")] if u.rol == "acorazado" else 0
+	var dano_bicho: int = u.dano * POR_NIVEL[nivel - 1] / 100
+	if u.familia == "alados" and nivel_sinergia(lado, "alados") > 1:
+		dano_bicho = dano_bicho * DANO_ALADOS / 100
 	# El desorden depende solo del puesto: al comprar o mover un escuadrón, los demás no se mueven.
 	var azar_partida := _azar
 	_azar = _mezclar(semilla * 7919 + lado * 1009 + columna * 101 + fila * 13 + 1)
@@ -197,7 +204,7 @@ func _desplegar(lado: int, tipo: String, columna: int, fila: int, nivel: int, se
 		y.append(py if lado == AZUL else -py)
 		vida.append(vida_bicho)
 		vida_maxima.append(vida_bicho)
-		escudo.append(vida_bicho / 5 if es_escarabajo else 0)
+		escudo.append(escudo_bicho)
 		objetivo.append(-1)
 		paso_ataque.append(-1000)
 		paso_muerte.append(-1)
@@ -213,9 +220,9 @@ func _desplegar(lado: int, tipo: String, columna: int, fila: int, nivel: int, se
 		_salto_y.append(0)
 		_esquiva.append(int(u.familia == "alados" and nivel_sinergia(lado, "alados") > 0))
 		_inmoviliza.append(int(u.familia == "aracnidos" and nivel_sinergia(lado, "aracnidos") > 0))
-		armadura.append((u.armadura + (ARMADURA_ACORAZADO if es_acorazado else 0)) * POR_NIVEL[nivel - 1] / 100)
+		armadura.append((u.armadura + armadura_extra) * POR_NIVEL[nivel - 1] / 100)
 		_listo_en.append(_aleatorio(0, u.espera / 2))
-		_dano.append(u.dano * POR_NIVEL[nivel - 1] / 100)
+		_dano.append(dano_bicho)
 		_alcance.append(u.alcance)
 		_espera.append(u.espera)
 		_velocidad.append(u.velocidad)
@@ -259,7 +266,7 @@ func _mejorar_ejercitos() -> void:
 			e.vida_total = e.bichos * vida[e.primero]
 
 
-## Acorazado, nivel 2: el escuadrón situado justo detrás de un acorazado gana la misma armadura.
+## Acorazado, nivel 2: el escuadrón situado justo detrás de un acorazado también gana armadura.
 ## Quien ya la tiene por ser acorazado, o por otro que tenga delante, no la suma otra vez.
 func _proteger_a_los_de_detras() -> void:
 	for detras in escuadrones:
@@ -408,7 +415,7 @@ func _atacar(i: int, o: int) -> void:
 	var u: Dictionary = _unidades[escuadrones[escuadron[i]].tipo]
 	var venenoso := nivel_sinergia(bando[i], "venenoso")
 	if u.rol == "venenoso" and venenoso > 0:
-		_envenenar(i, o, maxi(1, _dano[i] / 10), 60, false)
+		_envenenar(i, o, maxi(1, _dano[i] * (30 if venenoso > 1 else 10) / 100), 60, false)
 		if venenoso > 1:
 			_poner_estado(Estado.FRENAR, o, 60)
 
@@ -520,7 +527,7 @@ func _regenerar() -> void:
 			vida[i] = mini(vida_maxima[i], vida[i] + vida_maxima[i] * REGENERACION / 100)
 
 
-## Hormigas, nivel 2: al caer la mitad, un tercio de las caídas vuelve con media vida donde cayó.
+## Hormigas, nivel 2: al caer la mitad, la mitad de las caídas vuelve con media vida donde cayó.
 func _volver_hormigas() -> void:
 	for lado in 2:
 		if _hormigas_han_vuelto[lado] or nivel_sinergia(lado, "hormigas") < 2:
@@ -535,7 +542,7 @@ func _volver_hormigas() -> void:
 		if caidas.size() * 2 < total:
 			continue
 		_hormigas_han_vuelto[lado] = true
-		for n in range(0, caidas.size(), 3):
+		for n in range(0, caidas.size(), 2):
 			var i := caidas[n]
 			vida[i] = vida_maxima[i] / 2
 			veneno_hasta[i] = -1

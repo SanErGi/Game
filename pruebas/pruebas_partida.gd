@@ -2,6 +2,14 @@ extends SceneTree
 ## Pruebas de la tienda, el tablero, las sinergias y las habilidades, sin ventana:
 ##   godot --headless --path . --script res://pruebas/pruebas_partida.gd
 
+## Ejércitos fijos y variados, para enfrentarlos consigo mismos.
+const EJERCITOS := {
+	"Emboscada alada": [["mantis", 3, 0], ["mantis", 5, 0], ["libelula", 0, 0, 2], ["avispa", 7, 0, 2], ["hormiga_soldado", 4, 0], ["saltamontes", 2, 0, 2], ["arana_tejedora", 4, 2, 2]],
+	"Muro de caparazones": [["escarabajo_rinoceronte", 2, 0], ["escarabajo_rinoceronte", 5, 0], ["mariquita", 3, 0, 2], ["mariquita", 4, 0, 2], ["escarabajo_bombardero", 3, 1, 2], ["escarabajo_bombardero", 5, 1, 2], ["milpies", 1, 0]],
+	"Cazadoras": [["mantis", 1, 0, 2], ["mantis", 6, 0, 2], ["libelula", 0, 1, 2], ["libelula", 7, 1, 2], ["escorpion", 3, 0, 2], ["hormiga_soldado", 4, 0, 2], ["arana_tejedora", 3, 2, 2], ["avispa", 4, 1]],
+	"La reina escorpión": [["escorpion", 3, 0, 3], ["mantis", 6, 0, 2], ["escarabajo_rinoceronte", 1, 0, 2], ["hormiga_soldado", 4, 0, 2], ["hormiga_obrera", 4, 1, 3], ["arana_tejedora", 2, 2, 2], ["escarabajo_bombardero", 3, 1, 2]],
+}
+
 var _fallos := 0
 
 
@@ -9,6 +17,7 @@ func _initialize() -> void:
 	_tienda()
 	_tablero()
 	_rondas()
+	_rivales()
 	_sinergias()
 	_mejoras()
 	_armadura()
@@ -80,15 +89,6 @@ func _tablero() -> void:
 
 func _rondas() -> void:
 	var p := Partida.new(3)
-	for ronda: Dictionary in p.reglas.rondas:
-		var usadas := {}
-		var bien: bool = ronda.ejercito.size() <= p.reglas.maximo_en_tablero
-		for puesto: Array in ronda.ejercito:
-			for n: int in p.unidades[puesto[0]].ancho:
-				var casilla := Vector2i(puesto[1] + n, puesto[2])
-				bien = bien and not usadas.has(casilla) and casilla.x < 8 and casilla.y < 4
-				usadas[casilla] = true
-		_comprobar(bien, "ronda «%s»: nadie se pisa ni se sale" % ronda.nombre)
 	p.cerrar_ronda(Combate.ROJO)
 	_comprobar(p.vidas == 2 and p.ronda == 2 and p.oro == 12, "perder quita una vida y se sigue")
 	p.cerrar_ronda(Combate.EMPATE)
@@ -102,13 +102,37 @@ func _rondas() -> void:
 	_comprobar(p.final == Partida.Final.VICTORIA, "ganar al jefe gana la partida")
 
 
+## El rival juega con las reglas del jugador: ni se pisa, ni gasta de más, y su ejército crece.
+func _rivales() -> void:
+	for cual: String in DatosJuego.rivales():
+		var r := Rival.new(7, cual)
+		var bien := true
+		var fuerza := [0, 0]
+		for ronda in range(1, r.reglas.rondas + 1):
+			if ronda > 1:
+				r.empezar_ronda(ronda)
+			var usadas := {}
+			for puesto: Array in r.mi_ejercito():
+				for n: int in r.unidades[puesto[0]].ancho:
+					var casilla := Vector2i(puesto[1] + n, puesto[2])
+					bien = bien and not usadas.has(casilla) and casilla.x < 8 and casilla.y < 4
+					usadas[casilla] = true
+			bien = bien and r.oro >= 0 and r.en_tablero().size() <= r.maximo_en_tablero() + int(ronda == r.reglas.rondas)
+			for puesto: Array in r.mi_ejercito():
+				fuerza[int(ronda > 1)] += Combate.POR_NIVEL[puesto[3] - 1] if ronda in [1, r.reglas.rondas] else 0
+		_comprobar(bien, "%s: juega limpio" % r.nombre)
+		_comprobar(fuerza[1] > fuerza[0] * 3 and r.mis_mejoras.size() == 3, "%s: crece y elige tres mejoras" % r.nombre)
+		_comprobar(r.mi_ejercito().any(func(p: Array) -> bool: return p[0] == r.jefe.tipo and p[3] >= r.reglas.nivel_del_jefe), "%s: saca a su jefe" % r.nombre)
+	_comprobar(Partida.new(5).rival.mi_ejercito() == Partida.new(5).rival.mi_ejercito(), "misma semilla, mismo rival")
+
+
 func _sinergias() -> void:
 	var unidades := DatosJuego.unidades()
 	var datos := DatosJuego.sinergias()
 	var c := Sinergias.contar(["mariquita", "mariquita"], unidades, datos)
 	_comprobar(c.escarabajos.cuantas == 1 and c.escarabajos.nivel == 0, "las copias no suman para la sinergia")
 	c = Sinergias.contar(["hormiga_obrera", "hormiga_soldado", "hormiga_bala"], unidades, datos)
-	_comprobar(c.hormigas.nivel == 2 and c.venenoso.nivel == 1 and c.acorazado.nivel == 0, "niveles de sinergia")
+	_comprobar(c.hormigas.nivel == 2 and c.venenoso.nivel == 0 and c.acorazado.nivel == 0, "niveles de sinergia")
 	var rival := [["mariquita", 3, 0, 3], ["mariquita", 4, 0, 3]]
 	var vuelven := _jugar(Combate.new(unidades,
 		[["hormiga_obrera", 2, 0], ["hormiga_soldado", 4, 0], ["hormiga_bala", 5, 0]], rival, 1))
@@ -159,9 +183,9 @@ func _armadura() -> void:
 		_comprobar(c._golpes[armado] == esperado[dano], "armadura 10: de un golpe de %d pasan %d" % [dano, c._golpes[armado]])
 	_comprobar(c.armadura[c.cantidad - 1] == 18, "la armadura sube con el nivel")
 	c = Combate.new(DatosJuego.unidades(), [["mariquita", 3, 0], ["hormiga_soldado", 4, 0], ["escorpion", 5, 0],
-		["mantis", 3, 1], ["libelula", 7, 1]], [["mantis", 3, 0]], 1)
+		["mantis", 3, 1], ["libelula", 7, 1], ["escarabajo_rinoceronte", 6, 0], ["milpies", 2, 0]], [["mantis", 3, 0]], 1)
 	var de := func(e: int) -> int: return c.armadura[c.escuadrones[e].primero]
-	_comprobar(de.call(0) == DatosJuego.unidades().mariquita.armadura + 5, "acorazado: gana 5 de armadura")
+	_comprobar(de.call(0) == DatosJuego.unidades().mariquita.armadura + 12, "acorazado completo: gana 12 de armadura")
 	_comprobar(de.call(3) == DatosJuego.unidades().mantis.armadura + 5 and de.call(4) == DatosJuego.unidades().libelula.armadura,
 		"acorazado, nivel 2: también el de justo detrás, y solo ese")
 
@@ -206,7 +230,7 @@ func _habilidades_nuevas() -> void:
 		c.vida[0] = 500
 		for paso in Combate.PASOS_POR_SEGUNDO:
 			c.avanzar()
-		_comprobar(c.vida[0] == 500 + (c.vida_maxima[0] * 2 / 100 if tambien else 0), "miriápodos: %s" % ("dos se recuperan" if tambien else "uno solo no se recupera"))
+		_comprobar(c.vida[0] == 500 + (c.vida_maxima[0] * 3 / 100 if tambien else 0), "miriápodos: %s" % ("dos se recuperan" if tambien else "uno solo no se recupera"))
 
 
 ## Un escuadrón pegado a tres mariquitas, justo después de lanzar su habilidad.
@@ -246,18 +270,17 @@ func _empujones() -> void:
 ## Con el mismo ejército a los dos lados, ninguno debe tener ventaja.
 func _ejercitos_iguales() -> void:
 	var unidades := DatosJuego.unidades()
-	var rondas: Array = DatosJuego.partida().rondas
-	for n: int in [6, 9, 11]:
+	for cual: String in EJERCITOS:
 		var cuenta := [0, 0, 0]
 		var mas_largo := 0
 		for semilla in 100:
-			var c := Combate.new(unidades, rondas[n].ejercito, rondas[n].ejercito, semilla)
+			var c := Combate.new(unidades, EJERCITOS[cual], EJERCITOS[cual], semilla)
 			c.separar_mas()
 			_jugar(c)
 			cuenta[c.ganador] += 1
 			mas_largo = maxi(mas_largo, c.paso / Combate.PASOS_POR_SEGUNDO)
 		_comprobar(cuenta[0] >= 35 and cuenta[1] >= 35, "«%s» contra sí mismo: azul %d, rojo %d, empate %d; máximo %d s" % [
-			rondas[n].nombre, cuenta[0], cuenta[1], cuenta[2], mas_largo])
+			cual, cuenta[0], cuenta[1], cuenta[2], mas_largo])
 
 
 func _jugar(c: Combate) -> Combate:
