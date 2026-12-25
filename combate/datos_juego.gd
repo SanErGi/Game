@@ -19,6 +19,10 @@ static func mejoras() -> Dictionary:
 	return _leer("res://datos/mejoras.json")
 
 
+static func rivales() -> Dictionary:
+	return _leer("res://datos/rivales.json")
+
+
 static func ejercitos() -> Dictionary:
 	return _leer("res://datos/ejercitos.json")
 

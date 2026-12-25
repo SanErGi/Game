@@ -1,0 +1,7 @@
+{
+  "escorpiones": {"nombre": "La corte del escorpión", "favoritas": ["aracnidos", "acorazado"], "jefe": {"tipo": "escorpion", "nombre": "La reina escorpión"}},
+  "hormiguero": {"nombre": "El hormiguero en guerra", "favoritas": ["hormigas"], "jefe": {"tipo": "hormiga_bala", "nombre": "La guardia real"}},
+  "alados": {"nombre": "El enjambre alado", "favoritas": ["alados"], "jefe": {"tipo": "mantis", "nombre": "La mantis reina"}},
+  "caparazones": {"nombre": "El muro de caparazones", "favoritas": ["escarabajos", "acorazado"], "jefe": {"tipo": "escarabajo_rinoceronte", "nombre": "El gran rinoceronte"}},
+  "veneno": {"nombre": "El nido venenoso", "favoritas": ["venenoso", "miriapodos"], "jefe": {"tipo": "ciempies", "nombre": "El ciempiés viejo"}}
+}

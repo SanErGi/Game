@@ -48,5 +48,25 @@
     "nombre": "Mantis", "escuadron": "solitario", "familia": "alados", "rol": "", "precio": 3, "habilidad": "tajo",
     "bichos": 1, "por_fila": 1, "ancho": 1, "separacion": 0,
     "vida": 1200, "armadura": 2, "dano": 110, "alcance": 700, "espera": 15, "velocidad": 130, "radio": 550, "area": 0
+  },
+  "saltamontes": {
+    "nombre": "Saltamontes", "escuadron": "grupo", "familia": "alados", "rol": "", "precio": 1, "habilidad": "patada",
+    "bichos": 3, "por_fila": 2, "ancho": 1, "separacion": 900,
+    "vida": 270, "armadura": 1, "dano": 26, "alcance": 450, "espera": 20, "velocidad": 170, "radio": 330, "area": 0
+  },
+  "avispa": {
+    "nombre": "Avispa", "escuadron": "grupo", "familia": "alados", "rol": "venenoso", "precio": 2, "habilidad": "picado",
+    "bichos": 3, "por_fila": 2, "ancho": 1, "separacion": 900,
+    "vida": 350, "armadura": 1, "dano": 47, "alcance": 420, "espera": 18, "velocidad": 190, "radio": 320, "area": 0
+  },
+  "milpies": {
+    "nombre": "Milpiés", "escuadron": "solitario", "familia": "miriapodos", "rol": "acorazado", "precio": 2, "habilidad": "blindaje",
+    "bichos": 1, "por_fila": 1, "ancho": 1, "separacion": 0,
+    "vida": 1500, "armadura": 7, "dano": 70, "alcance": 500, "espera": 30, "velocidad": 65, "radio": 750, "area": 0
+  },
+  "ciempies": {
+    "nombre": "Ciempiés", "escuadron": "solitario", "familia": "miriapodos", "rol": "venenoso", "precio": 3, "habilidad": "mordisco_venenoso",
+    "bichos": 1, "por_fila": 1, "ancho": 1, "separacion": 0,
+    "vida": 1500, "armadura": 4, "dano": 94, "alcance": 600, "espera": 17, "velocidad": 120, "radio": 650, "area": 0
   }
 }

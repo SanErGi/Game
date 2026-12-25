@@ -59,6 +59,7 @@ var _animadores: Array[AnimationPlayer] = []
 var _ataque_visto := PackedInt32Array()
 var _herida_vista := PackedInt32Array()
 var _muerto_visto := PackedByteArray()
+var _toca_habilidad := PackedByteArray()  # 1 si debe empezar su animación de habilidad
 var _sabe_morir := PackedByteArray()  # 1 si el modelo trae su propia animación de morir
 
 
@@ -91,6 +92,8 @@ func preparar(nuevo: Combate, huesos: bool) -> void:
 	_caida_contada.resize(n)
 	_muerto_visto = PackedByteArray()
 	_muerto_visto.resize(n)
+	_toca_habilidad = PackedByteArray()
+	_toca_habilidad.resize(n)
 	_sabe_morir = PackedByteArray()
 	_sabe_morir.resize(n)
 	for i in n:
@@ -442,6 +445,8 @@ func _adornar(nuevo: Dictionary) -> void:
 	if nuevo.que != "habilidad":
 		efectos.suceso(nuevo.que, donde, nuevo.radio / 1000.0, color)
 		return
+	for i: int in combate.miembros(quien):
+		_toca_habilidad[i] = 1
 	var suyos := _sitios_vivos(nuevo.escuadron)
 	if suyos.is_empty():
 		return
@@ -488,6 +493,11 @@ func _animar(i: int, animador: AnimationPlayer) -> void:
 		return
 	var haciendo := animador.current_animation
 	animador.speed_scale = 0.0 if combate.tiene(i, Combate.Estado.ATURDIR) else 1.0
+	if _toca_habilidad[i]:
+		_toca_habilidad[i] = 0
+		if animador.has_animation("habilidad"):
+			animador.play("habilidad", 0.08, 1.0)
+			return
 	if combate.paso_ataque[i] != _ataque_visto[i]:
 		_ataque_visto[i] = combate.paso_ataque[i]
 		animador.stop(true)
@@ -495,14 +505,14 @@ func _animar(i: int, animador: AnimationPlayer) -> void:
 		return
 	if combate.paso_herida[i] != _herida_vista[i]:
 		_herida_vista[i] = combate.paso_herida[i]
-		if haciendo != "atacar" and animador.has_animation("golpe"):
+		if haciendo not in ["atacar", "habilidad"] and animador.has_animation("golpe"):
 			animador.play("golpe", 0.05, 1.0)
 			return
-	if _anda[i] > 0.5:
+	if _anda[i] > 0.5 and haciendo != "habilidad":
 		var metros := Vector2(combate.x[i] - combate.x_antes[i], combate.y[i] - combate.y_antes[i]).length() / 1000.0 * Combate.PASOS_POR_SEGUNDO
 		var natural := Modelos.PASO_POR_SEGUNDO * _alto[i] / Modelos.ALTO_DE_TRABAJO
 		animador.play("andar", 0.12, clampf(metros / natural, 0.6, 3.0))
-	elif haciendo != "atacar" and haciendo != "golpe":
+	elif haciendo not in ["atacar", "golpe", "habilidad"]:
 		animador.play("esperar", 0.15, 1.0)
 
 

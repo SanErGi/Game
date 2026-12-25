@@ -61,6 +61,10 @@ EFECTOS = {
     "embestida": (1, -12.5, lambda a, p: [m("bass-rumble-short", -4, 1.4), m("whoosh-medium-hard", -5, 0.8), *[m("impact-heavy-firm", -7 + k, 0.9, 0.08 * k) for k in range(4)], m("impact-deep-hard", 0, 0.85, 0.36), s(crujido(a, 0.25, 26, 500, 3800), -8, 0.36)]),
     "tajo": (1, -13.5, lambda a, p: [m("reverse-whoosh-short-strong", -5, 1, 0.02), m("whoosh-fast-hard", 0, 0.75, 0.3), m("cinematic-metal-big", -15, 1.7, 0.4, 0.02, 0.7), s(crujido(a, 0.12, 16, 1200, 6000), -5, 0.42), m("impact-medium-hard", -4, 0.8, 0.4)]),
     "pasada": (1, -15, lambda a, p: [s(aleteo(a, 0.9, 105, 1.6), -3), m("whoosh-medium-hard", -4, 1.2, 0.12), *[m("swish-hard", -5, 1 + 0.1 * k, 0.36 + 0.07 * k) for k in range(3)], m("impact-medium-firm", -5, 1, 0.42)]),
+    "patada": (1, -14, lambda a, p: [m("swish-hard", -4, 0.9), *[m("impact-heavy-firm", -k, 1.15 - 0.1 * k, 0.05 + 0.07 * k) for k in range(3)], m("whoosh-medium-hard", -5, 1.1, 0.14), s(crujido(a, 0.1, 14, 900, 5000), -8, 0.06)]),
+    "picado": (1, -15, lambda a, p: [s(aleteo(a, 0.7, 165, 1.8), -4), m("whoosh-fast-medium", -4, 1.2, 0.15), *[m("impact-medium-hard", -4, 1.15 + 0.12 * k, 0.38 + 0.06 * k) for k in range(3)], s(burbujas(a, 0.4, 9), -10, 0.45)]),
+    "blindaje": (1, -14, lambda a, p: [*[s(crujido(a, 0.05, 6, 700, 3800), -5 + 0.4 * k, 0.045 * k) for k in range(9)], m("foley-wood-slide", -8, 0.7), m("impact-deep-firm", 0, 1.1, 0.42), m("mechanical-latch-heavy", -6, 0.6, 0.4, 0.06)]),
+    "mordisco_venenoso": (1, -13.5, lambda a, p: [s(siseo(a, 0.5, 6000, 2200, 0.2), -10), m("impact-medium-hard", 0, 0.75, 0.5), m("props-scissors", -10, 0.7, 0.47, 0.0, 0.15), s(crujido(a, 0.16, 20, 700, 4500), -3, 0.5), s(burbujas(a, 0.7, 16), -8, 0.6)]),
     # --- Sinergias y mejoras
     "acido": (2, -19, lambda a, p: [m("pop-large-bubble", -4, 0.8 * p), s(siseo(a, 0.6, 5200 * p, 1700), -3, 0.03)]),
     "esquiva": (2, -22, lambda a, p: [m("whoosh-fast-soft", 0, 1.3 * p), m("swish-soft", -6, 1.2 * p)]),

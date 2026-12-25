@@ -1,18 +1,21 @@
 {
   "hormigas": {"nombre": "Hormigas", "campo": "familia", "umbrales": [2, 3], "textos": [
     "Atacan más rápido cuantas más hormigas haya cerca (hasta un 30 %).",
-    "Cuando cae la mitad, vuelve un tercio de las caídas. Una vez por combate."]},
+    "Cuando cae la mitad, vuelve la mitad de las caídas. Una vez por combate."]},
   "escarabajos": {"nombre": "Escarabajos", "campo": "familia", "umbrales": [2, 3], "textos": [
     "Empiezan con un escudo del 20 % de su vida.",
-    "Al romperse, el escudo empuja a los enemigos."]},
+    "El escudo es del 40 % y, al romperse, empuja a los enemigos."]},
   "aracnidos": {"nombre": "Arácnidos", "campo": "familia", "umbrales": [2], "textos": [
     "Su primer ataque inmoviliza 1,5 segundos."]},
-  "alados": {"nombre": "Alados", "campo": "familia", "umbrales": [2], "textos": [
-    "Esquivan el primer golpe de cada combate."]},
-  "venenoso": {"nombre": "Venenoso", "campo": "rol", "umbrales": [2, 3], "textos": [
+  "alados": {"nombre": "Alados", "campo": "familia", "umbrales": [2, 4], "textos": [
+    "Esquivan el primer golpe de cada combate.",
+    "Además, pegan un 40 % más."]},
+  "miriapodos": {"nombre": "Miriápodos", "campo": "familia", "umbrales": [2], "textos": [
+    "Recuperan un 3 % de su vida cada segundo."]},
+  "venenoso": {"nombre": "Venenoso", "campo": "rol", "umbrales": [3, 5], "textos": [
     "Sus ataques envenenan durante 3 segundos.",
-    "El veneno también frena."]},
-  "acorazado": {"nombre": "Acorazado", "campo": "rol", "umbrales": [2, 3], "textos": [
+    "El veneno hace el triple de daño y también frena."]},
+  "acorazado": {"nombre": "Acorazado", "campo": "rol", "umbrales": [3, 5], "textos": [
     "Ganan 5 de armadura (más en niveles altos).",
-    "También se la dan al escuadrón que tienen justo detrás."]}
+    "Ganan 12 de armadura, y dan 5 al escuadrón que tienen justo detrás."]}
 }
