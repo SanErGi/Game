@@ -25,6 +25,7 @@ func _initialize() -> void:
 	_habilidades_nuevas()
 	_azar_de_los_bandos()
 	_empujones()
+	_agotamiento()
 	_ejercitos_iguales()
 	print("TODO BIEN" if _fallos == 0 else "%d FALLOS" % _fallos)
 	quit(1 if _fallos else 0)
@@ -57,6 +58,8 @@ func _tienda() -> void:
 	var oro := p.oro
 	_comprobar(_con_oferta(p, "hormiga_soldado") != "" and p.oro == oro, "con el banquillo lleno no se compra")
 	_comprobar(_con_oferta(p, "mantis") == "", "salvo si completa un trío")
+	var fundida: Dictionary = p.escuadrones.filter(func(e: Dictionary) -> bool: return e.tipo == "mantis")[0]
+	_comprobar(fundida.nivel == 2 and fundida.hueco >= 0, "y la fundida se queda en el banquillo, no fuera del tablero")
 	p.vender(p.escuadrones[0].id)
 	_comprobar(p.oro == oro - 3 + 9, "vender devuelve el oro")
 
@@ -122,7 +125,7 @@ func _rivales() -> void:
 				fuerza[int(ronda > 1)] += Combate.POR_NIVEL[puesto[3] - 1] if ronda in [1, r.reglas.rondas] else 0
 		_comprobar(bien, "%s: juega limpio" % r.nombre)
 		_comprobar(fuerza[1] > fuerza[0] * 3 and r.mis_mejoras.size() == 3, "%s: crece y elige tres mejoras" % r.nombre)
-		_comprobar(r.mi_ejercito().any(func(p: Array) -> bool: return p[0] == r.jefe.tipo and p[3] >= r.reglas.nivel_del_jefe), "%s: saca a su jefe" % r.nombre)
+		_comprobar(r.mi_ejercito().any(func(p: Array) -> bool: return p[0] == r.jefe.tipo and p[3] >= r.jefe.get("nivel", r.reglas.nivel_del_jefe)), "%s: saca a su jefe" % r.nombre)
 	_comprobar(Partida.new(5).rival.mi_ejercito() == Partida.new(5).rival.mi_ejercito(), "misma semilla, mismo rival")
 
 
@@ -265,6 +268,18 @@ func _empujones() -> void:
 	c._saltar_a(1, c.x[1], c.y[1] + 800)
 	c._aplicar_saltos()
 	_comprobar(c._salto_y[0] > 0 and c._salto_y[1] == -c._salto_y[0], "un empujón manda sobre el salto propio, sea del bando que sea")
+
+
+## Un milpiés que se regenera no puede aguantar hasta el empate contra varios que no le hacen casi daño.
+func _agotamiento() -> void:
+	var c := Combate.new(DatosJuego.unidades(), [["mariquita", 3, 0, 2], ["mariquita", 4, 0, 2]],
+		[["milpies", 3, 0, 2], ["ciempies", 5, 0]], 1)
+	for i in c.cantidad:
+		if c._familia(i) == "miriapodos" and c.escuadrones[c.escuadron[i]].tipo == "ciempies":
+			c.vida[i] = 1
+	_jugar(c)
+	_comprobar(c.ganador != Combate.EMPATE and c.paso > Combate.PASOS_HASTA_AGOTARSE,
+		"agotamiento: un combate atascado se decide (%d s)" % (c.paso / Combate.PASOS_POR_SEGUNDO))
 
 
 ## Con el mismo ejército a los dos lados, ninguno debe tener ventaja.

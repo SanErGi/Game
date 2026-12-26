@@ -10,6 +10,7 @@ var jefe: Dictionary
 var _jugador: JugadorAutomatico
 
 
+## Un jefe puede llevar su propio "nivel" en datos/rivales.json; si no, vale nivel_del_jefe.
 ## cual: clave de datos/rivales.json; si no se dice, sale de la semilla.
 func _init(semilla: int, cual := "") -> void:
 	_azar.seed = semilla + 9000
@@ -38,6 +39,6 @@ func _sacar_jefe() -> void:
 	for fila in Combate.FILAS:
 		for columna: int in [3, 4, 2, 5, 1, 6, 0, 7]:
 			if ocupantes(columna, fila, unidades[jefe.tipo].ancho).is_empty():
-				escuadrones.append({"id": _siguiente_id, "tipo": jefe.tipo, "nivel": reglas.nivel_del_jefe, "columna": columna, "fila": fila, "hueco": -1})
+				escuadrones.append({"id": _siguiente_id, "tipo": jefe.tipo, "nivel": jefe.get("nivel", reglas.nivel_del_jefe), "columna": columna, "fila": fila, "hueco": -1})
 				_siguiente_id += 1
 				return

@@ -94,7 +94,8 @@ func _fundir(tipo: String, nivel: int) -> void:
 		return
 	var queda := iguales[0]
 	for e in iguales:
-		if e.hueco < 0 and queda.hueco >= 0:
+		# La recién comprada con el banquillo lleno no tiene hueco, pero tampoco está en el tablero.
+		if e.columna >= 0 and queda.columna < 0:
 			queda = e
 	for e in iguales:
 		if e != queda:
