@@ -8,7 +8,7 @@
   "primera_linea": {"nombre": "Primera línea", "texto": "Los escuadrones de tu primera fila empiezan con un escudo del 25 % de su vida."},
   "veneno_lento": {"nombre": "Veneno persistente", "texto": "Tus venenos duran el doble."},
   "a_por_ellos": {"nombre": "A por ellos", "texto": "Haces un 50 % más de daño a los enemigos inmovilizados."},
-  "colonia_mixta": {"nombre": "Colonia mixta", "texto": "Tus bichos ganan un 6 % de vida y daño por cada familia distinta que tengas en el tablero."},
+  "colonia_mixta": {"nombre": "Colonia mixta", "texto": "Tus bichos ganan un 4 % de vida y daño por cada familia distinta que tengas en el tablero."},
   "noveno": {"nombre": "Hormiguero ampliado", "texto": "Puedes tener 9 escuadrones en el tablero."},
   "despensa": {"nombre": "Despensa", "texto": "Ganas 2 de oro más en cada ronda, desde ahora mismo."}
 }

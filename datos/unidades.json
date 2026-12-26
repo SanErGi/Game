@@ -47,7 +47,7 @@
   "mantis": {
     "nombre": "Mantis", "escuadron": "solitario", "familia": "alados", "rol": "", "precio": 3, "habilidad": "tajo",
     "bichos": 1, "por_fila": 1, "ancho": 1, "separacion": 0,
-    "vida": 1200, "armadura": 2, "dano": 110, "alcance": 700, "espera": 15, "velocidad": 130, "radio": 550, "area": 0
+    "vida": 1300, "armadura": 2, "dano": 110, "alcance": 700, "espera": 15, "velocidad": 130, "radio": 550, "area": 0
   },
   "saltamontes": {
     "nombre": "Saltamontes", "escuadron": "grupo", "familia": "alados", "rol": "", "precio": 1, "habilidad": "patada",
