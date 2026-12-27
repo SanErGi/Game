@@ -1,7 +1,7 @@
 extends Node3D
 ## La partida en pantalla: prepara, enseña el combate y pasa de ronda. Las reglas están en Partida y Combate.
 
-enum Fase { PREPARAR, COMBATE, RESUMEN }
+enum Fase { MENU, PREPARAR, COMBATE, RESUMEN }
 
 const SEGUNDOS_PASO := 1.0 / Combate.PASOS_POR_SEGUNDO
 const OPCIONES := "user://opciones.cfg"
@@ -11,7 +11,8 @@ const COLOR_CABE := Color(0.55, 0.9, 0.4, 0.4)
 const COLOR_NO_CABE := Color(1.0, 0.3, 0.2, 0.4)
 
 var partida: Partida
-var fase := Fase.PREPARAR
+var fase := Fase.MENU
+var progreso := Progreso.cargar()
 var vista := VistaCombate.new()
 var pradera: Pradera
 var camara := Camera3D.new()
@@ -50,14 +51,32 @@ func _ready() -> void:
 	interfaz.seguir.connect(_preparar)
 	interfaz.elegir_mejora.connect(func(cual: String) -> void:
 		partida.elegir_mejora(cual)
+		_guardar()
 		sonido.efecto("mejora")
 		_preparar())
-	interfaz.nueva_partida.connect(empezar)
+	interfaz.nueva_partida.connect(func() -> void:
+		_abandonar()
+		empezar())
+	interfaz.ir_al_menu.connect(_ir_al_menu)
+	interfaz.menu.progreso = progreso
+	interfaz.menu.continuar.connect(_continuar)
+	interfaz.menu.nueva.connect(func(ventaja: String) -> void:
+		_abandonar()
+		empezar(randi() % 1000000, ventaja))
+	interfaz.menu.desbloquear.connect(_desbloquear)
+	interfaz.menu.desbloquear_todo.connect(func() -> void:
+		progreso.desbloquear_todo()
+		_progreso_cambiado("mejora"))
+	interfaz.menu.borrar_progreso.connect(func() -> void:
+		progreso = Progreso.new()
+		interfaz.menu.progreso = progreso
+		_progreso_cambiado("vender"))
+	interfaz.menu.salir.connect(func() -> void: get_tree().quit())
 	interfaz.velocidad_cambiada.connect(_cambiar_velocidad)
 	interfaz.opcion_cambiada.connect(_aplicar_opciones)
 	interfaz.medir.connect(func() -> void: get_tree().change_scene_to_file("res://juego/prueba_rendimiento.tscn"))
 	_leer_opciones()
-	empezar()
+	_ir_al_menu()
 
 
 func _crear_huella() -> void:
@@ -70,12 +89,83 @@ func _crear_huella() -> void:
 	add_child(_huella)
 
 
-func empezar(semilla := randi() % 1000000) -> void:
-	partida = Partida.new(semilla)
-	_niveles.clear()
-	interfaz.partida = partida
+func empezar(semilla := randi() % 1000000, ventaja := "") -> void:
+	_poner_partida(Partida.new(semilla, progreso.bichos(), ventaja))
+	_guardar()
 	_preparar()
 	interfaz.avisar("Compra escuadrones abajo, arrástralos a tu mitad del tablero y pulsa PELEAR", Color.WHITE, 9.0)
+
+
+func _poner_partida(cual: Partida) -> void:
+	partida = cual
+	interfaz.partida = cual
+	_niveles.clear()
+	for e in cual.escuadrones:
+		_niveles[e.id] = e.nivel
+
+
+# --- Menú y guardado ----------------------------------------------------------------------------
+
+## La partida se guarda sola tras cada jugada; aquí se vuelve a leer del disco, así que continuar desde el menú y
+## continuar tras cerrar el juego son lo mismo.
+func _ir_al_menu() -> void:
+	_soltar_arrastre()
+	fase = Fase.MENU
+	_zoom = 1.0
+	_velocidad = 1
+	var hay := FileAccess.file_exists(Guardado.carpeta + Guardado.PARTIDA)
+	var guardada := Partida.de_datos(Guardado.leer(Guardado.PARTIDA))
+	interfaz.menu.guardada = guardada
+	interfaz.menu.nota = ""
+	if hay and guardada == null:
+		Guardado.apartar(Guardado.PARTIDA)
+		interfaz.menu.nota = "La partida guardada es de otra versión o está dañada, y no se puede continuar."
+	_poner_partida(guardada if guardada != null else Partida.new(randi() % 1000000, progreso.bichos()))
+	_redibujar()
+	sonido.callar_remate()
+	sonido.musica("preparar", 1.5)
+	interfaz.mostrar_menu()
+
+
+func _continuar() -> void:
+	if partida.peleando:
+		_pelear()
+	else:
+		_preparar()
+
+
+func _guardar() -> void:
+	if not Guardado.escribir(Guardado.PARTIDA, partida.guardar()):
+		interfaz.avisar("No se puede guardar la partida: ¿queda sitio en el disco?", Interfaz.MAL)
+
+
+## Cobra el ámbar y quita la partida guardada. Se llama una vez por partida.
+func _terminar() -> int:
+	var ganado := progreso.cobrar(partida)
+	Guardado.borrar(Guardado.PARTIDA)
+	progreso.guardar()
+	return ganado
+
+
+func _abandonar() -> void:
+	if FileAccess.file_exists(Guardado.carpeta + Guardado.PARTIDA):
+		_terminar()
+
+
+func _desbloquear(clave: String) -> void:
+	var error := progreso.desbloquear(clave)
+	if error != "":
+		interfaz.avisar(error, Interfaz.MAL)
+		sonido.efecto("error")
+		return
+	_progreso_cambiado("mejora")
+
+
+func _progreso_cambiado(suena: String) -> void:
+	progreso.guardar()
+	sonido.efecto(suena)
+	interfaz.ocultar_ficha()
+	interfaz.menu.mostrar_coleccion()
 
 
 # --- Opciones -----------------------------------------------------------------------------------
@@ -152,6 +242,7 @@ func _hacer(error: String, suena: String) -> void:
 		interfaz.avisar(error, Interfaz.MAL)
 		sonido.efecto("error")
 		return
+	_guardar()
 	interfaz.refrescar()
 	_redibujar()
 	sonido.efecto(suena)
@@ -175,10 +266,12 @@ func _centro(e: Dictionary) -> Vector3:
 
 
 func _pelear() -> void:
-	if fase != Fase.PREPARAR or partida.en_tablero().is_empty():
+	if fase not in [Fase.MENU, Fase.PREPARAR] or partida.en_tablero().is_empty():
 		return
 	_soltar_arrastre()
 	fase = Fase.COMBATE
+	partida.peleando = true
+	_guardar()
 	_acumulado = 0.0
 	_espera_final = 0.0
 	_agotados = false
@@ -197,7 +290,7 @@ func _cambiar_velocidad(veces: int) -> void:
 
 func _process(delta: float) -> void:
 	_mover_camara(delta)
-	if fase == Fase.PREPARAR:
+	if fase in [Fase.MENU, Fase.PREPARAR]:
 		vista.actualizar(delta, 0.0)
 		return
 	var avance := delta * _velocidad
@@ -214,7 +307,11 @@ func _process(delta: float) -> void:
 		if _espera_final > 1.2:
 			fase = Fase.RESUMEN
 			partida.cerrar_ronda(vista.combate.ganador)
-			interfaz.mostrar_resumen(vista.combate, vista.colores)
+			if partida.final == Partida.Final.JUGANDO:
+				_guardar()
+				interfaz.mostrar_resumen(vista.combate, vista.colores)
+			else:
+				interfaz.mostrar_resumen(vista.combate, vista.colores, _terminar())
 			_rematar()
 
 

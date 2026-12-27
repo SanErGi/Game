@@ -10,6 +10,7 @@ signal coger_del_banquillo(id: int)
 signal seguir
 signal elegir_mejora(cual: String)
 signal nueva_partida
+signal ir_al_menu
 signal velocidad_cambiada(veces: int)
 signal opcion_cambiada
 signal medir
@@ -37,6 +38,7 @@ var retratos := Retratos.new()
 var habilidades := DatosJuego.habilidades()
 
 var barras := Barras.new()
+var menu := Menu.new(self)
 var color_mio := ColorPickerButton.new()
 var color_rival := ColorPickerButton.new()
 var marca := OptionButton.new()
@@ -48,6 +50,7 @@ var volumen_musica := HSlider.new()
 var volumen_efectos := HSlider.new()
 
 var _raiz := Control.new()
+var _lado := VBoxContainer.new()  # marcador y sinergias
 var _marcador := RichTextLabel.new()
 var _sinergias := VBoxContainer.new()
 var _panel_inferior := PanelContainer.new()
@@ -68,6 +71,7 @@ var _opciones := PanelContainer.new()
 var _arrastrado := TextureRect.new()
 var _movimiento_aviso: Tween
 var _boton_reiniciar: Button
+var _boton_menu: Button
 
 
 func _ready() -> void:
@@ -86,6 +90,7 @@ func _ready() -> void:
 	_crear_aviso()
 	_crear_opciones()
 	_crear_ventana()
+	_raiz.add_child(menu)
 	_arrastrado.size = Vector2(84, 84)
 	_arrastrado.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_arrastrado.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -146,7 +151,7 @@ static func a_quien(nombre: String) -> String:
 	return ("a " + nombre[0].to_lower() + nombre.substr(1)).replace("a el ", "al ")
 
 
-func _vaciar(nodo: Node) -> void:
+static func _vaciar(nodo: Node) -> void:
 	for hijo in nodo.get_children():
 		nodo.remove_child(hijo)
 		hijo.queue_free()
@@ -159,21 +164,20 @@ static func _tono(color: Color, texto: Variant) -> String:
 # --- Construcción -------------------------------------------------------------------------------
 
 func _crear_marcador() -> void:
-	var columna := VBoxContainer.new()
-	columna.position = Vector2(14, 14)
-	columna.custom_minimum_size.x = 292
-	columna.add_theme_constant_override("separation", 10)
-	columna.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_raiz.add_child(columna)
+	_lado.position = Vector2(14, 14)
+	_lado.custom_minimum_size.x = 292
+	_lado.add_theme_constant_override("separation", 10)
+	_lado.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_raiz.add_child(_lado)
 	var panel := PanelContainer.new()
-	columna.add_child(panel)
+	_lado.add_child(panel)
 	_marcador.bbcode_enabled = true
 	_marcador.fit_content = true
 	_marcador.scroll_active = false
 	_marcador.custom_minimum_size.x = 266
 	panel.add_child(_marcador)
 	_sinergias.add_theme_constant_override("separation", 3)
-	columna.add_child(_sinergias)
+	_lado.add_child(_sinergias)
 
 
 func _crear_inferior() -> void:
@@ -329,7 +333,7 @@ func _crear_opciones() -> void:
 	detallados.toggled.connect(func(_si: bool) -> void: opcion_cambiada.emit())
 	plantas.toggled.connect(func(_si: bool) -> void: opcion_cambiada.emit())
 	destellos.toggled.connect(func(_si: bool) -> void: opcion_cambiada.emit())
-	_boton(rejilla, "Medir mi PC (cierra la partida)", func() -> void: medir.emit())
+	_boton(rejilla, "Medir mi PC", func() -> void: medir.emit())
 	_boton_reiniciar = _boton(rejilla, REINICIAR, func() -> void:
 		if _boton_reiniciar.text == REINICIAR:
 			_boton_reiniciar.text = "¿Seguro? Pulsa otra vez"
@@ -337,11 +341,33 @@ func _crear_opciones() -> void:
 		_boton_reiniciar.text = REINICIAR
 		_opciones.visible = false
 		nueva_partida.emit())
+	_boton_menu = _boton(rejilla, "Menú principal", func() -> void:
+		_opciones.visible = false
+		ir_al_menu.emit())
 
 
 # --- Pintar -------------------------------------------------------------------------------------
 
+## Con el menú delante solo quedan las opciones.
+func mostrar_menu() -> void:
+	_panel_inferior.visible = false
+	_controles_combate.visible = false
+	_ventana.visible = false
+	_ficha.visible = false
+	_con_partida(false)
+	avisar("")
+	menu.mostrar_principal()
+
+
+func _con_partida(si: bool) -> void:
+	_lado.visible = si
+	_boton_reiniciar.visible = si
+	_boton_menu.visible = si
+
+
 func mostrar_preparacion() -> void:
+	_con_partida(true)
+	menu.visible = false
 	_panel_inferior.visible = true
 	_controles_combate.visible = false
 	_ventana.visible = false
@@ -349,6 +375,9 @@ func mostrar_preparacion() -> void:
 
 
 func mostrar_combate(veces: int) -> void:
+	_con_partida(true)
+	menu.visible = false
+	_ventana.visible = false
 	_panel_inferior.visible = false
 	_controles_combate.visible = true
 	_ficha.visible = false
@@ -371,8 +400,9 @@ func refrescar() -> void:
 	_pintar_sinergias()
 	_pintar_banquillo()
 	_pintar_tienda()
-	_boton_ofertas.text = "Cambiar ofertas\n%d de oro" % p.reglas.cambiar_ofertas
-	_boton_ofertas.disabled = p.oro < p.reglas.cambiar_ofertas
+	var cambio := p.precio_de_cambio()
+	_boton_ofertas.text = "Cambiar ofertas\n" + ("%d de oro" % cambio if cambio > 0 else "Gratis")
+	_boton_ofertas.disabled = p.oro < cambio
 	_boton_pelear.disabled = p.en_tablero().is_empty()
 
 
@@ -416,15 +446,23 @@ func _pintar_sinergias() -> void:
 		panel.add_child(texto)
 		panel.mouse_entered.connect(_mostrar_sinergia.bind(clave))
 		panel.mouse_exited.connect(ocultar_ficha)
+	if partida.ventaja != "":
+		var suya: Dictionary = DatosJuego.progreso().ventajas[partida.ventaja]
+		_cinta(suya.nombre, "Ventaja", suya.texto, Color("33230f", 0.94), Menu.AMBAR)
 	for cual in partida.mis_mejoras:
 		var mejora: Dictionary = partida.mejoras[cual]
-		var panel := PanelContainer.new()
-		panel.add_theme_stylebox_override("panel", _caja(Color("2c2140", 0.94), Color("a582e0"), 5))
-		_sinergias.add_child(panel)
-		_etiqueta(panel, mejora.nombre, 15, Color("cdb4f5")).mouse_filter = Control.MOUSE_FILTER_IGNORE
-		panel.mouse_entered.connect(func() -> void:
-			_poner_ficha("[font_size=21]%s[/font_size]\n%s\n\n%s" % [mejora.nombre, _tono(TEXTO_SUAVE, "Mejora"), mejora.texto]))
-		panel.mouse_exited.connect(ocultar_ficha)
+		_cinta(mejora.nombre, "Mejora", mejora.texto, Color("2c2140", 0.94), Color("a582e0"))
+
+
+## Una mejora o una ventaja en la lista de la izquierda, con su explicación al pasar el ratón.
+func _cinta(nombre: String, que_es: String, texto: String, fondo: Color, color: Color) -> void:
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", _caja(fondo, color, 5))
+	_sinergias.add_child(panel)
+	_etiqueta(panel, nombre, 15, color.lightened(0.4)).mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.mouse_entered.connect(func() -> void:
+		_poner_ficha("[font_size=21]%s[/font_size]\n%s\n\n%s" % [nombre, _tono(TEXTO_SUAVE, que_es), texto]))
+	panel.mouse_exited.connect(ocultar_ficha)
 
 
 func _pintar_banquillo() -> void:
@@ -530,6 +568,8 @@ func mostrar_unidad(tipo: String, nivel: int) -> void:
 		texto += "%s  %s\n" % [_tono(TEXTO_SUAVE, dato[0]), dato[1]]
 	texto += "\n"
 	texto += "%s\n%s\n%s" % [_tono(ORO, h.nombre), h.texto, _tono(TEXTO_SUAVE, "Se carga %s." % CARGA[h.carga])]
+	if not partida.disponibles.has(tipo):
+		texto += "\n\n" + _tono(Menu.AMBAR, "No sale en tu tienda: se desbloquea en la Colección.")
 	_poner_ficha(texto)
 
 
@@ -542,6 +582,8 @@ func _mostrar_sinergia(clave: String) -> void:
 	for tipo: String in partida.unidades:
 		if partida.unidades[tipo][datos.campo] == clave:
 			texto += "\n" + partida.unidades[tipo].nombre
+			if not partida.disponibles.has(tipo):
+				texto += _tono(Menu.AMBAR, " (sin desbloquear)")
 	_poner_ficha(texto)
 
 
@@ -604,6 +646,8 @@ func hueco_en(raton: Vector2) -> int:
 # --- Mejoras ---
 
 func mostrar_mejoras() -> void:
+	_con_partida(true)
+	menu.visible = false
 	_vaciar(_ventana)
 	var columna := VBoxContainer.new()
 	columna.add_theme_constant_override("separation", 18)
@@ -636,7 +680,8 @@ func mostrar_mejoras() -> void:
 
 # --- Resumen ------------------------------------------------------------------------------------
 
-func mostrar_resumen(combate: Combate, colores: Array[Color]) -> void:
+## ambar: el ganado con la partida, si ha terminado.
+func mostrar_resumen(combate: Combate, colores: Array[Color], ambar := 0) -> void:
 	_vaciar(_ventana)
 	_controles_combate.visible = false
 	var columna := VBoxContainer.new()
@@ -675,8 +720,11 @@ func mostrar_resumen(combate: Combate, colores: Array[Color]) -> void:
 	for lado in 2:
 		_tabla(lados, combate, lado, colores[lado].lightened(0.3))
 	var final := partida.final != Partida.Final.JUGANDO
-	var b := _boton(columna, "Empezar otra partida" if final else "Siguiente ronda (+%d de oro)" % partida.oro_por_ronda(),
-		func() -> void: (nueva_partida if final else seguir).emit())
+	if final:
+		_etiqueta(columna, "Ganas %d de ámbar. Tienes %d para desbloquear bichos y ventajas." % [ambar, menu.progreso.ambar], 18,
+			Menu.AMBAR).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var b := _boton(columna, "Ir al menú" if final else "Siguiente ronda (+%d de oro)" % partida.oro_por_ronda(),
+		func() -> void: (ir_al_menu if final else seguir).emit())
 	b.custom_minimum_size.y = 52
 	_ventana.visible = true
 	_ventana.reset_size()
