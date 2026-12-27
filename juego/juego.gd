@@ -5,6 +5,8 @@ enum Fase { PREPARAR, COMBATE, RESUMEN }
 
 const SEGUNDOS_PASO := 1.0 / Combate.PASOS_POR_SEGUNDO
 const OPCIONES := "user://opciones.cfg"
+## Giro máximo de la cámara al temblar, en radianes.
+const TEMBLOR := 0.006
 const COLOR_CABE := Color(0.55, 0.9, 0.4, 0.4)
 const COLOR_NO_CABE := Color(1.0, 0.3, 0.2, 0.4)
 
@@ -14,6 +16,7 @@ var vista := VistaCombate.new()
 var pradera: Pradera
 var camara := Camera3D.new()
 var interfaz := Interfaz.new()
+var sonido := Sonido.new()
 
 var _velocidad := 1
 var _acumulado := 0.0
@@ -22,6 +25,7 @@ var _zoom := 1.0
 var _arrastrando := -1  # id del escuadrón
 var _casilla := Vector2i(-1, -1)
 var _huella := MeshInstance3D.new()
+var _niveles := {}  # id de escuadrón: nivel, para saber cuál acaba de subir
 
 
 func _ready() -> void:
@@ -31,15 +35,19 @@ func _ready() -> void:
 	_crear_huella()
 	add_child(vista)
 	add_child(interfaz)
+	add_child(sonido)
+	sonido.seguir(vista)
+	interfaz.pulsado.connect(sonido.efecto.bind("clic"))
 	interfaz.barras.vista = vista
 	interfaz.barras.camara = camara
 	interfaz.pelear.connect(_pelear)
-	interfaz.comprar.connect(func(n: int) -> void: _hacer(partida.comprar(n)))
-	interfaz.cambiar_ofertas.connect(func() -> void: _hacer(partida.cambiar_ofertas()))
+	interfaz.comprar.connect(func(n: int) -> void: _hacer(partida.comprar(n), "comprar"))
+	interfaz.cambiar_ofertas.connect(func() -> void: _hacer(partida.cambiar_ofertas(), "cambiar"))
 	interfaz.coger_del_banquillo.connect(_coger)
 	interfaz.seguir.connect(_preparar)
 	interfaz.elegir_mejora.connect(func(cual: String) -> void:
 		partida.elegir_mejora(cual)
+		sonido.efecto("mejora")
 		_preparar())
 	interfaz.nueva_partida.connect(empezar)
 	interfaz.velocidad_cambiada.connect(_cambiar_velocidad)
@@ -61,6 +69,7 @@ func _crear_huella() -> void:
 
 func empezar(semilla := randi() % 1000000) -> void:
 	partida = Partida.new(semilla)
+	_niveles.clear()
 	interfaz.partida = partida
 	_preparar()
 	interfaz.avisar("Compra escuadrones abajo, arrástralos a tu mitad del tablero y pulsa PELEAR", Color.WHITE, 9.0)
@@ -77,6 +86,9 @@ func _leer_opciones() -> void:
 	interfaz.vida.selected = archivo.get_value("bando", "vida", VistaCombate.Vida.AL_HERIR)
 	interfaz.detallados.set_pressed_no_signal(archivo.get_value("bando", "detallados", true))
 	interfaz.plantas.set_pressed_no_signal(archivo.get_value("grafica", "plantas", true))
+	interfaz.destellos.set_pressed_no_signal(archivo.get_value("grafica", "destellos", true))
+	interfaz.volumen_musica.set_value_no_signal(archivo.get_value("sonido", "musica", 60))
+	interfaz.volumen_efectos.set_value_no_signal(archivo.get_value("sonido", "efectos", 80))
 	_pasar_opciones()
 
 
@@ -87,6 +99,9 @@ func _pasar_opciones() -> void:
 	vista.marca = interfaz.marca.selected as VistaCombate.Marca
 	vista.barras = interfaz.vida.selected as VistaCombate.Vida
 	pradera.mostrar_plantas(interfaz.plantas.button_pressed)
+	vista.efectos.completos = interfaz.destellos.button_pressed
+	Sonido.poner_volumen("Musica", interfaz.volumen_musica.value / 100.0)
+	Sonido.poner_volumen("Efectos", interfaz.volumen_efectos.value / 100.0)
 
 
 func _aplicar_opciones() -> void:
@@ -101,6 +116,9 @@ func _aplicar_opciones() -> void:
 	archivo.set_value("bando", "vida", interfaz.vida.selected)
 	archivo.set_value("bando", "detallados", interfaz.detallados.button_pressed)
 	archivo.set_value("grafica", "plantas", interfaz.plantas.button_pressed)
+	archivo.set_value("grafica", "destellos", interfaz.destellos.button_pressed)
+	archivo.set_value("sonido", "musica", interfaz.volumen_musica.value)
+	archivo.set_value("sonido", "efectos", interfaz.volumen_efectos.value)
 	archivo.save(OPCIONES)
 
 
@@ -112,6 +130,8 @@ func _preparar() -> void:
 		return
 	fase = Fase.PREPARAR
 	_zoom = 1.0
+	sonido.callar_remate()
+	sonido.musica("preparar", 1.5)
 	interfaz.mostrar_preparacion()
 	_redibujar()
 
@@ -121,12 +141,32 @@ func _redibujar() -> void:
 	vista.preparar(partida.crear_combate(), interfaz.detallados.button_pressed)
 
 
-func _hacer(error: String) -> void:
+## error: lo que devuelve la Partida, "" si ha ido bien. suena: el efecto si ha ido bien.
+func _hacer(error: String, suena: String) -> void:
 	if error != "":
 		interfaz.avisar(error, Interfaz.MAL)
-	else:
-		interfaz.refrescar()
-		_redibujar()
+		sonido.efecto("error")
+		return
+	interfaz.refrescar()
+	_redibujar()
+	sonido.efecto(suena)
+	_celebrar_subidas()
+
+
+func _celebrar_subidas() -> void:
+	var antes := _niveles
+	_niveles = {}
+	for e in partida.escuadrones:
+		_niveles[e.id] = e.nivel
+		if e.nivel > antes.get(e.id, 1):
+			sonido.efecto("fundir")
+			if e.hueco < 0:
+				vista.efectos.subida_de_nivel(_centro(e))
+
+
+## Centro de las casillas que ocupa un escuadrón propio del tablero.
+func _centro(e: Dictionary) -> Vector3:
+	return Vector3((e.columna - Combate.COLUMNAS / 2) * 2.0 + partida.unidades[e.tipo].ancho, 0, e.fila * 2.0 + 1.0)
 
 
 func _pelear() -> void:
@@ -140,6 +180,8 @@ func _pelear() -> void:
 		_velocidad = 1
 	interfaz.mostrar_combate(_velocidad)
 	interfaz.avisar(partida.datos_ronda().nombre)
+	sonido.efecto("pelear")
+	sonido.musica("jefe" if partida.datos_ronda().has("jefe") else "combate", 0.6)
 
 
 func _cambiar_velocidad(veces: int) -> void:
@@ -164,6 +206,16 @@ func _process(delta: float) -> void:
 			fase = Fase.RESUMEN
 			partida.cerrar_ronda(vista.combate.ganador)
 			interfaz.mostrar_resumen(vista.combate, vista.colores)
+			_rematar()
+
+
+func _rematar() -> void:
+	if partida.final != Partida.Final.JUGANDO:
+		sonido.rematar("victoria_final" if partida.final == Partida.Final.VICTORIA else "derrota_final")
+	elif vista.combate.ganador == Combate.EMPATE:
+		sonido.musica("", 1.5)
+	else:
+		sonido.rematar("victoria" if vista.combate.ganador == Combate.AZUL else "derrota")
 
 
 ## Al preparar, el tablero se ve más arriba, para que la tienda no lo tape.
@@ -175,6 +227,10 @@ func _mover_camara(delta: float) -> void:
 	var destino := (Vector3(0, 19.5, 16.5) if fase == Fase.PREPARAR else Vector3(0, 22.5, 12)) * lejos
 	camara.position = destino if camara.position == Vector3.ZERO else camara.position.lerp(destino, minf(1.0, delta * 6.0))
 	camara.look_at(Vector3(0, 0, 0.7))
+	if _velocidad > 0:
+		var fuerza := vista.efectos.temblor * vista.efectos.temblor * TEMBLOR
+		camara.rotate_object_local(Vector3.RIGHT, randf_range(-fuerza, fuerza))
+		camara.rotate_object_local(Vector3.UP, randf_range(-fuerza, fuerza))
 
 
 # --- Ratón --------------------------------------------------------------------------------------
@@ -204,6 +260,7 @@ func _coger(id: int) -> void:
 	if fase != Fase.PREPARAR:
 		return
 	_arrastrando = id
+	sonido.efecto("coger")
 	_arrastrar(get_viewport().get_mouse_position())
 
 
@@ -247,11 +304,15 @@ func _soltar(raton: Vector2) -> void:
 	var hueco := interfaz.hueco_en(raton)
 	if interfaz.sobre_vender(raton):
 		partida.vender(id)
-		_hacer("")
+		_hacer("", "vender")
 	elif hueco >= 0:
-		_hacer(partida.al_banquillo(id, hueco))
+		_hacer(partida.al_banquillo(id, hueco), "colocar")
 	elif not interfaz.sobre_panel(raton):
-		_hacer(partida.colocar(id, _casilla.x, _casilla.y))
+		var error := partida.colocar(id, _casilla.x, _casilla.y)
+		_hacer(error, "colocar")
+		if error == "":
+			var e := partida.buscar(id)
+			vista.efectos.llegada(_centro(e), partida.unidades[e.tipo].ancho * 0.8)
 
 
 func _input(evento: InputEvent) -> void:

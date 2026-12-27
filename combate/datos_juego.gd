@@ -27,6 +27,11 @@ static func partida() -> Dictionary:
 	return _leer("res://datos/partida.json")
 
 
+## Qué sonido y qué destello le toca a cada ataque; no afecta al combate.
+static func efectos() -> Dictionary:
+	return _leer("res://datos/efectos.json")
+
+
 static func _leer(ruta: String) -> Dictionary:
 	var datos: Variant = JSON.parse_string(FileAccess.get_file_as_string(ruta))
 	if datos is Dictionary:

@@ -13,6 +13,8 @@ signal nueva_partida
 signal velocidad_cambiada(veces: int)
 signal opcion_cambiada
 signal medir
+## Se ha pulsado un botón corriente; para que suene.
+signal pulsado
 
 const ANCHO_CARTA := 226
 const ALTO_CARTA := 152
@@ -40,6 +42,9 @@ var marca := OptionButton.new()
 var vida := OptionButton.new()
 var detallados := CheckButton.new()
 var plantas := CheckButton.new()
+var destellos := CheckButton.new()
+var volumen_musica := HSlider.new()
+var volumen_efectos := HSlider.new()
 
 var _raiz := Control.new()
 var _marcador := RichTextLabel.new()
@@ -119,6 +124,7 @@ func _boton(padre: Node, texto: String, accion: Callable) -> Button:
 	var b := Button.new()
 	b.text = texto
 	b.focus_mode = Control.FOCUS_NONE
+	b.pressed.connect(pulsado.emit)
 	b.pressed.connect(accion)
 	padre.add_child(b)
 	return b
@@ -294,10 +300,23 @@ func _crear_opciones() -> void:
 	rejilla.add_child(detallados)
 	_etiqueta(rejilla, "Hierba y flores")
 	rejilla.add_child(plantas)
+	_etiqueta(rejilla, "Chispas, polvo y temblor")
+	rejilla.add_child(destellos)
+	for par: Array in [["Música", volumen_musica], ["Efectos de sonido", volumen_efectos]]:
+		_etiqueta(rejilla, par[0])
+		var barra: HSlider = par[1]
+		barra.custom_minimum_size = Vector2(150, 24)
+		barra.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		barra.focus_mode = Control.FOCUS_NONE
+		barra.step = 5
+		barra.value_changed.connect(func(_v: float) -> void: opcion_cambiada.emit())
+		rejilla.add_child(barra)
+	volumen_efectos.drag_ended.connect(func(_cambia: bool) -> void: pulsado.emit())
 	marca.item_selected.connect(func(_n: int) -> void: opcion_cambiada.emit())
 	vida.item_selected.connect(func(_n: int) -> void: opcion_cambiada.emit())
 	detallados.toggled.connect(func(_si: bool) -> void: opcion_cambiada.emit())
 	plantas.toggled.connect(func(_si: bool) -> void: opcion_cambiada.emit())
+	destellos.toggled.connect(func(_si: bool) -> void: opcion_cambiada.emit())
 	_boton(rejilla, "Medir mi PC (cierra la partida)", func() -> void: medir.emit())
 	_boton(rejilla, "Empezar de nuevo", func() -> void:
 		_opciones.visible = false
