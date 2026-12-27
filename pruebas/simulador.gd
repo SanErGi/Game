@@ -60,6 +60,7 @@ func _partidas(estilo: JugadorAutomatico.Estilo, cuantas: int) -> void:
 	var empates := 0
 	var uso := {}
 	var con_mejora := {}
+	var por_rival := {}
 	for semilla in range(1, cuantas + 1):
 		var p := Partida.new(semilla)
 		var jugador := JugadorAutomatico.new(estilo, semilla)
@@ -86,6 +87,11 @@ func _partidas(estilo: JugadorAutomatico.Estilo, cuantas: int) -> void:
 			p.cerrar_ronda(c.ganador)
 		completas += int(p.final == Partida.Final.VICTORIA)
 		llega += p.ronda
+		var suyo: Array = por_rival.get_or_add(p.rival.nombre, [0, 0])
+		suyo[0] += 1
+		suyo[1] += int(p.final == Partida.Final.VICTORIA)
+	for nombre: String in por_rival:
+		print("  contra %s: gana %d de %d partidas" % [nombre, por_rival[nombre][1], por_rival[nombre][0]])
 	print("%d partidas: gana al jefe %d %%, ronda media %.1f, empates %d" % [
 		cuantas, completas * 100 / cuantas, float(llega) / cuantas, empates])
 	for r: int in jugadas:

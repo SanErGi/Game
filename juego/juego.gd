@@ -179,9 +179,9 @@ func _pelear() -> void:
 	if _velocidad == 0:
 		_velocidad = 1
 	interfaz.mostrar_combate(_velocidad)
-	interfaz.avisar(partida.datos_ronda().nombre)
+	interfaz.avisar(partida.rival.jefe.nombre if partida.es_final() else partida.rival.nombre)
 	sonido.efecto("pelear")
-	sonido.musica("jefe" if partida.datos_ronda().has("jefe") else "combate", 0.6)
+	sonido.musica("jefe" if partida.es_final() else "combate", 0.6)
 
 
 func _cambiar_velocidad(veces: int) -> void:
@@ -250,10 +250,8 @@ func _escuadron_en(raton: Vector2) -> Dictionary:
 	if punto.z >= 0.0:
 		var mios := partida.ocupantes(columna, fila, 1)
 		return {} if mios.is_empty() else mios[0]
-	for puesto: Array in partida.datos_ronda().ejercito:
-		if puesto[2] == fila and puesto[1] <= columna and columna < puesto[1] + partida.unidades[puesto[0]].ancho:
-			return {"tipo": puesto[0], "nivel": puesto[3] if puesto.size() > 3 else 1}
-	return {}
+	var suyos := partida.rival.ocupantes(columna, fila, 1)
+	return {} if suyos.is_empty() else {"tipo": suyos[0].tipo, "nivel": suyos[0].nivel}
 
 
 func _coger(id: int) -> void:

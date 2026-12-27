@@ -165,7 +165,7 @@ func _crear_marcador() -> void:
 	_marcador.scroll_active = false
 	_marcador.custom_minimum_size.x = 266
 	panel.add_child(_marcador)
-	_sinergias.add_theme_constant_override("separation", 5)
+	_sinergias.add_theme_constant_override("separation", 3)
 	columna.add_child(_sinergias)
 
 
@@ -346,10 +346,9 @@ func marcar_velocidad(veces: int) -> void:
 
 func refrescar() -> void:
 	var p := partida
-	var ronda := p.datos_ronda()
 	_marcador.text = "[font_size=22]Ronda %d de %d[/font_size]\n%s\n%s   %s\n%s" % [
 		p.ronda, p.rondas_totales(),
-		_tono(MAL if ronda.has("jefe") else TEXTO_SUAVE, ("JEFE: " if ronda.has("jefe") else "Rival: ") + ronda.nombre),
+		_datos_del_rival(),
 		_tono(ORO, "[font_size=24]%d de oro[/font_size]" % p.oro),
 		_tono(MAL if p.vidas == 1 else TEXTO, "%d %s" % [p.vidas, "vida" if p.vidas == 1 else "vidas"]),
 		_tono(TEXTO_SUAVE, "Escuadrones: %d de %d" % [p.en_tablero().size(), p.maximo_en_tablero()])]
@@ -359,6 +358,23 @@ func refrescar() -> void:
 	_boton_ofertas.text = "Cambiar ofertas\n%d de oro" % p.reglas.cambiar_ofertas
 	_boton_ofertas.disabled = p.oro < p.reglas.cambiar_ofertas
 	_boton_pelear.disabled = p.en_tablero().is_empty()
+
+
+## Quién es, qué sinergias tiene activas y qué mejoras ha elegido.
+func _datos_del_rival() -> String:
+	var rival := partida.rival
+	var texto := _tono(MAL, "JEFE: " + rival.jefe.nombre) if partida.es_final() else _tono(TEXTO, "Rival: " + rival.nombre)
+	var cuenta := rival.mis_sinergias()
+	var activas: Array[String] = []
+	for clave: String in cuenta:
+		if cuenta[clave].nivel > 0:
+			activas.append("%s %d" % [rival.sinergias[clave].nombre, cuenta[clave].cuantas])
+	if not activas.is_empty():
+		texto += "\n[font_size=14]%s[/font_size]" % _tono(ORO, " · ".join(activas))
+	if not rival.mis_mejoras.is_empty():
+		texto += "\n[font_size=14]%s[/font_size]" % _tono(Color("cdb4f5"), " · ".join(
+			rival.mis_mejoras.map(func(cual: String) -> String: return rival.mejoras[cual].nombre)))
+	return texto
 
 
 func _pintar_sinergias() -> void:
@@ -371,7 +387,7 @@ func _pintar_sinergias() -> void:
 		var datos: Dictionary = partida.sinergias[clave]
 		var nivel: int = cuenta[clave].nivel
 		var panel := PanelContainer.new()
-		panel.add_theme_stylebox_override("panel", _caja(Color(FONDO, 0.9), ORO if nivel > 0 else Color("322f28"), 8))
+		panel.add_theme_stylebox_override("panel", _caja(Color(FONDO, 0.9), ORO if nivel > 0 else Color("322f28"), 5))
 		_sinergias.add_child(panel)
 		var texto := RichTextLabel.new()
 		texto.bbcode_enabled = true
@@ -387,7 +403,7 @@ func _pintar_sinergias() -> void:
 	for cual in partida.mis_mejoras:
 		var mejora: Dictionary = partida.mejoras[cual]
 		var panel := PanelContainer.new()
-		panel.add_theme_stylebox_override("panel", _caja(Color("2c2140", 0.94), Color("a582e0"), 8))
+		panel.add_theme_stylebox_override("panel", _caja(Color("2c2140", 0.94), Color("a582e0"), 5))
 		_sinergias.add_child(panel)
 		_etiqueta(panel, mejora.nombre, 15, Color("cdb4f5")).mouse_filter = Control.MOUSE_FILTER_IGNORE
 		panel.mouse_entered.connect(func() -> void:
@@ -622,7 +638,7 @@ func mostrar_resumen(combate: Combate, colores: Array[Color]) -> void:
 			debajo = "No pierdes vida."
 	if partida.final == Partida.Final.VICTORIA:
 		titulo = "¡Has ganado la partida!"
-		debajo = "Has derrotado al jefe."
+		debajo = "Has derrotado a %s." % partida.rival.nombre.to_lower()
 	elif partida.final == Partida.Final.DERROTA:
 		titulo = "Fin de la partida"
 		debajo = "Has llegado a la ronda %d de %d." % [partida.ronda, partida.rondas_totales()]

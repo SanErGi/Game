@@ -226,7 +226,7 @@ func _ascuas(sitio: Vector3, color: Color, cuantas: int, radio: float, durante: 
 ## de quien la lanza y del escuadrón que la recibe.
 func habilidad(cual: String, de: Vector3, a: Vector3, radio: float, color: Color, suyos: Array[Vector3], rivales: Array[Vector3]) -> void:
 	var hacia := Vector3(a.x - de.x, 0, a.z - de.z).normalized()
-	var salta := cual in ["marea", "tajo", "pasada"]
+	var salta := cual in ["marea", "tajo", "pasada", "picado"]
 	_onda(a, color, radio, 0.55, SALTO if salta else 0.0)
 	match cual:
 		"marea":
@@ -303,6 +303,45 @@ func habilidad(cual: String, de: Vector3, a: Vector3, radio: float, color: Color
 			for n in 3:
 				_tajo(a + Vector3(randf_range(-0.6, 0.6), 0.7, randf_range(-0.4, 0.4)), Color("bfeaff"), 0.95, 0.2, SALTO + n * 0.06)
 			_polvareda(a, radio, 8, SALTO)
+
+
+		"patada":
+			for s in suyos:
+				_polvareda(s, 0.6, 5)
+				_poner(Forma.TAJO, s + hacia * 0.7 + ARRIBA * 0.7, SAVIA, 1.1, 0.22, {"hasta": 1.3, "angulo": randf_range(-0.4, 0.4), "brillo": 0.6})
+			for s in rivales:
+				_destello(s + ARRIBA * 0.6, BLANCO, 1.0, 0.18, 0.05)
+				_poner(Forma.HUMO, s + ARRIBA * 0.3, POLVO, 0.3, 0.5, {"velocidad": hacia * 4.0, "freno": 3.0, "hasta": 0.7, "opaco": 0.5, "en": 0.05})
+			_temblar(0.25)
+		"picado":
+			for s in suyos:
+				for n in 4:
+					_poner(Forma.CHISPA, s + ARRIBA * randf_range(0.8, 1.6), ORO, 0.09, 0.35, {
+						"velocidad": (a - s) * 1.8 + _al_azar(0.8), "freno": 0.8, "en": n * 0.05, "brillo": 0.7})
+			for s in rivales:
+				_destello(s + ARRIBA * 0.7, ORO, 0.9, 0.2, SALTO)
+				_esquirlas(s + ARRIBA * 0.6, VENENO, 4, 2.4, 0.08, SALTO)
+				_humo(s + ARRIBA * 0.4, VENENO, 2, 0.3, 0.28, 0.8, {"en": SALTO, "opaco": 0.5})
+		"blindaje":
+			_onda(de, ORO, 1.4, 0.6)
+			_polvareda(de, 1.2, 9)
+			# Un cerco de esquirlas que gira hacia dentro y se cierra.
+			for r in 14:
+				var lado := Vector3(cos(r * TAU / 14), 0, sin(r * TAU / 14))
+				_poner(Forma.ESQUIRLA, de + lado * 1.3 + ARRIBA * randf_range(0.3, 1.8), Color("a8b45a"), 0.17, 0.5, {
+					"velocidad": -lado * 1.6 + lado.cross(ARRIBA) * 2.4, "freno": 1.0, "giro": 8.0, "angulo": randf() * TAU})
+			_destello(de + ARRIBA * 1.1, ORO, 2.0, 0.35, 0.3)
+		"mordisco_venenoso":
+			var llega := float(Combate.PASOS_HASTA_MORDER) / Combate.PASOS_POR_SEGUNDO
+			_ascuas(de, VENENO, 8, 0.4, llega)
+			for n in 2:
+				_poner(Forma.TAJO, a + ARRIBA * 0.8, BLANCO if n == 0 else VENENO, 1.3, 0.24, {
+					"hasta": 1.0, "angulo": PI * n, "en": llega, "brillo": 0.6})
+			_destello(a + ARRIBA * 0.8, VENENO, 1.4, 0.25, llega)
+			_esquirlas(a + ARRIBA * 0.7, SAVIA, 8, 3.2, 0.1, llega)
+			_humo(a + ARRIBA * 0.5, VENENO, 6, 0.4, 0.35, 0.9, {"en": llega, "opaco": 0.55})
+			_poner(Forma.MANCHA, Vector3(a.x, 0.05, a.z), VENENO, 0.3, 4.0, {"hasta": 0.9, "en": llega, "opaco": 0.5})
+			_temblar(0.3, llega)
 
 
 ## Lo demás que anuncia el combate: ácido, esquiva, onda de escudo, hormigas que vuelven y veneno que salta.

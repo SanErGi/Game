@@ -1,35 +1,10 @@
 {
-  "vidas": 3, "oro_por_ronda": 6, "cambiar_ofertas": 1, "ofertas": 5, "maximo_en_tablero": 8, "banquillo": 6, "rondas_con_mejora": [3, 6, 9],
+  "vidas": 3, "oro_por_ronda": 6, "cambiar_ofertas": 1, "ofertas": 5, "maximo_en_tablero": 8, "banquillo": 6, "rondas": 12, "rondas_con_mejora": [3, 6, 9],
+  "oro_del_rival": [4, 4, 5, 5, 5, 5, 6, 6, 6, 6, 6, 6], "nivel_del_jefe": 2,
   "probabilidad_por_precio": [
     {"desde": 1, "pesos": [60, 35, 5]},
     {"desde": 3, "pesos": [45, 40, 15]},
     {"desde": 6, "pesos": [33, 40, 27]},
     {"desde": 9, "pesos": [25, 40, 35]}
-  ],
-  "rondas": [
-    {"nombre": "Exploradoras", "ejercito": [
-      ["hormiga_obrera", 3, 0], ["mariquita", 2, 0], ["mariquita", 5, 0]]},
-    {"nombre": "Patrulla de mariquitas", "ejercito": [
-      ["mariquita", 1, 0], ["mariquita", 3, 0], ["mariquita", 5, 0], ["hormiga_soldado", 4, 0], ["libelula", 3, 2], ["libelula", 5, 2]]},
-    {"nombre": "Nido de arañas", "ejercito": [
-      ["hormiga_obrera", 0, 0], ["hormiga_obrera", 6, 0], ["hormiga_soldado", 2, 0], ["escorpion", 4, 0], ["arana_tejedora", 2, 2], ["mariquita", 3, 0]]},
-    {"nombre": "Marea de hormigas", "ejercito": [
-      ["hormiga_obrera", 0, 0, 2], ["hormiga_obrera", 2, 0], ["hormiga_obrera", 4, 0, 2], ["hormiga_obrera", 6, 0, 2], ["hormiga_soldado", 2, 1], ["hormiga_soldado", 5, 1, 2], ["hormiga_bala", 3, 1]]},
-    {"nombre": "Artillería ácida", "ejercito": [
-      ["mariquita", 2, 0, 2], ["mariquita", 5, 0, 2], ["escarabajo_rinoceronte", 3, 0], ["escarabajo_bombardero", 1, 2], ["escarabajo_bombardero", 3, 2], ["escarabajo_bombardero", 4, 2], ["escarabajo_bombardero", 6, 2]]},
-    {"nombre": "Emboscada alada", "ejercito": [
-      ["mantis", 3, 0], ["mantis", 5, 0], ["libelula", 0, 0, 2], ["libelula", 7, 0, 2], ["hormiga_soldado", 4, 0, 2], ["hormiga_soldado", 2, 0, 2], ["arana_tejedora", 4, 2, 2]]},
-    {"nombre": "Muro de caparazones", "ejercito": [
-      ["escarabajo_rinoceronte", 2, 0], ["escarabajo_rinoceronte", 5, 0], ["mariquita", 3, 0, 2], ["mariquita", 4, 0, 2], ["escarabajo_bombardero", 3, 1, 2], ["escarabajo_bombardero", 5, 1, 2], ["hormiga_soldado", 1, 0]]},
-    {"nombre": "Veneno", "ejercito": [
-      ["escorpion", 3, 0], ["hormiga_bala", 1, 0], ["hormiga_bala", 5, 0, 2], ["hormiga_soldado", 4, 0, 2], ["arana_tejedora", 2, 2, 2], ["arana_tejedora", 5, 2, 2], ["hormiga_obrera", 6, 0, 2]]},
-    {"nombre": "Colonia en guerra", "ejercito": [
-      ["hormiga_obrera", 0, 0, 2], ["hormiga_obrera", 3, 0, 2], ["hormiga_obrera", 6, 0, 2], ["hormiga_soldado", 2, 0, 2], ["hormiga_soldado", 5, 0, 3], ["hormiga_bala", 2, 1, 2], ["hormiga_bala", 5, 1, 2], ["arana_tejedora", 3, 2, 2]]},
-    {"nombre": "Cazadoras", "ejercito": [
-      ["mantis", 1, 0, 2], ["mantis", 6, 0, 2], ["libelula", 0, 1, 2], ["libelula", 7, 1, 2], ["escorpion", 3, 0, 2], ["hormiga_soldado", 4, 0, 2], ["arana_tejedora", 3, 2, 2], ["libelula", 4, 1, 2]]},
-    {"nombre": "Asedio", "ejercito": [
-      ["escarabajo_rinoceronte", 2, 0, 2], ["escarabajo_rinoceronte", 5, 0, 2], ["escorpion", 4, 0], ["mariquita", 1, 0, 3], ["escarabajo_bombardero", 2, 1, 2], ["escarabajo_bombardero", 5, 1, 2], ["arana_tejedora", 3, 2, 2]]},
-    {"nombre": "La reina escorpión", "jefe": true, "ejercito": [
-      ["escorpion", 3, 0, 3], ["mantis", 6, 0, 2], ["escarabajo_rinoceronte", 1, 0, 2], ["hormiga_soldado", 4, 0, 3], ["hormiga_obrera", 4, 1, 3], ["arana_tejedora", 2, 2, 2], ["escarabajo_bombardero", 3, 1, 2]]}
   ]
 }

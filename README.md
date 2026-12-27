@@ -1,7 +1,7 @@
 # Auto-battler de insectos
 
-Primera versión jugable: compras escuadrones de insectos, los colocas y pelean solos contra ejércitos
-preparados. Son 12 rondas, la última contra un jefe, y tienes 3 vidas.
+Compras escuadrones de insectos, los colocas y pelean solos contra los de un rival que también compra, funde y
+mejora los suyos. Son 12 rondas, en la última saca a su jefe, y tienes 3 vidas.
 
 ## Probarlo en Windows
 
@@ -30,10 +30,11 @@ Aros sobre los bichos: amarillo, inmovilizado; verde, envenenado; morado, pega m
 
 ## Cómo está organizado
 
-- `datos/`: unidades, habilidades, sinergias, mejoras y rondas. Los números se cambian aquí. Distancias en milímetros,
+- `datos/`: unidades, habilidades, sinergias, mejoras, rivales y reglas de la partida. Los números se cambian aquí. Distancias en milímetros,
   tiempos en pasos de 1/20 s. Para pasar una habilidad de una unidad a otra, cambia `"habilidad"` en `unidades.json`.
 - `combate/`: las reglas del combate. No sabe nada de gráficos y la misma semilla da siempre el mismo combate.
-- `partida/`: oro, tienda, tablero y rondas; y un jugador automático para probar el equilibrio.
+- `partida/`: oro, tienda, tablero y rondas. `colonia.gd` es lo que comparten jugador y rival, y `jugador_automatico.gd`
+  juega por el rival y en las pruebas de equilibrio. La dificultad se ajusta con `oro_del_rival` en `datos/partida.json`.
 - `vista/`: dibuja lo que calcula `combate/`. El escenario es `pradera.gd` (plantas y piedras) y `suelo.gdshader` (el
   tablero); sus texturas salen de `vista/texturas/generar.py`.
   Los efectos de golpes y habilidades son `efectos.gd` y `efectos.gdshader`.
@@ -46,8 +47,8 @@ Aros sobre los bichos: amarillo, inmovilizado; verde, envenenado; morado, pega m
 
 ## Qué falta
 
-- La hormiga obrera, la libélula, el escarabajo rinoceronte, el escorpión y la mantis usan su modelo de Blender. Las otras cinco son figuras provisionales.
+- La hormiga obrera, la libélula, el escarabajo rinoceronte, el escorpión, la mantis, la araña tejedora, la avispa, el saltamontes, el ciempiés y el milpiés usan su modelo de Blender. La mariquita, la hormiga soldado, la hormiga bala y el escarabajo bombardero son figuras provisionales.
 - No hay guardado de la partida.
 - La música y los sonidos son una primera versión, hecha por programa y sin oído humano que la haya revisado.
-- La IA no compra ni se adapta: son 12 ejércitos fijos.
+- El rival no mira tu ejército: compra según sus favoritas, no para contrarrestarte.
 - El equilibrio se ha ajustado con un jugador automático, no con personas.
