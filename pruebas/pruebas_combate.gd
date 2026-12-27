@@ -33,6 +33,8 @@ func _initialize() -> void:
 		quieto.avanzar()
 	_comprobar(quieto.vivos[0] + quieto.vivos[1] == 128, "sin bajas: siguen los 128 tras 30 s")
 
+	_medidas(unidades)
+
 	print("TODO BIEN" if _fallos == 0 else "%d FALLOS" % _fallos)
 	quit(1 if _fallos else 0)
 
@@ -61,6 +63,68 @@ func _probar(unidades: Dictionary, e: Dictionary, nombre: String, amplia: bool) 
 	if e.azul == e.rojo:
 		# Con ejércitos iguales, 40 combates repartidos por azar caen entre 10 y 30 (más de 3 sigmas).
 		_comprobar(cuenta[0] >= 10 and cuenta[0] <= 30, "%s: ejércitos iguales, ningún bando con ventaja" % titulo)
+
+
+## Lo que enseña el resumen: daño hecho y aguantado por cada escuadrón.
+func _medidas(unidades: Dictionary) -> void:
+	# Sin escudos, curas ni esquivas, el daño hecho a un bando es justo la vida que ha perdido.
+	var c := _pelear(unidades, [["mantis", 3, 0], ["hormiga_obrera", 5, 0]], [["escarabajo_rinoceronte", 3, 0], ["libelula", 1, 0]])
+	for lado in 2:
+		_comprobar(_sumar(c, lado, "dano_hecho") == _vida_perdida(c, 1 - lado), "el daño hecho no cuenta lo que sobra al rematar")
+	var rino := c.escuadrones[2]
+	_comprobar(rino.aguantado > _vida_perdida(c, 1, rino), "el aguante cuenta lo que para la armadura")
+
+	# Los escudos gastados cuentan como daño para quien pega y como aguante para quien los lleva.
+	c = _pelear(unidades, [["mantis", 3, 0, 3]], [["escarabajo_rinoceronte", 3, 0], ["mariquita", 1, 0], ["escarabajo_bombardero", 6, 0]])
+	var escudos := 0
+	for i in c.cantidad:
+		escudos += _escudo_inicial[i] - c.escudo[i]
+	_comprobar(escudos > 0 and _sumar(c, 0, "dano_hecho") == _vida_perdida(c, 1) + escudos, "gastar un escudo cuenta como daño")
+	_comprobar(_sumar(c, 1, "aguantado") >= _vida_perdida(c, 1) + escudos, "y como aguante")
+
+	# Los alados esquivan el primer golpe con su sinergia: no es daño, pero sí aguante.
+	c = Combate.new(unidades, [["libelula", 1, 0], ["avispa", 5, 0]], [["mantis", 3, 0, 3]], 1)
+	c._borrar_golpes()
+	c._anotar_golpe(c.escuadrones[2].primero, 0, 100000)
+	c._aplicar_golpes()
+	_comprobar(c.escuadrones[2].dano_hecho == 0 and c.escuadrones[0].aguantado == c.vida_maxima[0],
+		"un golpe esquivado no es daño, y cuenta como aguante hasta la vida que habría quitado")
+	# El veneno sí le entra, aunque en el mismo paso esquive un golpe apuntado después.
+	c = Combate.new(unidades, [["libelula", 1, 0], ["avispa", 5, 0]], [["mantis", 3, 0, 3], ["escorpion", 6, 0]], 1)
+	c._borrar_golpes()
+	c._danos_veneno[0] = 5
+	c._anotar_autor(c.escuadrones[3].primero, 0, 5, true)
+	c._anotar_golpe(c.escuadrones[2].primero, 0, 100)
+	c._aplicar_golpes()
+	_comprobar(c.escuadrones[2].dano_hecho == 0 and c.escuadrones[3].dano_hecho == 5, "el daño del veneno es del que envenenó")
+
+
+var _escudo_inicial: PackedInt64Array
+
+
+func _pelear(unidades: Dictionary, azul: Array, rojo: Array) -> Combate:
+	var c := Combate.new(unidades, azul, rojo, 1)
+	_escudo_inicial = c.escudo.duplicate()
+	while c.ganador == Combate.EN_CURSO:
+		c.avanzar()
+	return c
+
+
+func _sumar(c: Combate, lado: int, campo: String) -> int:
+	var total := 0
+	for e in c.escuadrones:
+		if e.bando == lado:
+			total += e[campo]
+	return total
+
+
+## De todo el bando, o de un solo escuadrón.
+func _vida_perdida(c: Combate, lado: int, solo := {}) -> int:
+	var total := 0
+	for i in c.cantidad:
+		if c.bando[i] == lado and (solo.is_empty() or c.escuadrones[c.escuadron[i]] == solo):
+			total += c.vida_maxima[i] - c.vida[i]
+	return total
 
 
 func _huellas(unidades: Dictionary, e: Dictionary, semilla: int) -> Array[int]:

@@ -27,6 +27,9 @@ const TEXTO_SUAVE := Color("a89f8b")
 const ORO := Color("f2c14e")
 const BIEN := Color("8fce5a")
 const MAL := Color("ff6b57")
+const DANO := Color("f0934a")
+const AGUANTE := Color("6fb3e0")
+const ANCHO_BARRA := 84
 const POR_PRECIO: Array[Color] = [Color("8d8778"), Color("5aa06a"), Color("4f8fd8")]
 const REINICIAR := "Empezar de nuevo"
 const CARGA := {
@@ -34,6 +37,9 @@ const CARGA := {
 }
 
 var partida: Partida
+## El que enseña el botón «Último combate», y su ronda. Null si aún no ha habido ninguno desde que se abrió la partida.
+var ultimo_combate: Combate
+var ultima_ronda := 0
 var retratos := Retratos.new()
 var habilidades := DatosJuego.habilidades()
 
@@ -61,6 +67,8 @@ var _vender := PanelContainer.new()
 var _texto_vender := Label.new()
 var _boton_ofertas: Button
 var _boton_pelear: Button
+var _boton_ultimo: Button
+var _colores_del_ultimo: Array[Color] = []
 var _ficha := PanelContainer.new()
 var _texto_ficha := RichTextLabel.new()
 var _aviso := Label.new()
@@ -220,6 +228,7 @@ func _crear_inferior() -> void:
 	_boton_pelear.add_theme_stylebox_override("hover", _caja(Color("99491f"), Color("ffa256"), 9, 2))
 	_boton_ofertas = _boton(acciones, "", func() -> void: cambiar_ofertas.emit())
 	_boton_ofertas.custom_minimum_size.y = 62
+	_boton_ultimo = _boton(acciones, "Último combate", _mostrar_ultimo_combate)
 
 
 func _crear_ficha() -> void:
@@ -403,6 +412,7 @@ func refrescar() -> void:
 	var cambio := p.precio_de_cambio()
 	_boton_ofertas.text = "Cambiar ofertas\n" + ("%d de oro" % cambio if cambio > 0 else "Gratis")
 	_boton_ofertas.disabled = p.oro < cambio
+	_boton_ultimo.visible = ultimo_combate != null
 	_boton_pelear.disabled = p.en_tablero().is_empty()
 
 
@@ -681,7 +691,8 @@ func mostrar_mejoras() -> void:
 # --- Resumen ------------------------------------------------------------------------------------
 
 ## ambar: el ganado con la partida, si ha terminado.
-func mostrar_resumen(combate: Combate, colores: Array[Color], ambar := 0) -> void:
+## ronda: la de ese combate; la partida ya puede ir por la siguiente.
+func mostrar_resumen(combate: Combate, colores: Array[Color], ronda: int, ambar := 0) -> void:
 	_vaciar(_ventana)
 	_controles_combate.visible = false
 	var columna := VBoxContainer.new()
@@ -714,11 +725,10 @@ func mostrar_resumen(combate: Combate, colores: Array[Color], ambar := 0) -> voi
 	_etiqueta(columna, titulo, 32, color).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if debajo != "":
 		_etiqueta(columna, debajo, 18, TEXTO_SUAVE).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var lados := HBoxContainer.new()
-	lados.add_theme_constant_override("separation", 40)
-	columna.add_child(lados)
-	for lado in 2:
-		_tabla(lados, combate, lado, colores[lado].lightened(0.3))
+	_analisis(columna, combate, colores)
+	ultimo_combate = combate
+	ultima_ronda = ronda
+	_colores_del_ultimo = colores.duplicate()
 	var final := partida.final != Partida.Final.JUGANDO
 	if final:
 		_etiqueta(columna, "Ganas %d de ámbar. Tienes %d para desbloquear bichos y ventajas." % [ambar, menu.progreso.ambar], 18,
@@ -730,19 +740,115 @@ func mostrar_resumen(combate: Combate, colores: Array[Color], ambar := 0) -> voi
 	_ventana.reset_size()
 
 
-## Daño hecho por cada escuadrón, para entender por qué se ha ganado o perdido.
+## El mismo análisis, mientras se compra.
+func _mostrar_ultimo_combate() -> void:
+	if _ventana.visible:
+		_ventana.visible = false
+		return
+	_vaciar(_ventana)
+	var columna := VBoxContainer.new()
+	columna.add_theme_constant_override("separation", 12)
+	_ventana.add_child(columna)
+	_etiqueta(columna, "Combate de la ronda %d" % ultima_ronda, 28).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_analisis(columna, ultimo_combate, _colores_del_ultimo)
+	_boton(columna, "Volver", func() -> void: _ventana.visible = false).custom_minimum_size.y = 46
+	_ventana.visible = true
+	_ventana.reset_size()
+
+
+## Quién ha destacado y qué ha hecho cada escuadrón de los dos bandos, para decidir qué comprar.
+func _analisis(columna: Node, combate: Combate, colores: Array[Color]) -> void:
+	var destacados := HBoxContainer.new()
+	destacados.add_theme_constant_override("separation", 12)
+	destacados.alignment = BoxContainer.ALIGNMENT_CENTER
+	columna.add_child(destacados)
+	_destacado(destacados, combate, Combate.AZUL, "dano_hecho", "Más daño", "del daño de tu ejército", DANO)
+	_destacado(destacados, combate, Combate.AZUL, "aguantado", "Más aguante", "de lo que aguantó tu ejército", AGUANTE)
+	_destacado(destacados, combate, Combate.ROJO, "dano_hecho", "El rival más peligroso", "del daño que recibiste", MAL)
+	var lados := HBoxContainer.new()
+	lados.add_theme_constant_override("separation", 40)
+	lados.alignment = BoxContainer.ALIGNMENT_CENTER
+	columna.add_child(lados)
+	for lado in 2:
+		_tabla(lados, combate, lado, colores[lado].lightened(0.3))
+	_etiqueta(columna, "Aguante: vida y escudo perdidos, más lo que pararon la armadura y las esquivas. Inmovilizar, frenar o debilitar no suma.",
+		13, TEXTO_SUAVE).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+
+static func _del_bando(combate: Combate, lado: int, campo: String) -> Array[Dictionary]:
+	var suyos := combate.escuadrones.filter(func(e: Dictionary) -> bool: return e.bando == lado)
+	suyos.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a[campo] > b[campo])
+	return suyos
+
+
+func _nombre_con_nivel(e: Dictionary) -> String:
+	return partida.unidades[e.tipo].nombre + (" nv %d" % e.nivel if e.nivel > 1 else "")
+
+
+func _destacado(padre: Node, combate: Combate, lado: int, campo: String, titulo: String, de_que: String, color: Color) -> void:
+	var suyos := _del_bando(combate, lado, campo)
+	if suyos.is_empty() or suyos[0][campo] == 0:
+		return
+	var total: int = suyos.reduce(func(suma: int, e: Dictionary) -> int: return suma + e[campo], 0)
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", _caja(FONDO_CLARO, color, 10))
+	padre.add_child(panel)
+	var fila := HBoxContainer.new()
+	fila.add_theme_constant_override("separation", 12)
+	panel.add_child(fila)
+	_foto(fila, suyos[0].tipo, 72)
+	var textos := VBoxContainer.new()
+	textos.add_theme_constant_override("separation", 0)
+	fila.add_child(textos)
+	_etiqueta(textos, titulo, 14, color)
+	_etiqueta(textos, _nombre_con_nivel(suyos[0]), 19)
+	_etiqueta(textos, "%d %% %s" % [roundi(100.0 * suyos[0][campo] / total), de_que], 13, TEXTO_SUAVE)
+
+
+func _foto(padre: Node, tipo: String, lado: int) -> void:
+	var foto := TextureRect.new()
+	foto.texture = retratos.de(tipo)
+	foto.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	foto.custom_minimum_size = Vector2(lado, lado)
+	foto.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	padre.add_child(foto)
+
+
+## Un escuadrón por fila, del que más daño hizo al que menos.
 func _tabla(padre: Node, combate: Combate, lado: int, color: Color) -> void:
 	var rejilla := GridContainer.new()
-	rejilla.columns = 3
-	rejilla.add_theme_constant_override("h_separation", 18)
+	rejilla.columns = 5
+	rejilla.add_theme_constant_override("h_separation", 14)
+	rejilla.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	padre.add_child(rejilla)
+	rejilla.add_child(Control.new())
 	_etiqueta(rejilla, "Tu ejército" if lado == Combate.AZUL else "Rival", 17, color)
-	_etiqueta(rejilla, "Daño hecho", 14, TEXTO_SUAVE)
-	_etiqueta(rejilla, "Quedan", 14, TEXTO_SUAVE)
-	var suyos := combate.escuadrones.filter(func(e: Dictionary) -> bool: return e.bando == lado)
-	suyos.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.dano_hecho > b.dano_hecho)
-	for e: Dictionary in suyos:
+	for titulo: String in ["Daño", "Aguante", "Quedan"]:
+		_etiqueta(rejilla, titulo, 14, TEXTO_SUAVE)
+	for e in _del_bando(combate, lado, "dano_hecho"):
 		var quedan := combate.miembros(e).filter(func(i: int) -> bool: return combate.vida[i] > 0).size()
-		_etiqueta(rejilla, "%s%s" % [partida.unidades[e.tipo].nombre, " nv %d" % e.nivel if e.nivel > 1 else ""], 16)
-		_etiqueta(rejilla, str(e.dano_hecho), 16).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		_foto(rejilla, e.tipo, 34)
+		_etiqueta(rejilla, _nombre_con_nivel(e), 16)
+		_barra(rejilla, combate, e, "dano_hecho", DANO)
+		_barra(rejilla, combate, e, "aguantado", AGUANTE)
 		_etiqueta(rejilla, "%d de %d" % [quedan, e.bichos], 16, TEXTO if quedan > 0 else MAL)
+
+
+## El número y una barra debajo. La misma escala para los dos bandos, para poder compararlos.
+func _barra(padre: Node, combate: Combate, e: Dictionary, campo: String, color: Color) -> void:
+	var mayor := 1
+	for otro in combate.escuadrones:
+		mayor = maxi(mayor, otro[campo])
+	var columna := VBoxContainer.new()
+	columna.add_theme_constant_override("separation", 0)
+	columna.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	padre.add_child(columna)
+	_etiqueta(columna, str(e[campo]), 15)
+	var fondo := ColorRect.new()
+	fondo.color = Color("141310")
+	fondo.custom_minimum_size = Vector2(ANCHO_BARRA, 5)
+	columna.add_child(fondo)
+	var barra := ColorRect.new()
+	barra.color = color
+	barra.size = Vector2(ANCHO_BARRA * float(e[campo]) / mayor, 5)
+	fondo.add_child(barra)

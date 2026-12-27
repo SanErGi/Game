@@ -180,8 +180,7 @@ func _armadura() -> void:
 	var armado := c.cantidad - 6
 	var esperado := {100: 90, 12: 3, 1: 1}
 	for dano: int in esperado:
-		c._golpes = PackedInt64Array()
-		c._golpes.resize(c.cantidad)
+		c._borrar_golpes()
 		c._anotar_golpe(0, armado, dano)
 		_comprobar(c._golpes[armado] == esperado[dano], "armadura 10: de un golpe de %d pasan %d" % [dano, c._golpes[armado]])
 	_comprobar(c.armadura[c.cantidad - 1] == 18, "la armadura sube con el nivel")
