@@ -60,7 +60,7 @@ func _draw() -> void:
 		return
 	for e in vista.combate.escuadrones.size():
 		_dibujar_escuadron(e)
-	if vista.combate.jefe >= 0 and vista.combate.paso > 0:
+	if vista.combate.jefe >= 0 and vista.combate.paso > 0 and vista.combate.vida[vista.combate.jefe] > 0:
 		_dibujar_jefe()
 	# Los letreros no se pisan: el que no cabe sube hasta encontrar hueco.
 	var ocupado: Array[Rect2] = []
