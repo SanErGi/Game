@@ -11,6 +11,8 @@ extends RefCounted
 
 const PASOS_POR_SEGUNDO := 20
 const PASOS_MAXIMOS := 60 * PASOS_POR_SEGUNDO
+## Desde aquí nadie se cura y la armadura no cuenta, para que un combate atascado se decida antes del empate.
+const PASOS_HASTA_AGOTARSE := 40 * PASOS_POR_SEGUNDO
 const CASILLA := 2000
 const COLUMNAS := 8
 const FILAS := 4
@@ -244,7 +246,7 @@ func _mejorar_ejercitos() -> void:
 		for e: Dictionary in suyos:
 			familias[_unidades[e.tipo].familia] = true
 			solitarios += int(_unidades[e.tipo].escuadron == "solitario")
-		var extra := familias.size() * 6 if tiene_mejora(lado, "colonia_mixta") else 0
+		var extra := familias.size() * 4 if tiene_mejora(lado, "colonia_mixta") else 0
 		for e: Dictionary in suyos:
 			var u: Dictionary = _unidades[e.tipo]
 			var mas_vida := extra
@@ -284,6 +286,10 @@ func _proteger_a_los_de_detras() -> void:
 
 func miembros(e: Dictionary) -> Array:
 	return range(e.primero, e.primero + e.bichos)
+
+
+func agotados() -> bool:
+	return paso >= PASOS_HASTA_AGOTARSE
 
 
 func tiene(i: int, estado: Estado) -> bool:
@@ -451,7 +457,8 @@ func _anotar_golpe(autor: int, o: int, dano: int) -> void:
 		dano = dano * 60 / 100
 	if tiene(o, Estado.ATURDIR) and tiene_mejora(bando[autor], "a_por_ellos"):
 		dano = dano * 150 / 100
-	dano = maxi(maxi(1, dano * GOLPE_MINIMO / 100), dano - armadura[o])
+	if not agotados():
+		dano = maxi(maxi(1, dano * GOLPE_MINIMO / 100), dano - armadura[o])
 	_golpes[o] += dano
 	escuadrones[escuadron[autor]].dano_hecho += dano
 
@@ -520,7 +527,7 @@ func _onda_de_escudo(i: int) -> void:
 
 ## Miriápodos: a los que siguen vivos les vuelven a crecer las patas.
 func _regenerar() -> void:
-	if paso % PASOS_POR_SEGUNDO != 0:
+	if paso % PASOS_POR_SEGUNDO != 0 or agotados():
 		return
 	for i in cantidad:
 		if vida[i] > 0 and _familia(i) == "miriapodos" and nivel_sinergia(bando[i], "miriapodos") > 0:

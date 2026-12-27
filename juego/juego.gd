@@ -22,6 +22,9 @@ var _velocidad := 1
 var _acumulado := 0.0
 var _espera_final := 0.0
 var _zoom := 1.0
+var _agotados := false  # ya se ha avisado en este combate
+## La ficha a la vista es de un escuadrón del tablero: hay que quitarla al pasar a los paneles.
+var _ficha_del_tablero := false
 var _arrastrando := -1  # id del escuadrón
 var _casilla := Vector2i(-1, -1)
 var _huella := MeshInstance3D.new()
@@ -134,6 +137,8 @@ func _preparar() -> void:
 	sonido.musica("preparar", 1.5)
 	interfaz.mostrar_preparacion()
 	_redibujar()
+	if partida.es_final():
+		interfaz.avisar("Última ronda: si no ganas %s, se acaba la partida" % Interfaz.a_quien(partida.rival.jefe.nombre), Interfaz.MAL, 9.0)
 
 
 ## Repite lo que se ve en el tablero: es el mismo combate que se va a jugar, todavía sin empezar.
@@ -176,6 +181,7 @@ func _pelear() -> void:
 	fase = Fase.COMBATE
 	_acumulado = 0.0
 	_espera_final = 0.0
+	_agotados = false
 	if _velocidad == 0:
 		_velocidad = 1
 	interfaz.mostrar_combate(_velocidad)
@@ -200,6 +206,9 @@ func _process(delta: float) -> void:
 		_acumulado -= SEGUNDOS_PASO
 		vista.combate.avanzar()
 	vista.actualizar(avance, clampf(_acumulado / SEGUNDOS_PASO, 0.0, 1.0))
+	if fase == Fase.COMBATE and not _agotados and vista.combate.agotados():
+		_agotados = true
+		interfaz.avisar("Agotamiento: la armadura ya no protege y nadie se cura")
 	if fase == Fase.COMBATE and vista.combate.ganador != Combate.EN_CURSO:
 		_espera_final += delta
 		if _espera_final > 1.2:
@@ -314,6 +323,10 @@ func _soltar(raton: Vector2) -> void:
 
 
 func _input(evento: InputEvent) -> void:
+	if _ficha_del_tablero and evento is InputEventMouseMotion \
+			and (interfaz.sobre_panel(evento.position) or interfaz.sobre_opciones(evento.position)):
+		_ficha_del_tablero = false
+		interfaz.ocultar_ficha()
 	if _arrastrando < 0:
 		return
 	if evento is InputEventMouseMotion:
@@ -335,6 +348,7 @@ func _unhandled_input(evento: InputEvent) -> void:
 				_coger(e.id)
 	elif evento is InputEventMouseMotion and fase == Fase.PREPARAR and _arrastrando < 0:
 		var e := _escuadron_en(evento.position)
+		_ficha_del_tablero = not e.is_empty()
 		if e.is_empty():
 			interfaz.ocultar_ficha()
 		else:

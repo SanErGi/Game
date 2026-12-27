@@ -27,6 +27,7 @@ const ORO := Color("f2c14e")
 const BIEN := Color("8fce5a")
 const MAL := Color("ff6b57")
 const POR_PRECIO: Array[Color] = [Color("8d8778"), Color("5aa06a"), Color("4f8fd8")]
+const REINICIAR := "Empezar de nuevo"
 const CARGA := {
 	"tiempo": "con el tiempo", "atacar": "al atacar", "dano": "al recibir daño", "baja": "cuando cae una compañera",
 }
@@ -66,6 +67,7 @@ var _ventana := PanelContainer.new()
 var _opciones := PanelContainer.new()
 var _arrastrado := TextureRect.new()
 var _movimiento_aviso: Tween
+var _boton_reiniciar: Button
 
 
 func _ready() -> void:
@@ -137,6 +139,11 @@ func _etiqueta(padre: Node, texto: String, tamano := 17, color := TEXTO) -> Labe
 	e.add_theme_color_override("font_color", color)
 	padre.add_child(e)
 	return e
+
+
+## "El muro" -> "al muro"; "La corte" -> "a la corte".
+static func a_quien(nombre: String) -> String:
+	return ("a " + nombre[0].to_lower() + nombre.substr(1)).replace("a el ", "al ")
 
 
 func _vaciar(nodo: Node) -> void:
@@ -273,7 +280,9 @@ func _crear_opciones() -> void:
 	columna.offset_top = 14
 	columna.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_raiz.add_child(columna)
-	var abrir := _boton(columna, "Opciones", func() -> void: _opciones.visible = not _opciones.visible)
+	var abrir := _boton(columna, "Opciones", func() -> void:
+		_opciones.visible = not _opciones.visible
+		_boton_reiniciar.text = REINICIAR)
 	abrir.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_opciones.visible = false
 	columna.add_child(_opciones)
@@ -311,6 +320,9 @@ func _crear_opciones() -> void:
 		barra.step = 5
 		barra.value_changed.connect(func(_v: float) -> void: opcion_cambiada.emit())
 		rejilla.add_child(barra)
+	# Sin foco: si no, tras tocar una opción, el espacio la cambiaría en vez de pausar.
+	for control: Control in [color_mio, color_rival, marca, vida, detallados, plantas, destellos]:
+		control.focus_mode = Control.FOCUS_NONE
 	volumen_efectos.drag_ended.connect(func(_cambia: bool) -> void: pulsado.emit())
 	marca.item_selected.connect(func(_n: int) -> void: opcion_cambiada.emit())
 	vida.item_selected.connect(func(_n: int) -> void: opcion_cambiada.emit())
@@ -318,7 +330,11 @@ func _crear_opciones() -> void:
 	plantas.toggled.connect(func(_si: bool) -> void: opcion_cambiada.emit())
 	destellos.toggled.connect(func(_si: bool) -> void: opcion_cambiada.emit())
 	_boton(rejilla, "Medir mi PC (cierra la partida)", func() -> void: medir.emit())
-	_boton(rejilla, "Empezar de nuevo", func() -> void:
+	_boton_reiniciar = _boton(rejilla, REINICIAR, func() -> void:
+		if _boton_reiniciar.text == REINICIAR:
+			_boton_reiniciar.text = "¿Seguro? Pulsa otra vez"
+			return
+		_boton_reiniciar.text = REINICIAR
 		_opciones.visible = false
 		nueva_partida.emit())
 
@@ -573,6 +589,10 @@ func sobre_panel(raton: Vector2) -> bool:
 	return _panel_inferior.visible and _panel_inferior.get_global_rect().has_point(raton)
 
 
+func sobre_opciones(raton: Vector2) -> bool:
+	return _opciones.visible and _opciones.get_global_rect().has_point(raton)
+
+
 ## Hueco del banquillo bajo el ratón, o -1.
 func hueco_en(raton: Vector2) -> int:
 	for n: int in partida.reglas.banquillo:
@@ -638,10 +658,12 @@ func mostrar_resumen(combate: Combate, colores: Array[Color]) -> void:
 			debajo = "No pierdes vida."
 	if partida.final == Partida.Final.VICTORIA:
 		titulo = "¡Has ganado la partida!"
-		debajo = "Has derrotado a %s." % partida.rival.nombre.to_lower()
+		debajo = "Has derrotado %s." % a_quien(partida.rival.nombre)
 	elif partida.final == Partida.Final.DERROTA:
 		titulo = "Fin de la partida"
 		debajo = "Has llegado a la ronda %d de %d." % [partida.ronda, partida.rondas_totales()]
+		if partida.es_final():
+			debajo = "Has llegado hasta el jefe. Esa ronda hay que ganarla, aunque te queden vidas."
 	elif debajo != "":
 		debajo += " Te %s." % ("queda 1" if partida.vidas == 1 else "quedan %d" % partida.vidas)
 	_etiqueta(columna, titulo, 32, color).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

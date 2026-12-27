@@ -10,8 +10,8 @@ const SEGUNDOS_MEDIR := 10.0
 const FASES: Array[Array] = [
 	# título, modelos detallados, barras, plantas de la pradera, chispas y polvo
 	["Figuras sencillas", false, VistaCombate.Vida.ESCUADRON, true, true],
-	["Hormiga de Blender, barra por escuadrón", true, VistaCombate.Vida.ESCUADRON, true, true],
-	["Hormiga de Blender, 128 barras de vida", true, VistaCombate.Vida.SIEMPRE, true, true],
+	["Modelos detallados, barra por escuadrón", true, VistaCombate.Vida.ESCUADRON, true, true],
+	["Modelos detallados, 128 barras de vida", true, VistaCombate.Vida.SIEMPRE, true, true],
 	["Lo mismo, sin hierba ni flores", true, VistaCombate.Vida.SIEMPRE, false, true],
 	["Sin hierba, flores, chispas ni polvo", true, VistaCombate.Vida.SIEMPRE, false, false],
 ]
@@ -60,7 +60,7 @@ func empezar(principal: Node) -> void:
 	_vsync = DisplayServer.window_get_vsync_mode()
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	var ventana := DisplayServer.window_get_size()
-	informe = "MEDICIÓN (versión 9, bando: %s): 128 bichos peleando sin bajas\n%s\n%s\n%d x %d · %s\n" % [
+	informe = "MEDICIÓN (versión 10, bando: %s): 128 bichos peleando sin bajas\n%s\n%s\n%d x %d · %s\n" % [
 		principal.MARCAS[principal.marca],
 		RenderingServer.get_video_adapter_name(), OS.get_processor_name(),
 		ventana.x, ventana.y, RenderingServer.get_current_rendering_driver_name()]

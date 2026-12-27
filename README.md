@@ -21,6 +21,8 @@ mejora los suyos. Son 12 rondas, en la última saca a su jefe, y tienes 3 vidas.
 - La armadura se resta de cada golpe: frena mucho los golpes pequeños y poco los grandes. Siempre pasa al menos un
   tercio del golpe, y el veneno la ignora.
 - Pasa el ratón por encima de una carta, un escuadrón o una sinergia para ver qué hace.
+- Contra el jefe de la ronda 12 hay que ganar: si pierdes o empatas, se acaba la partida aunque te queden vidas.
+- A los 40 segundos de combate llega el agotamiento: la armadura deja de proteger y los miriápodos no se curan.
 - En combate: espacio para pausar; 1, 2 y 4 para la velocidad. La rueda del ratón acerca y aleja.
 - En **Opciones** están los colores de cada bando, **Medir mi PC** y **Hierba y flores**, que quita las plantas de la
   pradera si el ordenador va justo. También el volumen de la **música** y de los **efectos de sonido**, y
@@ -42,7 +44,7 @@ Aros sobre los bichos: amarillo, inmovilizado; verde, envenenado; morado, pega m
   sustituir un sonido, pon otro `.wav` con el mismo nombre. Origen y licencias, en `sonido/LICENCIAS.md`.
 - `juego/`: la pantalla de juego y la prueba de rendimiento.
 - `modelos/`: los modelos definitivos. Con dejar aquí `<tipo de unidad>.glb`, el juego lo usa (requisitos en `vista/modelos.gd`).
-- `pruebas/`: se lanzan sin ventana, por ejemplo `godot --headless --path . --script res://pruebas/pruebas_partida.gd`.
+- `pruebas/`: combate, partida, sonido e interfaz (`pruebas_*.gd`). Se lanzan sin ventana, por ejemplo `godot --headless --path . --script res://pruebas/pruebas_partida.gd`.
   `simulador.gd` juega partidas solo y dice qué unidades y rondas están descompensadas.
 
 ## Qué falta
