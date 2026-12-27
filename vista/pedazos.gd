@@ -3,7 +3,7 @@ extends RefCounted
 ## Un bicho hecho pedazos: cada trozo de su malla vuela, rebota y se queda tumbado en el suelo. Solo es adorno.
 ##
 ## No crea objetos: cambia la malla del bicho por la rota (Rotura) y mueve sus huesos. Los restos se quedan hasta el
-## final del combate; cuando paran dejan de calcularse, se apagan y pierden la sombra, así que cuestan menos que un bicho vivo.
+## final del combate; cuando paran dejan de calcularse, se apagan y los pequeños pierden la sombra, así que cuestan menos que un bicho vivo.
 
 ## Un trozo toca el suelo por primera vez.
 signal choca(sitio: Vector3, tamano: float, fuerza: float)
@@ -11,7 +11,9 @@ signal choca(sitio: Vector3, tamano: float, fuerza: float)
 signal gotea(sitio: Vector3, velocidad: Vector3)
 
 const GRAVEDAD := 14.0
-const GRAVEDAD_ALA := 3.2
+const GRAVEDAD_ALA := 4.5
+## A partir de esta altura del bicho, sus restos conservan la sombra: sin ella parece que floten.
+const ALTO_CON_SOMBRA := 2.0
 const AIRE_ALA := 2.6
 const SEGUNDOS_SACUDIDAS := 2.2
 const SEGUNDOS_GOTEO := 0.7
@@ -30,6 +32,7 @@ var _materiales: Array[Material] = []
 var _material_unico: Material  # el de las figuras provisionales, que tapa a los demás
 var _a_esqueleto: Transform3D
 var _parado := false
+var _con_sombra := false
 var _descanso := 0.0  # segundos desde que pararon todos
 
 # Un elemento por trozo.
@@ -50,6 +53,7 @@ var _edad := 0.0
 ## empuje: hacia dónde y con cuánta fuerza le dieron el último golpe. alto: el del bicho, en metros.
 func _init(cuerpo: MeshInstance3D, esqueleto: Skeleton3D, rotura: Rotura, materiales: Array[Material], empuje: Vector3, alto: float) -> void:
 	_cuerpo = cuerpo
+	_con_sombra = alto >= ALTO_CON_SOMBRA
 	_esqueleto = esqueleto
 	_rotura = rotura
 	_entera = cuerpo.mesh
@@ -110,7 +114,7 @@ func avanzar(delta: float) -> void:
 		if _descanso < SEGUNDOS_APAGARSE:
 			_descanso += delta
 			_cuerpo.set_instance_shader_parameter("apagado", minf(_descanso / SEGUNDOS_APAGARSE, 1.0))
-			if _descanso >= SEGUNDOS_APAGARSE:
+			if _descanso >= SEGUNDOS_APAGARSE and not _con_sombra:
 				_cuerpo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		return
 	var pasos := ceili(delta / PASO_MAXIMO)

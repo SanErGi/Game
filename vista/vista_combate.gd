@@ -611,6 +611,11 @@ func _igualar_barniz(i: int) -> void:
 		if entero != null:
 			for cual: String in ["barniz", "barnizado"]:
 				_materiales_rotos[i][s].set_shader_parameter(cual, entero.get_shader_parameter(cual))
+	# Lo que lleve colgado de un hueso, como el cuerno del titán, tampoco conserva el contorno.
+	for sujeto in _figuras[i].find_children("*", "BoneAttachment3D", true, false):
+		for pieza: MeshInstance3D in sujeto.find_children("*", "MeshInstance3D", true, false):
+			if pieza.material_override != null:
+				pieza.material_override.next_pass = null
 
 
 ## El que ha matado a un bicho: el rival que lo atacó más tarde. -1 si no hay ninguno.

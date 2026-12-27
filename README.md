@@ -30,7 +30,7 @@ mejora los suyos. Son 12 rondas, en la última saca a su jefe, y tienes 3 vidas.
 - En combate: espacio para pausar; 1, 2 y 4 para la velocidad. La rueda del ratón acerca y aleja.
 - En **Opciones** están los colores de cada bando, **Medir mi PC** y **Hierba y flores**, que quita las plantas de la
   pradera si el ordenador va justo. También el volumen de la **música** y de los **efectos de sonido**, y
-  **Chispas, polvo y temblor**, que quita los efectos visuales de los golpes, las manchas y la pausa mínima de los golpes fuertes.
+  **Chispas, polvo y temblor**, que quita los efectos visuales de los golpes, las manchas y la pausa mínima de los golpes fuertes. En **Sangre** se elige roja, verde (la de los insectos de verdad) o ninguna.
 
 Aros sobre los bichos: amarillo, inmovilizado; verde, envenenado; morado, pega menos.
 

@@ -62,8 +62,9 @@ func _probar_tipo(unidades: Dictionary, tipo: String) -> void:
 
 	for n in 600:
 		vista.actualizar(1.0 / 60.0, 0.5)
-	_comprobar(vista._figuras[0].visible and cuerpo.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,
-		"%s: los restos siguen ahí y ya sin sombra" % tipo)
+	var con_sombra := cuerpo.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	_comprobar(vista._figuras[0].visible and con_sombra == (vista._alto[0] >= Pedazos.ALTO_CON_SOMBRA),
+		"%s: los restos siguen ahí; solo los grandes, con sombra" % tipo)
 
 	combate.vida[0] = vida
 	vista.actualizar(0.05, 0.5)
