@@ -38,7 +38,7 @@ const HUESOS: Array[Array] = [
 const ALTURAS := {
 	"hormiga_obrera": 0.9, "hormiga_soldado": 1.5, "hormiga_bala": 1.45, "arana_tejedora": 1.45,
 	"escorpion": 2.3, "mariquita": 1.25, "escarabajo_bombardero": 1.4, "escarabajo_rinoceronte": 2.9,
-	"mantis": 2.4, "libelula": 1.5,
+	"mantis": 2.4, "libelula": 1.5, "saltamontes": 1.6, "avispa": 1.5, "milpies": 2.4, "ciempies": 2.4,
 }
 
 ## Qué gira en la versión ligera: 0 nada, 1 y 2 piernas, 3 y 4 brazos, 5 cabeza, 6 patas de la espalda.
@@ -109,6 +109,14 @@ static func _piezas(tipo: String) -> Array[Array]:
 			return _mantis()
 		"libelula":
 			return _libelula()
+		"saltamontes":
+			return _saltamontes()
+		"avispa":
+			return _avispa()
+		"milpies":
+			return _miriapodo(Color("5f6a2c"), Color("2a2418"), 1.6)
+		"ciempies":
+			return _miriapodo(Color("8a2f1e"), Color("d0702a"), 1.0)
 	return _hormiga(Color("b5532a"), Color("3a1c14"), false)
 
 
@@ -301,6 +309,59 @@ static func _libelula() -> Array[Array]:
 		p.append(["pata_%s1" % l, "bola", Vector3(0.28 * s, 0.1, 0.02), Vector3(0.28, 0.05, 0.01), 0, 0, ala])
 		p.append(["pata_%s2" % l, "bola", Vector3(0.25 * s, 0.0, 0.05), Vector3(0.25, 0.05, 0.01), 0, 0, ala])
 		p.append(["mano_" + l, "tubo", Vector3.ZERO, Vector3(0, 0, -0.26), 0.022, 0.003, ala])
+	return p
+
+
+static func _saltamontes() -> Array[Array]:
+	var p: Array[Array] = []
+	var verde := Color("8cb83a")
+	var junta := Color("3a4a18")
+	_cuerpo(p, verde, junta, 0.95)
+	p.append(["pecho", "bola", Vector3(0, 0.06, 0), Vector3(0.12, 0.14, 0.11), 0, 0, verde])
+	p.append(["cabeza", "bola", Vector3(0, 0.04, -0.03), Vector3(0.075, 0.12, 0.085), 0, 0, verde.lightened(0.15)])
+	p.append(["abdomen", "tubo", Vector3.ZERO, Vector3(0, -0.12, 0.3), 0.07, 0.025, verde.darkened(0.15)])
+	for s: float in [-1.0, 1.0]:
+		var l := "i" if s < 0 else "d"
+		p.append(["cabeza", "bola", Vector3(0.07 * s, 0.09, -0.05), Vector3(0.03, 0.045, 0.035), 0, 0, Color("6b3a1a")])
+		p.append(["antena_" + l, "tubo", Vector3.ZERO, Vector3(0.08 * s, 0.24, -0.06), 0.01, 0.004, junta])
+		# Muslos enormes y alas plegadas a la espalda.
+		p.append(["muslo_" + l, "tubo", Vector3.ZERO, Vector3(0.05 * s, -0.2, -0.05), 0.09, 0.035, verde])
+		p.append(["pata_%s1" % l, "tubo", Vector3(0, 0.05, 0.03), Vector3(0.05 * s, -0.4, 0.24), 0.05, 0.02, Color("b9b46a")])
+	return p
+
+
+static func _avispa() -> Array[Array]:
+	var p: Array[Array] = []
+	var amarillo := Color("e8b81e")
+	var negro := Color("1c1814")
+	_cuerpo(p, negro, amarillo, 0.85)
+	p.append(["pecho", "bola", Vector3(0, 0.06, 0), Vector3(0.12, 0.13, 0.1), 0, 0, amarillo])
+	p.append(["cabeza", "bola", Vector3(0, 0.04, -0.03), Vector3(0.09, 0.09, 0.08), 0, 0, amarillo])
+	# Abdomen a rayas acabado en aguijón.
+	for n in 4:
+		p.append(["abdomen", "bola", Vector3(0, -0.03 * n, 0.1 + 0.07 * n), Vector3.ONE * (0.1 - 0.015 * n), 0, 0, negro if n % 2 == 0 else amarillo])
+	p.append(["abdomen", "tubo", Vector3(0, -0.1, 0.34), Vector3(0, -0.2, 0.46), 0.025, 0.003, negro])
+	for s: float in [-1.0, 1.0]:
+		var l := "i" if s < 0 else "d"
+		p.append(["cabeza", "bola", Vector3(0.075 * s, 0.06, -0.05), Vector3(0.035, 0.055, 0.04), 0, 0, negro])
+		p.append(["antena_" + l, "tubo", Vector3.ZERO, Vector3(0.1 * s, 0.12, -0.08), 0.013, 0.008, negro])
+		p.append(["pata_%s1" % l, "bola", Vector3(0.22 * s, 0.14, 0.06), Vector3(0.24, 0.06, 0.01), 0, 0, Color("d8c8a0")])
+	return p
+
+
+## Ciempiés y milpiés: tronco de anillos con patitas a los lados y una cola que se arrastra por detrás.
+static func _miriapodo(placa: Color, pata: Color, grosor: float) -> Array[Array]:
+	var p: Array[Array] = []
+	_cuerpo(p, placa, placa.darkened(0.5), 0.6 + 0.5 * grosor)
+	p.append(["cabeza", "bola", Vector3(0, 0.05, -0.03), Vector3(0.1 * grosor, 0.09, 0.1), 0, 0, placa.lightened(0.1)])
+	for n in 4:
+		p.append(["pecho", "bola", Vector3(0, 0.14 - 0.08 * n, 0), Vector3(0.13 * grosor, 0.06, 0.1 * grosor), 0, 0, placa.darkened(0.1 * (n % 2))])
+	for n in 6:
+		p.append(["abdomen", "bola", Vector3(0, -0.09 * mini(n, 4), 0.06 + 0.08 * n), Vector3(0.08, 0.06, 0.07) * grosor, 0, 0, placa.darkened(0.1 * (n % 2))])
+	for s: float in [-1.0, 1.0]:
+		p.append(["antena_i" if s < 0 else "antena_d", "tubo", Vector3.ZERO, Vector3(0.14 * s, 0.1, -0.1), 0.014, 0.006, pata])
+		for n in 3:
+			p.append(["pecho", "tubo", Vector3(0.1 * grosor * s, 0.02 - 0.08 * n, 0), Vector3((0.1 * grosor + 0.14) * s, -0.04 - 0.08 * n, -0.06), 0.016, 0.005, pata])
 	return p
 
 

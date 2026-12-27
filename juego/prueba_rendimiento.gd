@@ -203,7 +203,8 @@ func _cambiar_separacion() -> void:
 
 
 ## La usa el medidor: 128 bichos que pelean sin morir.
-func preparar_medicion(huesos: bool, vida: VistaCombate.Vida, plantas: bool) -> void:
+func preparar_medicion(huesos: bool, vida: VistaCombate.Vida, plantas: bool, efectos: bool) -> void:
+	vista.efectos.completos = efectos
 	pradera.mostrar_plantas(plantas)
 	_cambiar_barras(vida)
 	escenario = "maximo"
@@ -223,6 +224,7 @@ func _volver() -> void:
 func _al_terminar_medicion() -> void:
 	_botones.visible = true
 	pradera.mostrar_plantas(true)
+	vista.efectos.completos = true
 	_cambiar_barras(VistaCombate.Vida.AL_HERIR)
 	con_huesos = true
 	empezar()

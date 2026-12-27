@@ -13,6 +13,8 @@ signal nueva_partida
 signal velocidad_cambiada(veces: int)
 signal opcion_cambiada
 signal medir
+## Se ha pulsado un botón corriente; para que suene.
+signal pulsado
 
 const ANCHO_CARTA := 226
 const ALTO_CARTA := 152
@@ -25,6 +27,7 @@ const ORO := Color("f2c14e")
 const BIEN := Color("8fce5a")
 const MAL := Color("ff6b57")
 const POR_PRECIO: Array[Color] = [Color("8d8778"), Color("5aa06a"), Color("4f8fd8")]
+const REINICIAR := "Empezar de nuevo"
 const CARGA := {
 	"tiempo": "con el tiempo", "atacar": "al atacar", "dano": "al recibir daño", "baja": "cuando cae una compañera",
 }
@@ -40,6 +43,9 @@ var marca := OptionButton.new()
 var vida := OptionButton.new()
 var detallados := CheckButton.new()
 var plantas := CheckButton.new()
+var destellos := CheckButton.new()
+var volumen_musica := HSlider.new()
+var volumen_efectos := HSlider.new()
 
 var _raiz := Control.new()
 var _marcador := RichTextLabel.new()
@@ -61,6 +67,7 @@ var _ventana := PanelContainer.new()
 var _opciones := PanelContainer.new()
 var _arrastrado := TextureRect.new()
 var _movimiento_aviso: Tween
+var _boton_reiniciar: Button
 
 
 func _ready() -> void:
@@ -119,6 +126,7 @@ func _boton(padre: Node, texto: String, accion: Callable) -> Button:
 	var b := Button.new()
 	b.text = texto
 	b.focus_mode = Control.FOCUS_NONE
+	b.pressed.connect(pulsado.emit)
 	b.pressed.connect(accion)
 	padre.add_child(b)
 	return b
@@ -131,6 +139,11 @@ func _etiqueta(padre: Node, texto: String, tamano := 17, color := TEXTO) -> Labe
 	e.add_theme_color_override("font_color", color)
 	padre.add_child(e)
 	return e
+
+
+## "El muro" -> "al muro"; "La corte" -> "a la corte".
+static func a_quien(nombre: String) -> String:
+	return ("a " + nombre[0].to_lower() + nombre.substr(1)).replace("a el ", "al ")
 
 
 func _vaciar(nodo: Node) -> void:
@@ -159,7 +172,7 @@ func _crear_marcador() -> void:
 	_marcador.scroll_active = false
 	_marcador.custom_minimum_size.x = 266
 	panel.add_child(_marcador)
-	_sinergias.add_theme_constant_override("separation", 5)
+	_sinergias.add_theme_constant_override("separation", 3)
 	columna.add_child(_sinergias)
 
 
@@ -267,7 +280,9 @@ func _crear_opciones() -> void:
 	columna.offset_top = 14
 	columna.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_raiz.add_child(columna)
-	var abrir := _boton(columna, "Opciones", func() -> void: _opciones.visible = not _opciones.visible)
+	var abrir := _boton(columna, "Opciones", func() -> void:
+		_opciones.visible = not _opciones.visible
+		_boton_reiniciar.text = REINICIAR)
 	abrir.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_opciones.visible = false
 	columna.add_child(_opciones)
@@ -294,12 +309,32 @@ func _crear_opciones() -> void:
 	rejilla.add_child(detallados)
 	_etiqueta(rejilla, "Hierba y flores")
 	rejilla.add_child(plantas)
+	_etiqueta(rejilla, "Chispas, polvo y temblor")
+	rejilla.add_child(destellos)
+	for par: Array in [["Música", volumen_musica], ["Efectos de sonido", volumen_efectos]]:
+		_etiqueta(rejilla, par[0])
+		var barra: HSlider = par[1]
+		barra.custom_minimum_size = Vector2(150, 24)
+		barra.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		barra.focus_mode = Control.FOCUS_NONE
+		barra.step = 5
+		barra.value_changed.connect(func(_v: float) -> void: opcion_cambiada.emit())
+		rejilla.add_child(barra)
+	# Sin foco: si no, tras tocar una opción, el espacio la cambiaría en vez de pausar.
+	for control: Control in [color_mio, color_rival, marca, vida, detallados, plantas, destellos]:
+		control.focus_mode = Control.FOCUS_NONE
+	volumen_efectos.drag_ended.connect(func(_cambia: bool) -> void: pulsado.emit())
 	marca.item_selected.connect(func(_n: int) -> void: opcion_cambiada.emit())
 	vida.item_selected.connect(func(_n: int) -> void: opcion_cambiada.emit())
 	detallados.toggled.connect(func(_si: bool) -> void: opcion_cambiada.emit())
 	plantas.toggled.connect(func(_si: bool) -> void: opcion_cambiada.emit())
+	destellos.toggled.connect(func(_si: bool) -> void: opcion_cambiada.emit())
 	_boton(rejilla, "Medir mi PC (cierra la partida)", func() -> void: medir.emit())
-	_boton(rejilla, "Empezar de nuevo", func() -> void:
+	_boton_reiniciar = _boton(rejilla, REINICIAR, func() -> void:
+		if _boton_reiniciar.text == REINICIAR:
+			_boton_reiniciar.text = "¿Seguro? Pulsa otra vez"
+			return
+		_boton_reiniciar.text = REINICIAR
 		_opciones.visible = false
 		nueva_partida.emit())
 
@@ -327,10 +362,9 @@ func marcar_velocidad(veces: int) -> void:
 
 func refrescar() -> void:
 	var p := partida
-	var ronda := p.datos_ronda()
 	_marcador.text = "[font_size=22]Ronda %d de %d[/font_size]\n%s\n%s   %s\n%s" % [
 		p.ronda, p.rondas_totales(),
-		_tono(MAL if ronda.has("jefe") else TEXTO_SUAVE, ("JEFE: " if ronda.has("jefe") else "Rival: ") + ronda.nombre),
+		_datos_del_rival(),
 		_tono(ORO, "[font_size=24]%d de oro[/font_size]" % p.oro),
 		_tono(MAL if p.vidas == 1 else TEXTO, "%d %s" % [p.vidas, "vida" if p.vidas == 1 else "vidas"]),
 		_tono(TEXTO_SUAVE, "Escuadrones: %d de %d" % [p.en_tablero().size(), p.maximo_en_tablero()])]
@@ -340,6 +374,23 @@ func refrescar() -> void:
 	_boton_ofertas.text = "Cambiar ofertas\n%d de oro" % p.reglas.cambiar_ofertas
 	_boton_ofertas.disabled = p.oro < p.reglas.cambiar_ofertas
 	_boton_pelear.disabled = p.en_tablero().is_empty()
+
+
+## Quién es, qué sinergias tiene activas y qué mejoras ha elegido.
+func _datos_del_rival() -> String:
+	var rival := partida.rival
+	var texto := _tono(MAL, "JEFE: " + rival.jefe.nombre) if partida.es_final() else _tono(TEXTO, "Rival: " + rival.nombre)
+	var cuenta := rival.mis_sinergias()
+	var activas: Array[String] = []
+	for clave: String in cuenta:
+		if cuenta[clave].nivel > 0:
+			activas.append("%s %d" % [rival.sinergias[clave].nombre, cuenta[clave].cuantas])
+	if not activas.is_empty():
+		texto += "\n[font_size=14]%s[/font_size]" % _tono(ORO, " · ".join(activas))
+	if not rival.mis_mejoras.is_empty():
+		texto += "\n[font_size=14]%s[/font_size]" % _tono(Color("cdb4f5"), " · ".join(
+			rival.mis_mejoras.map(func(cual: String) -> String: return rival.mejoras[cual].nombre)))
+	return texto
 
 
 func _pintar_sinergias() -> void:
@@ -352,7 +403,7 @@ func _pintar_sinergias() -> void:
 		var datos: Dictionary = partida.sinergias[clave]
 		var nivel: int = cuenta[clave].nivel
 		var panel := PanelContainer.new()
-		panel.add_theme_stylebox_override("panel", _caja(Color(FONDO, 0.9), ORO if nivel > 0 else Color("322f28"), 8))
+		panel.add_theme_stylebox_override("panel", _caja(Color(FONDO, 0.9), ORO if nivel > 0 else Color("322f28"), 5))
 		_sinergias.add_child(panel)
 		var texto := RichTextLabel.new()
 		texto.bbcode_enabled = true
@@ -368,7 +419,7 @@ func _pintar_sinergias() -> void:
 	for cual in partida.mis_mejoras:
 		var mejora: Dictionary = partida.mejoras[cual]
 		var panel := PanelContainer.new()
-		panel.add_theme_stylebox_override("panel", _caja(Color("2c2140", 0.94), Color("a582e0"), 8))
+		panel.add_theme_stylebox_override("panel", _caja(Color("2c2140", 0.94), Color("a582e0"), 5))
 		_sinergias.add_child(panel)
 		_etiqueta(panel, mejora.nombre, 15, Color("cdb4f5")).mouse_filter = Control.MOUSE_FILTER_IGNORE
 		panel.mouse_entered.connect(func() -> void:
@@ -538,6 +589,10 @@ func sobre_panel(raton: Vector2) -> bool:
 	return _panel_inferior.visible and _panel_inferior.get_global_rect().has_point(raton)
 
 
+func sobre_opciones(raton: Vector2) -> bool:
+	return _opciones.visible and _opciones.get_global_rect().has_point(raton)
+
+
 ## Hueco del banquillo bajo el ratón, o -1.
 func hueco_en(raton: Vector2) -> int:
 	for n: int in partida.reglas.banquillo:
@@ -603,10 +658,12 @@ func mostrar_resumen(combate: Combate, colores: Array[Color]) -> void:
 			debajo = "No pierdes vida."
 	if partida.final == Partida.Final.VICTORIA:
 		titulo = "¡Has ganado la partida!"
-		debajo = "Has derrotado al jefe."
+		debajo = "Has derrotado %s." % a_quien(partida.rival.nombre)
 	elif partida.final == Partida.Final.DERROTA:
 		titulo = "Fin de la partida"
 		debajo = "Has llegado a la ronda %d de %d." % [partida.ronda, partida.rondas_totales()]
+		if partida.es_final():
+			debajo = "Has llegado hasta el jefe. Esa ronda hay que ganarla, aunque te queden vidas."
 	elif debajo != "":
 		debajo += " Te %s." % ("queda 1" if partida.vidas == 1 else "quedan %d" % partida.vidas)
 	_etiqueta(columna, titulo, 32, color).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

@@ -2,6 +2,11 @@ class_name VistaCombate
 extends Node3D
 ## Dibuja un Combate. Solo lee de él; nunca lo modifica.
 
+## Lo nuevo desde el fotograma anterior, para quien ponga el sonido.
+signal ataque(i: int, o: int)
+signal caida(i: int)
+signal evento(datos: Dictionary)
+
 ## Formas de marcar el bando.
 enum Marca { CIRCULO, FOCO, CONTORNO, TENIDO }
 
@@ -14,6 +19,7 @@ const SEGUNDOS_CADAVER := 1.6
 const SEGUNDOS_GOLPE := 0.35
 const SEGUNDOS_PROYECTIL := 0.22
 const ALTO_SALTO := 1.4
+const SEGUNDOS_ENTRE_BURBUJAS := 0.35
 
 ## Color de la señal que flota sobre un bicho afectado.
 const COLOR_ATURDIDO := Color("ffd84a")
@@ -27,6 +33,7 @@ var barras := Vida.AL_HERIR
 var unidades := {}
 var colores: Array[Color] = [Color("2f8dff"), Color("ff3b30")]
 var triangulos_totales := 0
+var efectos := Efectos.new()
 ## Mientras se arrastra un escuadrón, cuánto se aparta de su sitio. -1 = ninguno.
 var arrastrado := -1
 var desplazamiento := Vector3.ZERO
@@ -42,19 +49,28 @@ var _barras: Array[MultiMesh] = []
 var _senales: MultiMesh  # aturdido, envenenado o debilitado
 var _proyectiles: MultiMesh
 var _eventos_vistos := 0
+var _estilos: Dictionary = DatosJuego.efectos().ataques
+var _ataque_contado := PackedInt32Array()
+var _caida_contada := PackedByteArray()
+var _burbujas := 0.0
 var _tamano_barra := PackedVector2Array()
 var _figuras: Array[Node3D] = []  # versión con huesos: un nodo por bicho
 var _animadores: Array[AnimationPlayer] = []
 var _ataque_visto := PackedInt32Array()
 var _herida_vista := PackedInt32Array()
 var _muerto_visto := PackedByteArray()
+var _toca_habilidad := PackedByteArray()  # 1 si debe empezar su animación de habilidad
 var _sabe_morir := PackedByteArray()  # 1 si el modelo trae su propia animación de morir
 
 
 func preparar(nuevo: Combate, huesos: bool) -> void:
 	for hijo in get_children():
-		remove_child(hijo)
-		hijo.queue_free()
+		if hijo != efectos:
+			remove_child(hijo)
+			hijo.queue_free()
+	if efectos.get_parent() == null:
+		add_child(efectos)
+	efectos.vaciar()
 	_materiales.clear()
 	_grupos.clear()
 	_anillos.clear()
@@ -71,8 +87,13 @@ func preparar(nuevo: Combate, huesos: bool) -> void:
 	_anda.resize(n)
 	_ataque_visto = combate.paso_ataque.duplicate()
 	_herida_vista = combate.paso_herida.duplicate()
+	_ataque_contado = combate.paso_ataque.duplicate()
+	_caida_contada = PackedByteArray()
+	_caida_contada.resize(n)
 	_muerto_visto = PackedByteArray()
 	_muerto_visto.resize(n)
+	_toca_habilidad = PackedByteArray()
+	_toca_habilidad.resize(n)
 	_sabe_morir = PackedByteArray()
 	_sabe_morir.resize(n)
 	for i in n:
@@ -334,7 +355,8 @@ func actualizar(delta: float, entre_pasos: float) -> void:
 		_senalar(i, sitio, vivo)
 		_disparar(i, sitio, ahora)
 
-	_mostrar_eventos()
+	efectos.avanzar(delta)
+	_contar_novedades(delta)
 	if con_huesos:
 		_mover_figuras(transformadas)
 	else:
@@ -375,28 +397,77 @@ func _disparar(i: int, sitio: Vector3, ahora: float) -> void:
 	_proyectiles.set_instance_color(i, Color("e6ecf5") if combate.escuadrones[combate.escuadron[i]].tipo == "arana_tejedora" else Color("ff9a2e"))
 
 
-## Onda en el suelo donde cae cada habilidad.
-func _mostrar_eventos() -> void:
+## Avisa de lo que ha pasado desde el fotograma anterior y le pone su efecto.
+func _contar_novedades(delta: float) -> void:
+	_burbujas += delta
+	var toca_burbuja := _burbujas >= SEGUNDOS_ENTRE_BURBUJAS
+	if toca_burbuja:
+		_burbujas = 0.0
+	for i in combate.cantidad:
+		if combate.paso_ataque[i] != _ataque_contado[i]:
+			_ataque_contado[i] = combate.paso_ataque[i]
+			if combate.objetivo[i] >= 0:
+				_golpear(i, combate.objetivo[i])
+		if combate.vida[i] > 0:
+			_caida_contada[i] = 0  # Una hormiga puede volver.
+			if toca_burbuja and combate.paso <= combate.veneno_hasta[i]:
+				efectos.burbuja_de_veneno(_sitio(i), _alto[i])
+		elif not _caida_contada[i]:
+			_caida_contada[i] = 1
+			efectos.caida(_sitio(i), _alto[i])
+			caida.emit(i)
 	while _eventos_vistos < combate.eventos.size():
-		var evento := combate.eventos[_eventos_vistos]
+		var nuevo := combate.eventos[_eventos_vistos]
 		_eventos_vistos += 1
-		if evento.radio == 0:
-			continue
-		var plano := PlaneMesh.new()
-		plano.size = Vector2.ONE
-		plano.material = ShaderMaterial.new()
-		plano.material.shader = preload("res://vista/anillo.gdshader")
-		plano.material.set_shader_parameter("color_bando", colores[combate.escuadrones[evento.escuadron].bando].lightened(0.35))
-		var onda := MeshInstance3D.new()
-		onda.mesh = plano
-		onda.position = Vector3(evento.x, 60, evento.y) / 1000.0
-		onda.scale = Vector3(0.3, 1, 0.3)
-		add_child(onda)
-		var ancho: float = evento.radio * 2 / 1000.0
-		var movimiento := onda.create_tween()
-		movimiento.tween_property(onda, "scale", Vector3(ancho, 1, ancho), 0.3).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
-		movimiento.tween_interval(0.25)
-		movimiento.tween_callback(onda.queue_free)
+		_adornar(nuevo)
+		evento.emit(nuevo)
+
+
+func _sitio(i: int) -> Vector3:
+	return Vector3(combate.x[i], 0, combate.y[i]) / 1000.0
+
+
+func _golpear(i: int, o: int) -> void:
+	var tipo: String = combate.escuadrones[combate.escuadron[i]].tipo
+	var de := _sitio(i)
+	var a := _sitio(o)
+	var hacia := (a - de).normalized()
+	# Da en la cara que mira al atacante, a la altura del más bajo de los dos.
+	var donde := a - hacia * combate.radio[o] / 1000.0 * 0.7 + Vector3(0, minf(_alto[i] * 0.7, _alto[o] * 0.6), 0)
+	efectos.golpe(_estilos.get(tipo, "golpe"), donde, hacia, SEGUNDOS_PROYECTIL if unidades[tipo].alcance > 2000 else 0.05)
+	ataque.emit(i, o)
+
+
+func _adornar(nuevo: Dictionary) -> void:
+	var quien := combate.escuadrones[nuevo.escuadron]
+	var donde := Vector3(nuevo.x, 0, nuevo.y) / 1000.0
+	var color := colores[quien.bando].lightened(0.35)
+	if nuevo.que != "habilidad":
+		efectos.suceso(nuevo.que, donde, nuevo.radio / 1000.0, color)
+		return
+	for i: int in combate.miembros(quien):
+		_toca_habilidad[i] = 1
+	var suyos := _sitios_vivos(nuevo.escuadron)
+	if suyos.is_empty():
+		return
+	# El que la recibe es el rival vivo más cercano a donde cae.
+	var rival := -1
+	for i in combate.cantidad:
+		if combate.vida[i] > 0 and combate.bando[i] != quien.bando \
+				and (rival < 0 or _sitio(i).distance_squared_to(donde) < _sitio(rival).distance_squared_to(donde)):
+			rival = i
+	var rivales: Array[Vector3] = []
+	if rival >= 0:
+		rivales = _sitios_vivos(combate.escuadron[rival])
+	efectos.habilidad(quien.habilidad, suyos[0], donde, nuevo.radio / 1000.0, color, suyos, rivales)
+
+
+func _sitios_vivos(e: int) -> Array[Vector3]:
+	var lista: Array[Vector3] = []
+	for i: int in combate.miembros(combate.escuadrones[e]):
+		if combate.vida[i] > 0:
+			lista.append(_sitio(i))
+	return lista
 
 
 func _mover_figuras(transformadas: Array[Transform3D]) -> void:
@@ -422,6 +493,11 @@ func _animar(i: int, animador: AnimationPlayer) -> void:
 		return
 	var haciendo := animador.current_animation
 	animador.speed_scale = 0.0 if combate.tiene(i, Combate.Estado.ATURDIR) else 1.0
+	if _toca_habilidad[i]:
+		_toca_habilidad[i] = 0
+		if animador.has_animation("habilidad"):
+			animador.play("habilidad", 0.08, 1.0)
+			return
 	if combate.paso_ataque[i] != _ataque_visto[i]:
 		_ataque_visto[i] = combate.paso_ataque[i]
 		animador.stop(true)
@@ -429,14 +505,14 @@ func _animar(i: int, animador: AnimationPlayer) -> void:
 		return
 	if combate.paso_herida[i] != _herida_vista[i]:
 		_herida_vista[i] = combate.paso_herida[i]
-		if haciendo != "atacar" and animador.has_animation("golpe"):
+		if haciendo not in ["atacar", "habilidad"] and animador.has_animation("golpe"):
 			animador.play("golpe", 0.05, 1.0)
 			return
-	if _anda[i] > 0.5:
+	if _anda[i] > 0.5 and haciendo != "habilidad":
 		var metros := Vector2(combate.x[i] - combate.x_antes[i], combate.y[i] - combate.y_antes[i]).length() / 1000.0 * Combate.PASOS_POR_SEGUNDO
 		var natural := Modelos.PASO_POR_SEGUNDO * _alto[i] / Modelos.ALTO_DE_TRABAJO
 		animador.play("andar", 0.12, clampf(metros / natural, 0.6, 3.0))
-	elif haciendo != "atacar" and haciendo != "golpe":
+	elif haciendo not in ["atacar", "golpe", "habilidad"]:
 		animador.play("esperar", 0.15, 1.0)
 
 

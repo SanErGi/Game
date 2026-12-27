@@ -19,12 +19,21 @@ static func mejoras() -> Dictionary:
 	return _leer("res://datos/mejoras.json")
 
 
+static func rivales() -> Dictionary:
+	return _leer("res://datos/rivales.json")
+
+
 static func ejercitos() -> Dictionary:
 	return _leer("res://datos/ejercitos.json")
 
 
 static func partida() -> Dictionary:
 	return _leer("res://datos/partida.json")
+
+
+## Qué sonido y qué destello le toca a cada ataque; no afecta al combate.
+static func efectos() -> Dictionary:
+	return _leer("res://datos/efectos.json")
 
 
 static func _leer(ruta: String) -> Dictionary:
