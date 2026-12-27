@@ -47,9 +47,9 @@ EFECTOS = {
     "hilo": (3, -21, lambda a, p: [m("zip-out-soft", -3, 0.9 * p), m("foley-fabric-slide", -5, 1.4 * p, 0, 0.05, 0.2)]),
     "chorro": (3, -18, lambda a, p: [m("pop-large-out", -2, 0.8 * p), s(siseo(a, 0.35, 5000 * p, 1800, 0.008), -5)]),
     # --- Bajas
-    "muerte_chica": (4, -20, lambda a, p: [s(crujido(a, 0.1, 13, 1200, 6000), 0), m("pop-small-out", -6, 0.8 * p), m("impact-light-soft", -4, 1.1 * p, 0.06)]),
-    "muerte_media": (3, -17, lambda a, p: [s(crujido(a, 0.18, 24, 800, 5000), 0), m("impact-medium-soft", -2, 0.9 * p, 0.09), m("pop-medium-out", -8, 0.7 * p)]),
-    "muerte_grande": (2, -13.5, lambda a, p: [s(crujido(a, 0.35, 44, 500, 4500), -1), m("impact-deep-soft", 0, 0.9 * p, 0.28), m("transform-shrink", -10, 0.7 * p)]),
+    "muerte_chica": (4, -20, lambda a, p: [s(crujido(a, 0.1, 13, 1200, 6000), 0), m("pop-small-out", -6, 0.8 * p), m("impact-light-soft", -4, 1.1 * p, 0.06), m("props-splash", -9, 1.7 * p, 0.01, 0, 0.18), s(burbujas(a, 0.14, 6, 300, 900), -9, 0.03)]),
+    "muerte_media": (3, -17, lambda a, p: [s(crujido(a, 0.18, 24, 800, 5000), 0), m("impact-medium-soft", -2, 0.9 * p, 0.09), m("pop-medium-out", -8, 0.7 * p), m("props-splash", -5, 1.25 * p, 0.01, 0, 0.35), s(burbujas(a, 0.3, 12, 200, 700), -7, 0.05)]),
+    "muerte_grande": (2, -13.5, lambda a, p: [s(crujido(a, 0.35, 44, 500, 4500), -1), m("impact-deep-soft", 0, 0.9 * p, 0.28), m("transform-shrink", -10, 0.7 * p), m("props-splash", -2, 0.85 * p, 0.02, 0, 0.7), s(burbujas(a, 0.7, 22, 130, 500), -5, 0.08), *[m("impact-medium-soft", -8, 0.8 + 0.1 * k, 0.5 + 0.13 * k) for k in range(3)]]),
     # --- Habilidades: largas y distintas entre sí, para reconocerlas sin mirar. Las que saltan caen a los 0,4 s.
     "marea": (1, -14, lambda a, p: [m("whoosh-medium-medium", -5, 1.1), *[s(crujido(a, 0.06, 7, 1500, 6000), -5, 0.36 + 0.035 * k) for k in range(8)], *[m("impact-light-firm", -4, 0.9 + 0.05 * k, 0.37 + 0.04 * k) for k in range(6)], m("impact-heavy-soft", -5, 1, 0.4)]),
     "furia": (1, -14, lambda a, p: [m("cinematic-drum-big", -2, 1.2, 0, 0, 1.2), m("riser-1s-strong", -9, 1.5), s(aleteo(a, 0.8, 58, 1.9), -7, 0.05), m("mechanical-ratchet-heavy", -9, 1.2, 0.1)]),

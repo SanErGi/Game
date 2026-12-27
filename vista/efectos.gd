@@ -7,10 +7,19 @@ extends MultiMeshInstance3D
 ## futuro: así caen a tiempo los golpes que siguen a un salto.
 
 ## Deben coincidir con las constantes del sombreador.
-enum Forma { HUMO, CHISPA, ONDA, TAJO, ESQUIRLA, TELA, DESTELLO, MANCHA, CHARCO }
+enum Forma { HUMO, CHISPA, ONDA, TAJO, ESQUIRLA, TELA, DESTELLO, MANCHA, CHARCO, GOTA, SALPICON }
 
-const SITIOS := 1536
-const CHARCOS := 160
+enum Sangre { ROJA, DE_INSECTO, NINGUNA }
+
+const SITIOS := 2048
+const CHARCOS := 512
+const COLOR_SANGRE: Array[Color] = [Color("6d0b08"), Color("7f8a18"), Color("b9a67e")]
+## La carne que se ve en los cortes. Sin sangre es del color del caparazón por dentro.
+const COLOR_CARNE: Array[Color] = [Color("8c2219"), Color("998f38"), Color("7a6a4c")]
+## Cuánta sangre hace cada ataque y cada habilidad. Los que no están (hilo, chorro, red...) no cortan.
+const SANGRE_DE_GOLPE := {"mordisco": 0.25, "aguja": 0.4, "golpe": 0.3, "picadura": 0.5, "cuchilla": 1.0, "pinza": 0.9, "topetazo": 0.8}
+const SANGRE_DE_HABILIDAD := {"tajo": 2.2, "aguijonazo": 1.2, "embestida": 1.6, "mordisco_venenoso": 1.8, "patada": 0.8, "picado": 0.8,
+	"pasada": 1.0, "marea": 0.8, "aguijon": 0.8, "tenaza": 2.0, "estampida": 1.8}
 ## Segundos de juego entre dos frenazos: seguidos parecerían tirones del ordenador.
 const ENTRE_FRENAZOS := 0.8
 const VELOCIDAD_FRENAZO := 0.04
@@ -32,6 +41,7 @@ const MAGENTA := Color("ff5fc4")
 
 ## Sin destellos solo quedan las ondas del suelo, que dicen dónde ha caído una habilidad.
 var completos := true
+var sangre := Sangre.ROJA
 ## Cuánto tiembla la cámara ahora mismo, de 0 a 1. La pantalla de juego lo lee.
 var temblor := 0.0
 ## Segundos de reloj real que el juego debe quedarse casi parado, para que se note un golpe fuerte.
@@ -124,17 +134,68 @@ func ritmo(delta: float) -> float:
 
 
 ## Mancha que se queda hasta el siguiente combate.
-func _charco(sitio: Vector3, radio: float) -> void:
-	if not completos:
+## largo: 1 es redonda; más, alargada hacia angulo.
+func _charco(sitio: Vector3, radio: float, en := 0.0, color := COLOR_SANGRE[sangre], forma := Forma.CHARCO, angulo := randf() * TAU) -> void:
+	if not completos or sangre == Sangre.NINGUNA:
 		return
 	var n := _siguiente_charco
 	_siguiente_charco = (_siguiente_charco + 1) % CHARCOS
 	_charcos.set_instance_transform(n, Transform3D(Vector3.ZERO, Vector3.ZERO,
-		Vector3(radio * 0.4, radio, randf() * TAU), Vector3(sitio.x, 0.03 + n * 0.0001, sitio.z)))
-	var color := LODO.darkened(randf_range(0.45, 0.6)).srgb_to_linear()
-	color.a = 0.6
-	_charcos.set_instance_color(n, color)
-	_charcos.set_instance_custom_data(n, Color(_reloj, 100000.0, Forma.CHARCO, 0))
+		Vector3(radio * 0.4, radio, angulo), Vector3(sitio.x, 0.03 + n * 0.0001, sitio.z)))
+	var lineal := color.darkened(randf_range(0.1, 0.3)).srgb_to_linear()
+	lineal.a = 0.82
+	_charcos.set_instance_color(n, lineal)
+	_charcos.set_instance_custom_data(n, Color(_reloj + en, 1000.0, forma, 0))
+
+
+## Un chorro de gotas hacia donde va el golpe; algunas dejan mancha donde caen. cuanto: 1 es un buen tajo.
+func sangrar(sitio: Vector3, hacia: Vector3, cuanto: float, en := 0.0) -> void:
+	if sangre == Sangre.NINGUNA:
+		return
+	for n in ceili(cuanto * 9.0):
+		var v := hacia * randf_range(1.0, 4.2) * (0.6 + cuanto * 0.4) + _al_azar(1.3 + cuanto * 0.5, 0.8)
+		_gota(sitio, v, randf_range(0.05, 0.1) * (0.8 + cuanto * 0.25), en)
+		if randf() < 0.22:
+			# Dónde cae: lo mismo que calcula el sombreador, sin el freno.
+			var cae := (v.y + sqrt(v.y * v.y + 2.0 * 12.0 * sitio.y)) / 12.0
+			_charco(sitio + v * cae * 0.75, randf_range(0.07, 0.16) * (0.8 + cuanto * 0.3), en + cae)
+
+
+func _gota(sitio: Vector3, velocidad: Vector3, tamano: float, en := 0.0) -> void:
+	_poner(Forma.GOTA, sitio, COLOR_SANGRE[sangre].darkened(randf_range(0.0, 0.3)), tamano, randf_range(0.5, 0.75), {
+		"velocidad": velocidad, "gravedad": 12.0, "freno": 0.7, "hasta": tamano * 0.6, "en": en})
+
+
+## Un trozo de bicho que golpea el suelo. fuerza: a qué velocidad cae.
+func trozo_al_suelo(sitio: Vector3, tamano: float, fuerza: float) -> void:
+	if tamano > 0.12 or randf() < 0.3:
+		_charco(sitio, tamano * randf_range(0.7, 1.1))
+	if tamano > 0.3 and fuerza > 2.0:
+		_humo(Vector3(sitio.x, 0.1, sitio.z), POLVO, 2, tamano * 0.5, tamano * 0.7, 0.5, {"opaco": 0.4})
+		if sangre != Sangre.NINGUNA:
+			for n in 3:
+				_gota(sitio, _al_azar(1.6, 0.6), 0.06)
+
+
+func gotear_del_trozo(sitio: Vector3, velocidad: Vector3) -> void:
+	if sangre != Sangre.NINGUNA:
+		_gota(sitio, velocidad * 0.35 + _al_azar(0.3), randf_range(0.05, 0.09))
+
+
+## Un herido que va dejando rastro.
+func gotear(sitio: Vector3, alto: float) -> void:
+	if sangre == Sangre.NINGUNA:
+		return
+	var desde := sitio + Vector3(randf_range(-0.12, 0.12), 0.45, randf_range(-0.12, 0.12)) * alto
+	_gota(desde, Vector3.ZERO, 0.05 + alto * 0.01)
+	_charco(desde, (0.04 + 0.035 * alto) * randf_range(0.7, 1.3), sqrt(desde.y / 6.0))
+
+
+## Sale del cuerpo de un envenenado: la sangre va mezclada con el veneno, que sigue burbujeando.
+func veneno_derramado(sitio: Vector3, alto: float) -> void:
+	_charco(sitio, alto * 0.3, 0.15, VENENO.darkened(0.35))
+	for n in 5 + int(alto * 2.0):
+		_humo(sitio + ARRIBA * 0.08, VENENO, 1, alto * 0.25, 0.08, 0.6, {"velocidad": Vector3(0, 0.6, 0), "hasta": 0.17, "opaco": 0.7, "brillo": 0.3, "en": 0.2 + randf() * 2.5})
 
 
 ## opciones: velocidad, gravedad, freno, giro, angulo, hasta (tamaño al morir), en (segundos que tarda en nacer),
@@ -252,13 +313,17 @@ func golpe(estilo: String, sitio: Vector3, hacia: Vector3, en := 0.0) -> void:
 func caida(sitio: Vector3, alto: float) -> void:
 	var centro := sitio + ARRIBA * alto * 0.4
 	_esquirlas(centro, Color("6d5b3a"), 2 if alto < 1.0 else (5 if alto < 2.0 else 12), 1.6 + alto, 0.05 + alto * 0.025)
-	# Salpicadura de savia: gotas que caen y el fogonazo del reventón.
-	for n in (4 if alto < 1.0 else (9 if alto < 2.0 else 22)):
-		_poner(Forma.CHISPA, centro, LODO.darkened(randf_range(0.15, 0.5)), randf_range(0.06, 0.1) * (0.8 + alto * 0.3), randf_range(0.4, 0.8), {
-			"velocidad": _al_azar(1.6 + alto, 0.9), "gravedad": 12.0, "freno": 0.8, "hasta": 0.04})
-	_destello(centro, SAVIA, 0.35 + alto * 0.3, 0.1)
+	# El reventón: una nube, gotas que caen, y salpicaduras alargadas alrededor del charco.
+	if sangre != Sangre.NINGUNA:
+		for n in (6 if alto < 1.0 else (14 if alto < 2.0 else 34)):
+			_gota(centro, _al_azar(1.6 + alto, 0.9), randf_range(0.06, 0.11) * (0.8 + alto * 0.3))
+		_humo(centro, COLOR_SANGRE[sangre], 2 if alto < 1.0 else 5, alto * 0.15, 0.16 + alto * 0.14, 0.35, {"opaco": 0.55})
+		for n in (2 if alto < 1.0 else (4 if alto < 2.0 else 9)):
+			var a := randf() * TAU
+			_charco(sitio + Vector3(cos(a), 0, sin(a)) * alto * randf_range(0.4, 0.75), alto * randf_range(0.13, 0.26), 0.08,
+				COLOR_SANGRE[sangre], Forma.SALPICON, a)
 	_humo(sitio + ARRIBA * 0.15, POLVO, 2 if alto < 1.0 else 4, alto * 0.3, 0.2 + alto * 0.16, 0.6, {"opaco": 0.5})
-	_charco(sitio, alto * 0.45)
+	_charco(sitio, alto * 0.38)
 	if alto > 2.0:
 		_polvareda(sitio, 1.5, 12)
 		_temblar(0.7)

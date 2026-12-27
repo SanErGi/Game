@@ -5,7 +5,16 @@ extends RefCounted
 ## No crea objetos: cambia la malla del bicho por la rota (Rotura) y mueve sus huesos. Los restos se quedan hasta el
 ## final del combate; cuando paran dejan de calcularse, se apagan y pierden la sombra, así que cuestan menos que un bicho vivo.
 
+## Un trozo toca el suelo por primera vez.
+signal choca(sitio: Vector3, tamano: float, fuerza: float)
+## Un trozo grande va soltando gotas por el aire.
+signal gotea(sitio: Vector3, velocidad: Vector3)
+
 const GRAVEDAD := 14.0
+const GRAVEDAD_ALA := 3.2
+const AIRE_ALA := 2.6
+const SEGUNDOS_SACUDIDAS := 2.2
+const SEGUNDOS_GOTEO := 0.7
 const AIRE := 1.1  # Freno del aire, para que no acaben lejos de donde cayó.
 const REBOTE := 0.32
 const ROCE := 0.55  # Lo que conserva de su velocidad al tocar el suelo.
@@ -34,6 +43,8 @@ var _padre := PackedInt32Array()  # trozo del que cuelga su hueso
 var _desde_padre: Array[Transform3D] = []  # inversa de la posición del hueso padre respecto a su trozo
 var _tumbado := PackedByteArray()
 var _quieto := PackedByteArray()
+var _sacude := PackedFloat32Array()  # segundos que le quedan de sacudidas
+var _edad := 0.0
 
 
 ## empuje: hacia dónde y con cuánta fuerza le dieron el último golpe. alto: el del bicho, en metros.
@@ -78,6 +89,8 @@ func _init(cuerpo: MeshInstance3D, esqueleto: Skeleton3D, rotura: Rotura, materi
 		_giro.append(Vector3(randf_range(-1, 1), randf_range(-2, 2), randf_range(-1, 1)) * 11.0 / pesado / sqrt(alto))
 	_tumbado.resize(rotura.trozos.size())
 	_quieto.resize(rotura.trozos.size())
+	for trozo in rotura.trozos:
+		_sacude.append(randf_range(0.5, 1.0) * SEGUNDOS_SACUDIDAS if trozo.es_miembro and randf() < 0.45 else 0.0)
 
 
 ## Deja el bicho como estaba.
@@ -101,11 +114,14 @@ func avanzar(delta: float) -> void:
 				_cuerpo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		return
 	var pasos := ceili(delta / PASO_MAXIMO)
+	_edad += delta
 	_parado = true
 	for n in _centro.size():
 		for p in pasos:
 			if not _quieto[n]:
 				_mover(n, delta / pasos)
+		if _edad < SEGUNDOS_GOTEO and not _tumbado[n] and _mitad[n].length() > 0.22 and randf() < delta * 14.0:
+			gotea.emit(_centro[n], _velocidad[n])
 		_parado = _parado and _quieto[n] == 1
 	var huesos: Array[Transform3D] = []
 	for n in _centro.size():
@@ -119,8 +135,12 @@ func avanzar(delta: float) -> void:
 
 func _mover(n: int, delta: float) -> void:
 	var v := _velocidad[n]
-	v.y -= GRAVEDAD * delta
-	v -= v * minf(1.0, AIRE * delta)
+	var ala := _rotura.trozos[n].es_ala and not _tumbado[n] and v.y < 0.0
+	v.y -= (GRAVEDAD_ALA if ala else GRAVEDAD) * delta
+	v -= v * minf(1.0, (AIRE_ALA if ala else AIRE) * delta)
+	if ala:
+		# Se mece de lado a lado mientras baja.
+		v += _base[n].x * sin(_edad * 7.0 + n) * 5.0 * delta
 	var centro := _centro[n] + v * delta
 	var giro := _giro[n]
 	if giro.length_squared() > 1e-6:
@@ -133,14 +153,27 @@ func _mover(n: int, delta: float) -> void:
 	bajo *= 0.8  # La caja siempre es mayor que el trozo.
 	if centro.y < bajo:
 		centro.y = bajo
-		_tumbado[n] = 1
+		if not _tumbado[n]:
+			_tumbado[n] = 1
+			choca.emit(centro, _mitad[n].length(), -v.y)
 		v = Vector3(v.x * ROCE, -v.y * REBOTE if v.y < -1.0 else 0.0, v.z * ROCE)
 		giro *= 0.6
 		if v.length_squared() < 0.01 and _acostado(b, _mitad[n]):
-			_quieto[n] = 1
+			if _sacude[n] > 0.0:
+				_sacudir(n, delta)
+			else:
+				_quieto[n] = 1
 	_centro[n] = centro
 	_velocidad[n] = v
 	_giro[n] = giro
+
+
+## Las patas arrancadas de un insecto siguen moviéndose un rato: tirones cortos, cada vez más débiles.
+func _sacudir(n: int, delta: float) -> void:
+	_sacude[n] -= delta
+	if sin(_edad * 5.0 + n * 1.7) > 0.1:
+		var fuerza := 9.0 * _sacude[n] / SEGUNDOS_SACUDIDAS
+		_base[n] = Basis(Vector3.UP, sin(_edad * 34.0 + n) * fuerza * delta) * _base[n]
 
 
 ## El eje que acaba en vertical: el más corto, salvo el Y, que va a lo largo del hueso. Así ningún trozo se queda de pie.

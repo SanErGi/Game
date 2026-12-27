@@ -13,10 +13,14 @@ const CORTES := "^(head|cabeza|chest|pecho" \
 	+ "|(wing|elytron).*" \
 	+ "|abdomen|abdomen1|abdomen3|gaster|ab1|ab3|tail01|tail04|tail07|cola1|cola3|cola5)$"
 
+const MIEMBROS: Array[String] = ["arm", "forearm", "thigh", "shin", "brazo", "antebrazo", "muslo", "pierna", "pata"]
+
 ## Un trozo: hueso del que cuelga (-1 = la cadera) y su caja, en el espacio de ese hueso en reposo.
 class Trozo:
 	var hueso: int
 	var caja: AABB
+	var es_ala := false  # Cae planeando.
+	var es_miembro := false  # Puede dar sacudidas en el suelo.
 
 var malla: ArrayMesh
 var trozos: Array[Trozo] = []
@@ -71,19 +75,21 @@ func _repartir_huesos(esqueleto: Skeleton3D, usados: Dictionary) -> void:
 	var cadera := 0
 	for nombre: String in ["pelvis", "cadera"]:
 		cadera = maxi(cadera, esqueleto.find_bone(nombre))
-	_nuevo_trozo(cadera)
+	_nuevo_trozo(cadera, "cadera")
 	# Los padres siempre van antes que los hijos.
 	for h in esqueleto.get_bone_count():
 		var padre := esqueleto.get_bone_parent(h)
 		if usados.has(h) and corte.search(esqueleto.get_bone_name(h)):
 			trozo_de[h] = trozos.size()
-			_nuevo_trozo(h)
+			_nuevo_trozo(h, esqueleto.get_bone_name(h))
 		else:
 			trozo_de[h] = trozo_de[padre] if padre >= 0 else 0
 
 
-func _nuevo_trozo(hueso: int) -> void:
+func _nuevo_trozo(hueso: int, nombre: String) -> void:
 	var trozo := Trozo.new()
+	trozo.es_ala = nombre.begins_with("wing")
+	trozo.es_miembro = MIEMBROS.any(func(m: String) -> bool: return nombre.begins_with(m))
 	trozo.hueso = hueso
 	trozos.append(trozo)
 

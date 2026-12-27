@@ -189,6 +189,7 @@ func _leer_opciones() -> void:
 	interfaz.detallados.set_pressed_no_signal(archivo.get_value("bando", "detallados", true))
 	interfaz.plantas.set_pressed_no_signal(archivo.get_value("grafica", "plantas", true))
 	interfaz.destellos.set_pressed_no_signal(archivo.get_value("grafica", "destellos", true))
+	interfaz.sangre.selected = archivo.get_value("grafica", "sangre", Efectos.Sangre.ROJA)
 	interfaz.volumen_musica.set_value_no_signal(archivo.get_value("sonido", "musica", 60))
 	interfaz.volumen_efectos.set_value_no_signal(archivo.get_value("sonido", "efectos", 80))
 	_pasar_opciones()
@@ -202,6 +203,8 @@ func _pasar_opciones() -> void:
 	vista.barras = interfaz.vida.selected as VistaCombate.Vida
 	pradera.mostrar_plantas(interfaz.plantas.button_pressed)
 	vista.efectos.completos = interfaz.destellos.button_pressed
+	if vista.efectos.sangre != interfaz.sangre.selected:
+		vista.cambiar_sangre(interfaz.sangre.selected as Efectos.Sangre)
 	Sonido.poner_volumen("Musica", interfaz.volumen_musica.value / 100.0)
 	Sonido.poner_volumen("Efectos", interfaz.volumen_efectos.value / 100.0)
 
@@ -219,6 +222,7 @@ func _aplicar_opciones() -> void:
 	archivo.set_value("bando", "detallados", interfaz.detallados.button_pressed)
 	archivo.set_value("grafica", "plantas", interfaz.plantas.button_pressed)
 	archivo.set_value("grafica", "destellos", interfaz.destellos.button_pressed)
+	archivo.set_value("grafica", "sangre", interfaz.sangre.selected)
 	archivo.set_value("sonido", "musica", interfaz.volumen_musica.value)
 	archivo.set_value("sonido", "efectos", interfaz.volumen_efectos.value)
 	archivo.save(OPCIONES)

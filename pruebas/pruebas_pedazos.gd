@@ -49,10 +49,10 @@ func _probar_tipo(unidades: Dictionary, tipo: String) -> void:
 	var vida := combate.vida[0]
 	combate.vida[0] = 0
 	combate.paso_muerte[0] = combate.paso
-	for n in 180:
+	for n in 300:
 		vista.actualizar(1.0 / 60.0, 0.5)
 	var pedazos: Pedazos = vista._pedazos[0]
-	_comprobar(cuerpo.mesh == rotura.malla and pedazos._parado, "%s: a los 3 segundos todos los trozos están quietos" % tipo)
+	_comprobar(cuerpo.mesh == rotura.malla and pedazos._parado, "%s: a los 5 segundos todos los trozos están quietos" % tipo)
 	var lejos := 0.0
 	var bajo_tierra := false
 	for centro in pedazos._centro:
