@@ -7,6 +7,7 @@ signal continuar
 signal nueva(ventaja: String)
 signal desbloquear(clave: String)
 signal desbloquear_todo
+signal probar_jefe
 signal borrar_progreso
 signal salir
 
@@ -134,6 +135,7 @@ func mostrar_coleccion() -> void:
 	var abajo := _fila()
 	_boton(abajo, "Volver", mostrar_principal)
 	_boton_con_aviso(abajo, "Desbloquear todo (para probar)", "¿Todo gratis? Pulsa otra vez", desbloquear_todo.emit)
+	_boton(abajo, "Probar el titán Hércules", probar_jefe.emit)
 	_boton_con_aviso(abajo, "Borrar el progreso", "¿Borrar todo? Pulsa otra vez", borrar_progreso.emit)
 	_centrada("Lo que desbloquees vale para las partidas nuevas, no para la que tengas a medias.", 14, Interfaz.TEXTO_SUAVE)
 

@@ -23,6 +23,7 @@ var camara := Camera3D.new()
 var interfaz := Interfaz.new()
 var sonido := Sonido.new()
 
+var _de_prueba := false  # ni se guarda ni da ámbar, y no toca la partida que haya a medias
 var _velocidad := 1
 var _acumulado := 0.0
 var _espera_final := 0.0
@@ -61,6 +62,9 @@ func _ready() -> void:
 		sonido.efecto("mejora")
 		_preparar())
 	interfaz.nueva_partida.connect(func() -> void:
+		if _de_prueba:
+			_probar_jefe()
+			return
 		_abandonar()
 		empezar())
 	interfaz.ir_al_menu.connect(_ir_al_menu)
@@ -73,6 +77,7 @@ func _ready() -> void:
 	interfaz.menu.desbloquear_todo.connect(func() -> void:
 		progreso.desbloquear_todo()
 		_progreso_cambiado("mejora"))
+	interfaz.menu.probar_jefe.connect(_probar_jefe)
 	interfaz.menu.borrar_progreso.connect(func() -> void:
 		progreso = Progreso.new()
 		interfaz.menu.progreso = progreso
@@ -102,8 +107,17 @@ func empezar(semilla := randi() % 1000000, ventaja := "") -> void:
 	interfaz.avisar("Compra escuadrones abajo, arrástralos a tu mitad del tablero y pulsa PELEAR", Color.WHITE, 9.0)
 
 
+## Va directo a la ronda del jefe con un ejército ya hecho, para verlo sin jugar once rondas.
+func _probar_jefe() -> void:
+	_poner_partida(Partida.de_datos(DatosJuego.prueba_del_jefe()))
+	_de_prueba = true
+	_preparar()
+	interfaz.avisar("Ejército de prueba: puedes recolocarlo. No da ámbar ni toca tu partida guardada", Color.WHITE, 9.0)
+
+
 func _poner_partida(cual: Partida) -> void:
 	partida = cual
+	_de_prueba = false
 	interfaz.partida = cual
 	_niveles.clear()
 	for e in cual.escuadrones:
@@ -141,12 +155,16 @@ func _continuar() -> void:
 
 
 func _guardar() -> void:
+	if _de_prueba:
+		return
 	if not Guardado.escribir(Guardado.PARTIDA, partida.guardar()):
 		interfaz.avisar("No se puede guardar la partida: ¿queda sitio en el disco?", Interfaz.MAL)
 
 
 ## Cobra el ámbar y quita la partida guardada. Se llama una vez por partida.
 func _terminar() -> int:
+	if _de_prueba:
+		return 0
 	var ganado := progreso.cobrar(partida)
 	Guardado.borrar(Guardado.PARTIDA)
 	progreso.guardar()

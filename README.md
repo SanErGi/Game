@@ -28,6 +28,7 @@ mejora los suyos. Son 12 rondas, en la última saca a su jefe, y tienes 3 vidas.
 - Contra el jefe de la ronda 12 hay que ganar: si pierdes o empatas, se acaba la partida aunque te queden vidas.
 - Pasa el ratón por el recuadro del rival para ver a su jefe y su punto débil. El titán Hércules, el del muro de caparazones, es el
   primero de los grandes: sale con menos escolta y cambia de forma de pelear a media vida. Su presentación se salta con un clic o una tecla.
+  Para verlo sin esperar a que te toque: menú, **Colección**, **Probar el titán Hércules**. No da ámbar ni toca tu partida guardada.
 - A los 40 segundos de combate llega el agotamiento: la armadura deja de proteger y los miriápodos no se curan.
 - En combate: espacio para pausar; 1, 2 y 4 para la velocidad. La rueda del ratón acerca y aleja.
 - En **Opciones** están los colores de cada bando, **Medir mi PC** y **Hierba y flores**, que quita las plantas de la

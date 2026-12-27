@@ -167,6 +167,24 @@ func _menu_y_guardado() -> void:
 	_comprobar(_juego.partida.ventaja == "muda" and _juego.partida.vidas == 4, "la ventaja elegida se aplica")
 	_comprobar(_juego.progreso.partidas == 2, "la abandonada cuenta como jugada")
 
+	# Probar el jefe no cambia ni la partida guardada ni el ámbar.
+	_juego._ir_al_menu()
+	await _esperar(3)
+	var guardada := FileAccess.get_file_as_string(CARPETA + Guardado.PARTIDA)
+	var progreso_antes = [_juego.progreso.ambar, _juego.progreso.partidas]
+	await _pulsar_boton("Colección")
+	await _pulsar_boton("Probar el titán")
+	_comprobar(_juego.fase == _juego.Fase.PREPARAR and _juego.partida.es_final() and _juego.partida.crear_combate().jefe >= 0,
+		"se puede ir directo al titán")
+	var prueba: Partida = _juego.partida
+	_juego.interfaz.nueva_partida.emit()
+	await _esperar(3)
+	_comprobar(_juego.partida != prueba and _juego.partida.es_final(), "empezar de nuevo repite la prueba")
+	_juego.interfaz.pelear.emit()
+	await _esperar(3)
+	_comprobar(_juego._terminar() == 0 and progreso_antes == [_juego.progreso.ambar, _juego.progreso.partidas]
+		and FileAccess.get_file_as_string(CARPETA + Guardado.PARTIDA) == guardada, "y no da ámbar ni toca la partida guardada")
+
 	# Una partida guardada que no se entiende.
 	FileAccess.open(CARPETA + Guardado.PARTIDA, FileAccess.WRITE).store_string("{\"version\": 0}")
 	await _reabrir()

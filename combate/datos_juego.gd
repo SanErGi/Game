@@ -46,6 +46,11 @@ static func progreso() -> Dictionary:
 	return _leer("res://datos/progreso.json")
 
 
+## Una partida guardada justo antes del jefe, para verlo sin jugar once rondas.
+static func prueba_del_jefe() -> Dictionary:
+	return _leer("res://datos/prueba_del_jefe.json")
+
+
 ## Qué sonido y qué destello le toca a cada ataque; no afecta al combate.
 static func efectos() -> Dictionary:
 	return _leer("res://datos/efectos.json")
