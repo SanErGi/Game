@@ -25,6 +25,8 @@ mejora los suyos. Son 12 rondas, en la última saca a su jefe, y tienes 3 vidas.
   **Continuar**. Si lo cierras en pleno combate, se repite el mismo combate con el mismo ejército.
 - Cada ronda ganada da 1 de **ámbar**, y el jefe 5 más, aunque pierdas o abandones. En la **Colección** se gasta en bichos
   nuevos para tu tienda y en ventajas, de las que eliges una por partida. Ahí mismo está **Desbloquear todo (para probar)**.
+- El rival recuerda el ejército que sacaste en la ronda anterior y ensaya contra él antes de comprar. Si eso le hace
+  elegir otra cosa, lo verás arriba a la izquierda: «Te ha visto y trae: …». El que preparas en esta ronda no lo conoce.
 - Contra el jefe de la ronda 12 hay que ganar: si pierdes o empatas, se acaba la partida aunque te queden vidas.
 - A los 40 segundos de combate llega el agotamiento: la armadura deja de proteger y los miriápodos no se curan.
 - En combate: espacio para pausar; 1, 2 y 4 para la velocidad. La rueda del ratón acerca y aleja.
@@ -40,7 +42,8 @@ Aros sobre los bichos: amarillo, inmovilizado; verde, envenenado; morado, pega m
   tiempos en pasos de 1/20 s. Para pasar una habilidad de una unidad a otra, cambia `"habilidad"` en `unidades.json`.
 - `combate/`: las reglas del combate. No sabe nada de gráficos y la misma semilla da siempre el mismo combate.
 - `partida/`: oro, tienda, tablero y rondas. `colonia.gd` es lo que comparten jugador y rival, y `jugador_automatico.gd`
-  juega por el rival y en las pruebas de equilibrio. `guardado.gd` lee y escribe los archivos del jugador y `progreso.gd`
+  juega por el rival y en las pruebas de equilibrio. El rival prepara cada ronda en otro hilo mientras se ve el combate
+  anterior (`adelantar_rival`), porque ensayar le lleva un par de segundos. `guardado.gd` lee y escribe los archivos del jugador y `progreso.gd`
   lleva el ámbar y los desbloqueos (precios en `datos/progreso.json`). Lo nuevo que cambie durante una partida tiene que
   entrar en `guardar()` y `recuperar()`; `pruebas_guardado.gd` avisa si falta.
   La dificultad se ajusta con `oro_del_rival` en `datos/partida.json`.
@@ -58,5 +61,5 @@ Aros sobre los bichos: amarillo, inmovilizado; verde, envenenado; morado, pega m
 
 - La hormiga obrera, la libélula, el escarabajo rinoceronte, el escorpión, la mantis, la araña tejedora, la avispa, el saltamontes, el ciempiés y el milpiés usan su modelo de Blender. La mariquita, la hormiga soldado, la hormiga bala y el escarabajo bombardero son figuras provisionales.
 - La música y los sonidos son una primera versión, hecha por programa y sin oído humano que la haya revisado.
-- El rival no mira tu ejército: compra según sus favoritas, no para contrarrestarte.
+- El rival solo mira tu ejército para comprar: no mueve sus escuadrones según dónde pones los tuyos.
 - El equilibrio se ha ajustado con un jugador automático, no con personas.

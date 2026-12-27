@@ -36,6 +36,8 @@ const POR_NIVEL: Array[int] = [100, 180, 320]
 const ARMADURA_ACORAZADO := 5
 ## La que ganan los propios acorazados con la sinergia completa, a nivel 1.
 const ARMADURA_COMPLETA := 12
+## Mejora Colonia mixta: tanto por ciento de vida y daño por cada familia distinta.
+const COLONIA_MIXTA := 3
 ## Con los alados al completo, su daño en tanto por ciento.
 const DANO_ALADOS := 140
 ## Por mucha armadura que haya, de cada golpe pasa al menos este tanto por ciento.
@@ -246,7 +248,7 @@ func _mejorar_ejercitos() -> void:
 		for e: Dictionary in suyos:
 			familias[_unidades[e.tipo].familia] = true
 			solitarios += int(_unidades[e.tipo].escuadron == "solitario")
-		var extra := familias.size() * 4 if tiene_mejora(lado, "colonia_mixta") else 0
+		var extra := familias.size() * COLONIA_MIXTA if tiene_mejora(lado, "colonia_mixta") else 0
 		for e: Dictionary in suyos:
 			var u: Dictionary = _unidades[e.tipo]
 			var mas_vida := extra
@@ -286,6 +288,17 @@ func _proteger_a_los_de_detras() -> void:
 
 func miembros(e: Dictionary) -> Array:
 	return range(e.primero, e.primero + e.bichos)
+
+
+## De 0 a 1, la parte de su vida inicial que conserva un bando.
+func vida_que_queda(lado: int) -> float:
+	var queda := 0
+	var total := 0
+	for i in cantidad:
+		if bando[i] == lado:
+			queda += vida[i]
+			total += vida_maxima[i]
+	return float(queda) / maxi(1, total)
 
 
 func agotados() -> bool:

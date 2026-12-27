@@ -272,6 +272,7 @@ func _pelear() -> void:
 	fase = Fase.COMBATE
 	partida.peleando = true
 	_guardar()
+	partida.adelantar_rival()
 	_acumulado = 0.0
 	_espera_final = 0.0
 	_agotados = false
