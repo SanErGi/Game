@@ -11,8 +11,8 @@ enum Forma { HUMO, CHISPA, ONDA, TAJO, ESQUIRLA, TELA, DESTELLO, MANCHA, CHARCO,
 
 enum Sangre { ROJA, DE_INSECTO, NINGUNA }
 
-const SITIOS := 2048
-const CHARCOS := 512
+const SITIOS := 4096
+const CHARCOS := 1024
 const COLOR_SANGRE: Array[Color] = [Color("6d0b08"), Color("7f8a18"), Color("b9a67e")]
 ## La carne que se ve en los cortes. Sin sangre es del color del caparazón por dentro.
 const COLOR_CARNE: Array[Color] = [Color("8c2219"), Color("998f38"), Color("7a6a4c")]
@@ -27,6 +27,9 @@ const VELOCIDAD_FRENAZO := 0.04
 const GOLPES_COMPLETOS := 8
 const SALTO := float(Combate.PASOS_SALTO) / Combate.PASOS_POR_SEGUNDO
 const ARRIBA := Vector3.UP
+## Cómo vuelan las gotas de sangre.
+const GRAVEDAD_GOTA := 12.0
+const FRENO_GOTA := 0.7
 
 const POLVO := Color("b9a67e")
 const SAVIA := Color("cfe07a")
@@ -133,67 +136,91 @@ func ritmo(delta: float) -> float:
 	return VELOCIDAD_FRENAZO
 
 
-## Mancha que se queda hasta el siguiente combate.
-## largo: 1 es redonda; más, alargada hacia angulo.
-func _charco(sitio: Vector3, radio: float, en := 0.0, color := COLOR_SANGRE[sangre], forma := Forma.CHARCO, angulo := randf() * TAU) -> void:
+## Mancha que se queda hasta el siguiente combate. opciones: en, color, forma, angulo, estrecho (ancho entre largo de un
+## salpicón) y crece (qué parte de lo que le falta crece por segundo: 3 es de golpe; 0.8, un charco que se va llenando).
+func _charco(sitio: Vector3, radio: float, opciones := {}) -> void:
 	if not completos or sangre == Sangre.NINGUNA:
 		return
 	var n := _siguiente_charco
 	_siguiente_charco = (_siguiente_charco + 1) % CHARCOS
-	_charcos.set_instance_transform(n, Transform3D(Vector3.ZERO, Vector3.ZERO,
-		Vector3(radio * 0.4, radio, angulo), Vector3(sitio.x, 0.03 + n * 0.0001, sitio.z)))
+	var crece: float = opciones.get("crece", 3.0)
+	_charcos.set_instance_transform(n, Transform3D(Vector3(opciones.get("estrecho", 0.3), crece, 0.0), Vector3.ZERO,
+		Vector3(radio * (0.4 if crece > 2.0 else 0.15), radio, opciones.get("angulo", randf() * TAU)), Vector3(sitio.x, 0.03 + n * 0.00005, sitio.z)))
+	var color: Color = opciones.get("color", COLOR_SANGRE[sangre])
 	var lineal := color.darkened(randf_range(0.1, 0.3)).srgb_to_linear()
 	lineal.a = 0.82
 	_charcos.set_instance_color(n, lineal)
-	_charcos.set_instance_custom_data(n, Color(_reloj + en, 1000.0, forma, 0))
+	_charcos.set_instance_custom_data(n, Color(_reloj + opciones.get("en", 0.0), 1000.0, opciones.get("forma", Forma.CHARCO), 0))
 
 
-## Un chorro de gotas hacia donde va el golpe; algunas dejan mancha donde caen. cuanto: 1 es un buen tajo.
+## Un chorro de sangre hacia donde va el golpe. cuanto: 1 es un buen tajo.
 func sangrar(sitio: Vector3, hacia: Vector3, cuanto: float, en := 0.0) -> void:
 	if sangre == Sangre.NINGUNA:
 		return
-	for n in ceili(cuanto * 9.0):
-		var v := hacia * randf_range(1.0, 4.2) * (0.6 + cuanto * 0.4) + _al_azar(1.3 + cuanto * 0.5, 0.8)
-		_gota(sitio, v, randf_range(0.05, 0.1) * (0.8 + cuanto * 0.25), en)
-		if randf() < 0.22:
-			# Dónde cae: lo mismo que calcula el sombreador, sin el freno.
-			var cae := (v.y + sqrt(v.y * v.y + 2.0 * 12.0 * sitio.y)) / 12.0
-			_charco(sitio + v * cae * 0.75, randf_range(0.07, 0.16) * (0.8 + cuanto * 0.3), en + cae)
+	for n in ceili(cuanto * 26.0):
+		# Un abanico estrecho: las rápidas son pequeñas y van juntas; las lentas, gruesas y sueltas.
+		var rapida := randf()
+		var v := hacia * lerpf(0.8, 5.0, rapida) * (0.6 + cuanto * 0.4) + _al_azar(0.5 + 0.7 * (1.0 - rapida), 0.8)
+		_gota(sitio, v, lerpf(0.055, 0.02, rapida) * randf_range(0.6, 1.3) * (0.85 + cuanto * 0.2), en, 0.09)
 
 
-func _gota(sitio: Vector3, velocidad: Vector3, tamano: float, en := 0.0) -> void:
-	_poner(Forma.GOTA, sitio, COLOR_SANGRE[sangre].darkened(randf_range(0.0, 0.3)), tamano, randf_range(0.5, 0.75), {
-		"velocidad": velocidad, "gravedad": 12.0, "freno": 0.7, "hasta": tamano * 0.6, "en": en})
+## Una gota que vuela, cae y, a veces, deja una mancha justo donde cae, alargada hacia donde iba.
+func _gota(sitio: Vector3, velocidad: Vector3, tamano: float, en := 0.0, mancha := 0.0) -> void:
+	# El vuelo es el mismo que calcula el sombreador.
+	var cae := 0.3
+	for n in 4:
+		var y := sitio.y + velocidad.y * (1.0 - exp(-FRENO_GOTA * cae)) / FRENO_GOTA - 0.5 * GRAVEDAD_GOTA * cae * cae
+		var baja := velocidad.y * exp(-FRENO_GOTA * cae) - GRAVEDAD_GOTA * cae
+		cae = clampf(cae - y / minf(baja, -0.5), 0.02, 1.6)
+	_poner(Forma.GOTA, sitio, COLOR_SANGRE[sangre].darkened(randf_range(0.0, 0.3)), tamano, cae, {
+		"velocidad": velocidad, "gravedad": GRAVEDAD_GOTA, "freno": FRENO_GOTA, "hasta": tamano * 0.8, "en": en})
+	if randf() < mancha:
+		var donde := sitio + velocidad * (1.0 - exp(-FRENO_GOTA * cae)) / FRENO_GOTA
+		var llano := Vector2(velocidad.x, velocidad.z) * exp(-FRENO_GOTA * cae)
+		var rapidez := llano.length()
+		# Cuanto más rasante cae, más larga es la mancha.
+		var radio := tamano * randf_range(1.5, 3.0)
+		if rapidez > 0.8:
+			_charco(donde, radio * (1.0 + minf(rapidez * 0.35, 1.6)), {"en": en + cae, "forma": Forma.SALPICON, "angulo": llano.angle(),
+				"estrecho": clampf(0.75 - rapidez * 0.13, 0.22, 0.7)})
+		else:
+			_charco(donde, radio, {"en": en + cae})
+
+
+## Sangre que sale de una herida abierta (ver Pedazos).
+func chorro_de_sangre(sitio: Vector3, velocidad: Vector3, cuanto: float) -> void:
+	if sangre != Sangre.NINGUNA:
+		_gota(sitio, velocidad, randf_range(0.02, 0.05) * (0.8 + 0.4 * cuanto), 0.0, 0.08)
+
+
+func charco_de_herida(sitio: Vector3, radio: float) -> void:
+	_charco(sitio, radio * randf_range(0.85, 1.2), {"crece": 0.7})
+
+
+func rastro(sitio: Vector3, hacia: Vector3, ancho: float) -> void:
+	_charco(sitio, ancho * 1.9, {"forma": Forma.SALPICON, "angulo": atan2(hacia.z, hacia.x), "estrecho": 0.5})
 
 
 ## Un trozo de bicho que golpea el suelo. fuerza: a qué velocidad cae.
 func trozo_al_suelo(sitio: Vector3, tamano: float, fuerza: float) -> void:
-	if tamano > 0.12 or randf() < 0.3:
-		_charco(sitio, tamano * randf_range(0.7, 1.1))
-	if tamano > 0.3 and fuerza > 2.0:
+	if fuerza < 1.5:
+		return
+	if tamano > 0.3:
 		_humo(Vector3(sitio.x, 0.1, sitio.z), POLVO, 2, tamano * 0.5, tamano * 0.7, 0.5, {"opaco": 0.4})
-		if sangre != Sangre.NINGUNA:
-			for n in 3:
-				_gota(sitio, _al_azar(1.6, 0.6), 0.06)
-
-
-func gotear_del_trozo(sitio: Vector3, velocidad: Vector3) -> void:
-	if sangre != Sangre.NINGUNA:
-		_gota(sitio, velocidad * 0.35 + _al_azar(0.3), randf_range(0.05, 0.09))
+	if sangre != Sangre.NINGUNA and tamano > 0.12:
+		for n in 3:
+			_gota(Vector3(sitio.x, 0.08, sitio.z), _al_azar(0.5 + fuerza * 0.25, 0.7), 0.035, 0.0, 0.4)
 
 
 ## Un herido que va dejando rastro.
 func gotear(sitio: Vector3, alto: float) -> void:
-	if sangre == Sangre.NINGUNA:
-		return
-	var desde := sitio + Vector3(randf_range(-0.12, 0.12), 0.45, randf_range(-0.12, 0.12)) * alto
-	_gota(desde, Vector3.ZERO, 0.05 + alto * 0.01)
-	_charco(desde, (0.04 + 0.035 * alto) * randf_range(0.7, 1.3), sqrt(desde.y / 6.0))
+	if sangre != Sangre.NINGUNA:
+		_gota(sitio + Vector3(randf_range(-0.12, 0.12), 0.45, randf_range(-0.12, 0.12)) * alto, Vector3.ZERO, 0.03 + alto * 0.008, 0.0, 1.0)
 
 
 ## Sale del cuerpo de un envenenado: la sangre va mezclada con el veneno, que sigue burbujeando.
 func veneno_derramado(sitio: Vector3, alto: float) -> void:
-	_charco(sitio, alto * 0.3, 0.15, VENENO.darkened(0.35))
+	_charco(sitio, alto * 0.3, {"en": 0.15, "color": VENENO.darkened(0.35), "crece": 1.2})
 	for n in 5 + int(alto * 2.0):
 		_humo(sitio + ARRIBA * 0.08, VENENO, 1, alto * 0.25, 0.08, 0.6, {"velocidad": Vector3(0, 0.6, 0), "hasta": 0.17, "opaco": 0.7, "brillo": 0.3, "en": 0.2 + randf() * 2.5})
 
@@ -230,7 +257,7 @@ func _chispas(sitio: Vector3, color: Color, cuantas: int, fuerza: float, hacia :
 
 func _esquirlas(sitio: Vector3, color: Color, cuantas: int, fuerza: float, tamano := 0.1, en := 0.0) -> void:
 	for n in cuantas:
-		_poner(Forma.ESQUIRLA, sitio, color.darkened(randf_range(0.0, 0.35)), tamano * randf_range(0.7, 1.4), randf_range(0.45, 0.8), {
+		_poner(Forma.ESQUIRLA, sitio, color.darkened(randf_range(0.0, 0.35)), tamano * randf_range(0.35, 0.85), randf_range(0.45, 0.8), {
 			"velocidad": _al_azar(fuerza, 0.9), "gravedad": 14.0, "freno": 0.8, "giro": randf_range(-14, 14), "angulo": randf() * TAU, "en": en})
 
 
@@ -261,7 +288,7 @@ func _destello(sitio: Vector3, color: Color, tamano: float, dura := 0.14, en := 
 
 
 func _tajo(sitio: Vector3, color: Color, tamano: float, dura := 0.2, en := 0.0) -> void:
-	_poner(Forma.TAJO, sitio, color, tamano, dura, {"hasta": tamano * 1.15, "angulo": randf_range(-0.9, 0.9) + (PI if randf() < 0.5 else 0.0), "en": en, "brillo": 0.6})
+	_poner(Forma.TAJO, sitio, color, tamano, dura, {"hasta": tamano * 1.15, "opaco": 0.55, "angulo": randf_range(-0.9, 0.9) + (PI if randf() < 0.5 else 0.0), "en": en, "brillo": 0.6})
 
 
 # --- Lo que pasa en el combate ------------------------------------------------------------------
@@ -310,24 +337,24 @@ func golpe(estilo: String, sitio: Vector3, hacia: Vector3, en := 0.0) -> void:
 			_esquirlas(sitio, Color("a08a5c"), 3, 2.2, 0.08, en)
 
 
-func caida(sitio: Vector3, alto: float) -> void:
-	var centro := sitio + ARRIBA * alto * 0.4
-	_esquirlas(centro, Color("6d5b3a"), 2 if alto < 1.0 else (5 if alto < 2.0 else 12), 1.6 + alto, 0.05 + alto * 0.025)
-	# El reventón: una nube, gotas que caen, y salpicaduras alargadas alrededor del charco.
-	if sangre != Sangre.NINGUNA:
-		for n in (6 if alto < 1.0 else (14 if alto < 2.0 else 34)):
-			_gota(centro, _al_azar(1.6 + alto, 0.9), randf_range(0.06, 0.11) * (0.8 + alto * 0.3))
-		_humo(centro, COLOR_SANGRE[sangre], 2 if alto < 1.0 else 5, alto * 0.15, 0.16 + alto * 0.14, 0.35, {"opaco": 0.55})
-		for n in (2 if alto < 1.0 else (4 if alto < 2.0 else 9)):
-			var a := randf() * TAU
-			_charco(sitio + Vector3(cos(a), 0, sin(a)) * alto * randf_range(0.4, 0.75), alto * randf_range(0.13, 0.26), 0.08,
-				COLOR_SANGRE[sangre], Forma.SALPICON, a)
-	_humo(sitio + ARRIBA * 0.15, POLVO, 2 if alto < 1.0 else 4, alto * 0.3, 0.2 + alto * 0.16, 0.6, {"opaco": 0.5})
-	_charco(sitio, alto * 0.38)
+## Lo que salta en el momento de morir. Lo que sangra después cada herida lo dice Pedazos.
+func caida(sitio: Vector3, alto: float, golpe: Golpe) -> void:
+	var tamano := 0 if alto < 1.0 else (1 if alto < 2.0 else 2)
+	var flojo := golpe.clase == Golpe.Clase.DERRUMBE
+	if not flojo:
+		_esquirlas(golpe.sitio, Color("6d5b3a"), [2, 5, 12][tamano], 1.6 + alto, 0.05 + alto * 0.025)
+	if sangre != Sangre.NINGUNA and not flojo:
+		var cuanto: float = [0.9, 1.6, 3.2][tamano]
+		if golpe.clase == Golpe.Clase.EXPLOSION:
+			for n in ceili(cuanto * 34.0):
+				_gota(sitio + ARRIBA * alto * 0.4, _al_azar(2.0 + alto, 0.9), randf_range(0.022, 0.055) * (0.8 + alto * 0.25), 0.0, 0.1)
+		else:
+			# Hacia donde iba el arma, un poco levantado para que se abra en el aire.
+			sangrar(golpe.sitio, (golpe.hacia * Vector3(1, 0.35, 1) + ARRIBA * 0.25).normalized(), cuanto * (0.7 if golpe.clase == Golpe.Clase.PUNZADA else 1.0))
+		_humo(golpe.sitio, COLOR_SANGRE[sangre], [2, 4, 6][tamano], alto * 0.1, 0.12 + alto * 0.1, 0.3, {"opaco": 0.5, "velocidad": golpe.hacia * 1.5})
 	if alto > 2.0:
-		_polvareda(sitio, 1.5, 12)
-		_temblar(0.7)
-		_frenar(0.11, 0.05)  # Con los trozos ya separados, para que se vean.
+		_temblar(0.55)
+		_frenar(0.11, 0.05)  # Con el corte ya abierto, para que se vea.
 
 
 func burbuja_de_veneno(sitio: Vector3, alto: float) -> void:

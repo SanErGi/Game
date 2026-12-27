@@ -17,6 +17,8 @@ func _probar() -> void:
 	for tipo: String in unidades:
 		_probar_tipo(unidades, tipo)
 	_probar_golpes(unidades)
+	_probar_direccion(unidades)
+	_probar_cortes(unidades)
 	print("TODO BIEN" if _fallos == 0 else "%d FALLOS" % _fallos)
 	quit(1 if _fallos else 0)
 
@@ -95,6 +97,85 @@ func _probar_golpes(unidades: Dictionary) -> void:
 	_comprobar(combate.huella() == igual.huella(), "y nada de eso cambia el combate")
 	_comprobar(vista.ultima_baja() != Vector3.INF, "se sabe dónde ha caído el último")
 	vista.free()
+
+
+## Un ataque de quien está a la izquierda mata a quien está a la derecha. Devuelve la vista, con el golpe recién dado.
+func _duelo(unidades: Dictionary, ataca: String, muere: String, lado: int) -> VistaCombate:
+	var vista := VistaCombate.new()
+	vista.unidades = unidades
+	root.add_child(vista)
+	var combate := Combate.new(unidades, [[ataca, 3, 0]], [[muere, 3, 0]], 1)
+	vista.preparar(combate, true)
+	var a: int = combate.miembros(combate.escuadrones[0])[0]
+	var m: int = combate.miembros(combate.escuadrones[1])[0]
+	for i in combate.cantidad:
+		combate.y[i] = 6000
+	combate.x[a] = -600 * lado
+	combate.x[m] = 600 * lado
+	combate.y[a] = 0
+	combate.y[m] = 0
+	combate.x_antes = combate.x.duplicate()
+	combate.y_antes = combate.y.duplicate()
+	combate.objetivo[a] = m
+	combate.objetivo[m] = a
+	vista.actualizar(0.5, 0.0)
+	combate.paso = 100
+	combate.paso_ataque[a] = 100
+	combate.vida[m] = 0
+	combate.paso_muerte[m] = 100
+	vista.actualizar(0.01, 0.0)
+	vista.set_meta("muerto", m)
+	return vista
+
+
+func _probar_direccion(unidades: Dictionary) -> void:
+	for ataca: String in ["escarabajo_rinoceronte", "mantis", "escorpion", "saltamontes", "hormiga_obrera"]:
+		for lado: int in [1, -1]:
+			var vista := _duelo(unidades, ataca, "avispa", lado)
+			var m: int = vista.get_meta("muerto")
+			var arma := Golpe.arma_de(ataca, null, null, null, null)
+			var antes := vista._pedazos[m] == null
+			for n in ceili(arma.cuando * 60.0) + 1:
+				vista.actualizar(1.0 / 60.0, 0.0)
+			_comprobar(antes and vista._pedazos[m] != null, "%s: el muerto cae cuando llega el arma, a los %.2f s" % [ataca, arma.cuando])
+			for n in 300:
+				vista.actualizar(1.0 / 60.0, 0.0)
+			var medio := 0.0
+			for centro in vista._pedazos[m]._centro:
+				medio += centro.x / vista._pedazos[m]._centro.size()
+			_comprobar((medio - 0.6 * lado) * lado > 0.1, "%s: golpea hacia %s y allí acaba (%.1f m)" % [ataca, "la derecha" if lado > 0 else "la izquierda", medio - 0.6 * lado])
+			vista.free()
+
+
+## Un filo que pasa por una articulación corta esa, y lo demás sigue unido.
+func _probar_cortes(unidades: Dictionary) -> void:
+	for hueso: String in ["arm.L", "arm.R", "head", "thigh.L", "chest"]:
+		var vista := VistaCombate.new()
+		vista.unidades = unidades
+		root.add_child(vista)
+		vista.preparar(Combate.new(unidades, [["escorpion", 3, 0]], [["mantis", 3, 0]], 1), true)
+		vista.actualizar(0.05, 0.0)
+		var esqueleto: Skeleton3D = vista._cuerpos[0].get_node(vista._cuerpos[0].skeleton)
+		var golpe := Golpe.new()
+		golpe.clase = Golpe.Clase.CORTE
+		golpe.sitio = esqueleto.global_transform * esqueleto.get_bone_global_pose(esqueleto.find_bone(hueso)).origin
+		golpe.hacia = Vector3.RIGHT
+		golpe.filo = Vector3.FORWARD
+		var pedazos := Pedazos.new(vista._cuerpos[0], esqueleto, vista._roturas[0], [], golpe, vista._alto[0])
+		var sueltos: Array[String] = []
+		for n in pedazos._centro.size():
+			if pedazos._cortado[n] and pedazos._padre[n] >= 0:
+				sueltos.append(esqueleto.get_bone_name(vista._roturas[0].trozos[n].hueso))
+		var separado := 0.0
+		for n in 200:
+			pedazos.avanzar(1.0 / 60.0)
+			for t in range(1, pedazos._centro.size()):
+				if not pedazos._cortado[t]:
+					var p := pedazos._padre[t]
+					separado = maxf(separado, pedazos._union(t).distance_to(pedazos._centro[p] + pedazos._postura[p] * pedazos._union_padre[t]))
+		_comprobar(sueltos == [hueso], "un tajo en %s corta %s" % [hueso, sueltos])
+		_comprobar(separado < 0.12 * vista._alto[0], "y lo que no corta sigue unido (se abre %.0f mm)" % (separado * 1000.0))
+		vista.free()
 
 
 func _comprobar(bien: bool, que: String) -> void:

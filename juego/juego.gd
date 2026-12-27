@@ -7,8 +7,8 @@ const SEGUNDOS_PASO := 1.0 / Combate.PASOS_POR_SEGUNDO
 const OPCIONES := "user://opciones.cfg"
 ## Giro máximo de la cámara al temblar, en radianes.
 const TEMBLOR := 0.006
-## La última muerte se ve a cámara lenta y de cerca. Segundos de reloj real.
-const SEGUNDOS_LENTOS := 1.6
+## La última muerte se ve a cámara lenta y de cerca, desde que el arma va de camino. Segundos de reloj real.
+const SEGUNDOS_LENTOS := 2.6
 const VELOCIDAD_LENTA := 0.22
 ## A dónde mira la cámara.
 const CENTRO := Vector3(0, 0, 0.7)

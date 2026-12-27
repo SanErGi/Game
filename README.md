@@ -48,7 +48,7 @@ Aros sobre los bichos: amarillo, inmovilizado; verde, envenenado; morado, pega m
   tablero); sus texturas salen de `vista/texturas/generar.py`.
   Los efectos de golpes y habilidades son `efectos.gd` y `efectos.gdshader`.
   Al morir, los bichos se rompen: `rotura.gd` parte la malla de cualquier modelo por los huesos (lista `CORTES`) y
-  `pedazos.gd` hace volar los trozos. Los restos y las manchas se quedan hasta el siguiente combate. Un modelo nuevo no necesita nada especial si nombra los huesos como los demás.
+  `golpe.gd` averigua con qué, por dónde y hacia dónde le ha dado el último golpe, según el punto por el que pasa el arma en la animación de quien ataca. `pedazos.gd` lleva la física: corta las articulaciones por las que pasa el arma y deja caer lo demás como un cuerpo articulado. Los restos y las manchas se quedan hasta el siguiente combate. Un modelo nuevo no necesita nada especial si nombra los huesos como los demás.
 - `sonido/`: música y efectos. Volúmenes, límites y qué suena en cada ataque se cambian en `datos/efectos.json`. Para
   sustituir un sonido, pon otro `.wav` con el mismo nombre. Origen y licencias, en `sonido/LICENCIAS.md`.
 - `juego/`: la pantalla de juego y la prueba de rendimiento.

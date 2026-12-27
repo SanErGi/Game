@@ -13,6 +13,10 @@ const CORTES := "^(head|cabeza|chest|pecho" \
 	+ "|(wing|elytron).*" \
 	+ "|abdomen|abdomen1|abdomen3|gaster|ab1|ab3|tail01|tail04|tail07|cola1|cola3|cola5)$"
 
+## Cuánto se dobla cada articulación de un cuerpo sin vida, en grados, según cómo empieza el nombre de su hueso.
+const DOBLAN := {"head": 50, "cabeza": 50, "chest": 40, "pecho": 40, "arm": 95, "brazo": 95, "forearm": 85, "antebrazo": 85,
+	"thigh": 80, "muslo": 80, "shin": 95, "pierna": 95, "pata": 80, "wing": 45, "elytron": 40}
+
 const MIEMBROS: Array[String] = ["arm", "forearm", "thigh", "shin", "brazo", "antebrazo", "muslo", "pierna", "pata"]
 
 ## Un trozo: hueso del que cuelga (-1 = la cadera) y su caja, en el espacio de ese hueso en reposo.
@@ -21,6 +25,8 @@ class Trozo:
 	var caja: AABB
 	var es_ala := false  # Cae planeando.
 	var es_miembro := false  # Puede dar sacudidas en el suelo.
+	var padre := -1  # Trozo del que cuelga; -1 = ninguno.
+	var limite := 0.7  # Radianes que puede doblarse su articulación desde el reposo.
 
 var malla: ArrayMesh
 var trozos: Array[Trozo] = []
@@ -82,6 +88,7 @@ func _repartir_huesos(esqueleto: Skeleton3D, usados: Dictionary) -> void:
 		if usados.has(h) and corte.search(esqueleto.get_bone_name(h)):
 			trozo_de[h] = trozos.size()
 			_nuevo_trozo(h, esqueleto.get_bone_name(h))
+			trozos[-1].padre = trozo_de[padre] if padre >= 0 else 0
 		else:
 			trozo_de[h] = trozo_de[padre] if padre >= 0 else 0
 
@@ -90,6 +97,9 @@ func _nuevo_trozo(hueso: int, nombre: String) -> void:
 	var trozo := Trozo.new()
 	trozo.es_ala = nombre.begins_with("wing")
 	trozo.es_miembro = MIEMBROS.any(func(m: String) -> bool: return nombre.begins_with(m))
+	for empieza: String in DOBLAN:
+		if nombre.begins_with(empieza):
+			trozo.limite = deg_to_rad(DOBLAN[empieza])
 	trozo.hueso = hueso
 	trozos.append(trozo)
 

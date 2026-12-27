@@ -48,12 +48,14 @@ void vertex() {
 		ahora.y = max(ahora.y - 0.5 * fuerzas.x * t * t, min(sitio.y, 0.05));
 		float tamano = mix(tamanos.x, tamanos.y, 1.0 - (1.0 - edad) * (1.0 - edad));
 		if (f == CHARCO || f == SALPICON) {
-			tamano = mix(tamanos.y, tamanos.x, exp(-3.0 * t));
+			// Los charcos no se mueven: su velocidad guarda lo estrechos que son y lo deprisa que crecen.
+			tamano = mix(tamanos.y, tamanos.x, exp(-velocidad.y * t));
+			ahora = sitio;
 		}
 		float angulo = tamanos.z + fuerzas.z * t;
 		mat2 giro = mat2(vec2(cos(angulo), sin(angulo)), vec2(-sin(angulo), cos(angulo)));
 		if (f == ONDA || f == TELA || f == MANCHA || f == CHARCO || f == SALPICON) {
-			vec2 plano = giro * (esquina * vec2(1.0, f == SALPICON ? 0.3 : 1.0)) * tamano;
+			vec2 plano = giro * (esquina * vec2(1.0, f == SALPICON ? velocidad.x : 1.0)) * tamano;
 			VERTEX = (VIEW_MATRIX * vec4(ahora + vec3(plano.x, 0.0, plano.y), 1.0)).xyz;
 		} else {
 			vec3 centro = (VIEW_MATRIX * vec4(ahora, 1.0)).xyz;
@@ -62,7 +64,7 @@ void vertex() {
 				float rapidez = length(v.xy);
 				vec2 largo = rapidez > 0.01 ? v.xy / rapidez : vec2(1.0, 0.0);
 				vec2 ancho = vec2(-largo.y, largo.x);
-				centro.xy += largo * esquina.x * (tamano + rapidez * (f == GOTA ? 0.02 : 0.045)) + ancho * esquina.y * tamano * 0.5;
+				centro.xy += largo * esquina.x * (tamano + rapidez * (f == GOTA ? 0.013 : 0.045)) + ancho * esquina.y * tamano * 0.5;
 			} else {
 				centro.xy += giro * esquina * tamano;
 			}
