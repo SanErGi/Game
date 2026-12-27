@@ -15,9 +15,11 @@ enum Vida { AL_HERIR, SIEMPRE, ESCUADRON }
 
 ## Ancho y alto en píxeles de la barra de cada bicho, según su escuadrón.
 const BARRAS := {"enjambre": Vector2(24, 5), "grupo": Vector2(40, 6), "solitario": Vector2(84, 9)}
-## Lo que tardan los restos en empezar a hundirse en el suelo, y lo que tardan en hundirse.
-const SEGUNDOS_RESTOS := 4.0
-const SEGUNDOS_HUNDIRSE := 0.8
+## Un golpe de un solitario lanza por los aires a los bichos de enjambre que alcanza. Solo se ve: caen donde estaban,
+## porque moverlos de verdad cambiaría el equilibrio.
+const SEGUNDOS_LANZADO := 0.5
+const METROS_LANZADO := 0.75
+const RADIO_LANZAR := 1.1
 ## Cuánto empuja a los restos el último golpe, según el tamaño de quien lo da.
 const EMPUJE := 1.0
 const SEGUNDOS_GOLPE := 0.35
@@ -58,6 +60,10 @@ var _ataque_contado := PackedInt32Array()
 var _caida_contada := PackedByteArray()
 var _burbujas := 0.0
 var _tamano_barra := PackedVector2Array()
+var _reloj := 0.0
+var _lanzado_en := PackedFloat32Array()
+var _lanzado_hacia := PackedVector3Array()
+var _desvio := PackedVector3Array()  # lo que se aparta de su sitio; al morir se queda como estaba
 var _figuras: Array[Node3D] = []  # versión con huesos: un nodo por bicho
 var _animadores: Array[AnimationPlayer] = []
 var _ataque_visto := PackedInt32Array()
@@ -108,6 +114,11 @@ func preparar(nuevo: Combate, huesos: bool) -> void:
 		_fase[i] = i * 1.7
 		_anda[i] = 0.0
 	_tamano_barra.resize(n)
+	_lanzado_en.resize(n)
+	_lanzado_en.fill(-10.0)
+	_lanzado_hacia.resize(n)
+	_desvio.resize(n)
+	_desvio.fill(Vector3.ZERO)
 	for i in n:
 		_tamano_barra[i] = BARRAS[unidades[combate.escuadrones[combate.escuadron[i]].tipo].escuadron]
 	_crear_anillos()
@@ -336,6 +347,7 @@ func actualizar(delta: float, entre_pasos: float) -> void:
 	golpes.resize(combate.cantidad)
 	var usados: Array[int] = [0, 0]
 	var ahora := combate.paso - 1 + entre_pasos
+	_reloj += delta
 
 	for i in combate.cantidad:
 		var antes := Vector3(combate.x_antes[i], 0, combate.y_antes[i]) / 1000.0
@@ -362,14 +374,15 @@ func actualizar(delta: float, entre_pasos: float) -> void:
 
 		var base := Basis(Vector3.UP, _rumbo[i])
 		var escala := _alto[i]
-		if not vivo:
-			# Los restos se hunden al cabo de un rato, para no llenar el suelo.
-			var hundido := (_desde_muerte(i, ahora) - SEGUNDOS_RESTOS) / SEGUNDOS_HUNDIRSE
-			if hundido >= 1.0:
-				escala = 0.0
-			elif hundido > 0.0:
-				sitio.y -= hundido * escala * 0.45
-		transformadas[i] = Transform3D(base.scaled(Vector3.ONE * maxf(escala, 0.0001)), sitio)
+		if vivo:
+			var vuelo := (_reloj - _lanzado_en[i]) / SEGUNDOS_LANZADO
+			var lejos := sin(vuelo * PI) if vuelo < 1.0 else 0.0
+			var hacia := _lanzado_hacia[i]
+			_desvio[i] = (hacia * METROS_LANZADO + Vector3.UP * 0.8) * lejos
+			if lejos > 0.0:
+				base = Basis(Vector3.UP.cross(hacia).normalized(), lejos * 1.1) * base
+		sitio += _desvio[i]
+		transformadas[i] = Transform3D(base.scaled(Vector3.ONE * escala), sitio)
 
 		var lado := combate.bando[i]
 		var ancho := combate.radio[i] * (4.6 if marca == Marca.FOCO else 2.5) / 1000.0 if vivo else 0.0001
@@ -448,7 +461,7 @@ func _contar_novedades(delta: float) -> void:
 				efectos.burbuja_de_veneno(_sitio(i), _alto[i])
 		elif not _caida_contada[i]:
 			_caida_contada[i] = 1
-			efectos.caida(_sitio(i), _alto[i])
+			efectos.caida(_sitio(i) + _desvio[i], _alto[i])
 			caida.emit(i)
 	while _eventos_vistos < combate.eventos.size():
 		var nuevo := combate.eventos[_eventos_vistos]
@@ -469,7 +482,28 @@ func _golpear(i: int, o: int) -> void:
 	# Da en la cara que mira al atacante, a la altura del más bajo de los dos.
 	var donde := a - hacia * combate.radio[o] / 1000.0 * 0.7 + Vector3(0, minf(_alto[i] * 0.7, _alto[o] * 0.6), 0)
 	efectos.golpe(_estilos.get(tipo, "golpe"), donde, hacia, SEGUNDOS_PROYECTIL if unidades[tipo].alcance > 2000 else 0.05)
+	if unidades[tipo].escuadron == "solitario":
+		_lanzar_enjambre(i, a, hacia)
 	ataque.emit(i, o)
+
+
+func _lanzar_enjambre(autor: int, donde: Vector3, hacia: Vector3) -> void:
+	for j in combate.cantidad:
+		if combate.bando[j] == combate.bando[autor] or _reloj - _lanzado_en[j] < SEGUNDOS_LANZADO * 1.5 \
+				or unidades[combate.escuadrones[combate.escuadron[j]].tipo].escuadron != "enjambre":
+			continue
+		var aparte := _sitio(j) - donde
+		if aparte.length() < RADIO_LANZAR:
+			_lanzado_en[j] = _reloj
+			_lanzado_hacia[j] = (hacia + aparte * 0.8).normalized()
+
+
+## Dónde ha caído el último, para acercar la cámara. Vector3.INF si no ha muerto nadie en el último paso.
+func ultima_baja() -> Vector3:
+	for i in combate.cantidad:
+		if combate.vida[i] <= 0 and combate.paso_muerte[i] >= combate.paso - 1:
+			return _sitio(i)
+	return Vector3.INF
 
 
 func _adornar(nuevo: Dictionary) -> void:
@@ -507,7 +541,6 @@ func _sitios_vivos(e: int) -> Array[Vector3]:
 func _mover_figuras(transformadas: Array[Transform3D], delta: float) -> void:
 	for i in _figuras.size():
 		_figuras[i].transform = transformadas[i]
-		_figuras[i].visible = transformadas[i].basis.x.length() > 0.001
 		if combate.vida[i] > 0:
 			_animar(i, _animadores[i])
 			continue

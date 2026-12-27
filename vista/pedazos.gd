@@ -2,14 +2,16 @@ class_name Pedazos
 extends RefCounted
 ## Un bicho hecho pedazos: cada trozo de su malla vuela, rebota y se queda tumbado en el suelo. Solo es adorno.
 ##
-## No crea objetos: cambia la malla del bicho por la rota (Rotura) y mueve sus huesos, así que un cadáver nunca cuesta
-## más de dibujar que el bicho vivo. Cuando todos los trozos paran deja de calcularse.
+## No crea objetos: cambia la malla del bicho por la rota (Rotura) y mueve sus huesos. Los restos se quedan hasta el
+## final del combate; cuando paran dejan de calcularse, se apagan y pierden la sombra, así que cuestan menos que un bicho vivo.
 
 const GRAVEDAD := 14.0
 const AIRE := 1.1  # Freno del aire, para que no acaben lejos de donde cayó.
 const REBOTE := 0.32
 const ROCE := 0.55  # Lo que conserva de su velocidad al tocar el suelo.
 const PASO_MAXIMO := 1.0 / 30.0
+## Lo que tardan los restos, ya quietos, en apagarse para que destaquen los vivos.
+const SEGUNDOS_APAGARSE := 1.5
 
 var _cuerpo: MeshInstance3D
 var _esqueleto: Skeleton3D
@@ -19,6 +21,7 @@ var _materiales: Array[Material] = []
 var _material_unico: Material  # el de las figuras provisionales, que tapa a los demás
 var _a_esqueleto: Transform3D
 var _parado := false
+var _descanso := 0.0  # segundos desde que pararon todos
 
 # Un elemento por trozo.
 var _centro := PackedVector3Array()
@@ -83,11 +86,19 @@ func recomponer() -> void:
 	_cuerpo.material_override = _material_unico
 	for s in _materiales.size():
 		_cuerpo.set_surface_override_material(s, _materiales[s])
+	_cuerpo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	_esqueleto.reset_bone_poses()
 
 
 func avanzar(delta: float) -> void:
-	if _parado or delta <= 0.0:
+	if delta <= 0.0:
+		return
+	if _parado:
+		if _descanso < SEGUNDOS_APAGARSE:
+			_descanso += delta
+			_cuerpo.set_instance_shader_parameter("apagado", minf(_descanso / SEGUNDOS_APAGARSE, 1.0))
+			if _descanso >= SEGUNDOS_APAGARSE:
+				_cuerpo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		return
 	var pasos := ceili(delta / PASO_MAXIMO)
 	_parado = true

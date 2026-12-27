@@ -7,9 +7,13 @@ extends MultiMeshInstance3D
 ## futuro: así caen a tiempo los golpes que siguen a un salto.
 
 ## Deben coincidir con las constantes del sombreador.
-enum Forma { HUMO, CHISPA, ONDA, TAJO, ESQUIRLA, TELA, DESTELLO, MANCHA }
+enum Forma { HUMO, CHISPA, ONDA, TAJO, ESQUIRLA, TELA, DESTELLO, MANCHA, CHARCO }
 
 const SITIOS := 1536
+const CHARCOS := 160
+## Segundos de juego entre dos frenazos: seguidos parecerían tirones del ordenador.
+const ENTRE_FRENAZOS := 0.8
+const VELOCIDAD_FRENAZO := 0.04
 ## Golpes adornados del todo en un mismo fotograma; los demás llevan solo un destello.
 const GOLPES_COMPLETOS := 8
 const SALTO := float(Combate.PASOS_SALTO) / Combate.PASOS_POR_SEGUNDO
@@ -30,11 +34,17 @@ const MAGENTA := Color("ff5fc4")
 var completos := true
 ## Cuánto tiembla la cámara ahora mismo, de 0 a 1. La pantalla de juego lo lee.
 var temblor := 0.0
+## Segundos de reloj real que el juego debe quedarse casi parado, para que se note un golpe fuerte.
+var frenazo := 0.0
 
 var _reloj := 0.0
 var _siguiente := 0
 var _golpes_ahora := 0
 var _temblores: Array[Vector2] = []  # cuándo y cuánto
+var _frenazos: Array[Vector2] = []  # cuándo y cuánto dura
+var _ultimo_frenazo := -10.0
+var _charcos := MultiMesh.new()  # aparte, porque las partículas nuevas pisan a las viejas y estos se quedan
+var _siguiente_charco := 0
 
 
 func _init() -> void:
@@ -51,6 +61,17 @@ func _init() -> void:
 	multimesh.instance_count = SITIOS
 	multimesh.custom_aabb = AABB(Vector3(-12, -1, -12), Vector3(24, 10, 24))
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_charcos.transform_format = MultiMesh.TRANSFORM_3D
+	_charcos.use_colors = true
+	_charcos.use_custom_data = true
+	_charcos.mesh = cuadro
+	_charcos.instance_count = CHARCOS
+	_charcos.custom_aabb = multimesh.custom_aabb
+	var suelo := MultiMeshInstance3D.new()
+	suelo.multimesh = _charcos
+	suelo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	suelo.sorting_offset = -5.0  # Debajo del polvo y las chispas.
+	add_child(suelo)
 	vaciar()
 
 
@@ -58,6 +79,11 @@ func vaciar() -> void:
 	_reloj = 0.0
 	temblor = 0.0
 	_temblores.clear()
+	frenazo = 0.0
+	_frenazos.clear()
+	_ultimo_frenazo = -10.0
+	for n in CHARCOS:
+		_charcos.set_instance_custom_data(n, Color(-10, 0.01, 0, 0))
 	for n in SITIOS:
 		multimesh.set_instance_custom_data(n, Color(-10, 0.01, 0, 0))
 
@@ -70,12 +96,45 @@ func avanzar(delta: float) -> void:
 		if t.x <= _reloj:
 			temblor = maxf(temblor, t.y)
 			_temblores.erase(t)
+	for f: Vector2 in _frenazos.duplicate():
+		if f.x <= _reloj:
+			_frenazos.erase(f)
+			if _reloj - _ultimo_frenazo > ENTRE_FRENAZOS:
+				_ultimo_frenazo = _reloj
+				frenazo = f.y
 	((multimesh.mesh as QuadMesh).material as ShaderMaterial).set_shader_parameter("reloj", _reloj)
 
 
 func _temblar(cuanto: float, en := 0.0) -> void:
 	if completos:
 		_temblores.append(Vector2(_reloj + en, cuanto))
+
+
+func _frenar(cuanto: float, en := 0.0) -> void:
+	if completos:
+		_frenazos.append(Vector2(_reloj + en, cuanto))
+
+
+## A qué velocidad debe ir el juego en este fotograma, de 0 a 1. delta: el de reloj real.
+func ritmo(delta: float) -> float:
+	if frenazo <= 0.0:
+		return 1.0
+	frenazo -= delta
+	return VELOCIDAD_FRENAZO
+
+
+## Mancha que se queda hasta el siguiente combate.
+func _charco(sitio: Vector3, radio: float) -> void:
+	if not completos:
+		return
+	var n := _siguiente_charco
+	_siguiente_charco = (_siguiente_charco + 1) % CHARCOS
+	_charcos.set_instance_transform(n, Transform3D(Vector3.ZERO, Vector3.ZERO,
+		Vector3(radio * 0.4, radio, randf() * TAU), Vector3(sitio.x, 0.03 + n * 0.0001, sitio.z)))
+	var color := LODO.darkened(randf_range(0.45, 0.6)).srgb_to_linear()
+	color.a = 0.6
+	_charcos.set_instance_color(n, color)
+	_charcos.set_instance_custom_data(n, Color(_reloj, 100000.0, Forma.CHARCO, 0))
 
 
 ## opciones: velocidad, gravedad, freno, giro, angulo, hasta (tamaño al morir), en (segundos que tarda en nacer),
@@ -171,12 +230,13 @@ func golpe(estilo: String, sitio: Vector3, hacia: Vector3, en := 0.0) -> void:
 		"pinza":
 			_destello(sitio, BLANCO, 0.77, 0.15, en)
 			_esquirlas(sitio, Color("8d7a55"), 4, 2.6, 0.1, en)
+			_temblar(0.14, en)
 			_humo(Vector3(sitio.x, 0.15, sitio.z), POLVO, 2, 0.4, 0.3, 0.5, {"en": en, "opaco": 0.4})
 		"topetazo":
 			_destello(sitio, BLANCO, 1.05, 0.16, en)
 			_polvareda(Vector3(sitio.x, 0, sitio.z), 0.85, 7, en)
 			_esquirlas(sitio, Color("6f5a3c"), 5, 3.2, 0.12, en)
-			_temblar(0.22, en)
+			_temblar(0.28, en)
 		"hilo":
 			_humo(sitio, SEDA, 2, 0.1, 0.2, 0.35, {"en": en})
 			_chispas(sitio, SEDA, 3, 1.8, Vector3.ZERO, en)
@@ -198,10 +258,11 @@ func caida(sitio: Vector3, alto: float) -> void:
 			"velocidad": _al_azar(1.6 + alto, 0.9), "gravedad": 12.0, "freno": 0.8, "hasta": 0.04})
 	_destello(centro, SAVIA, 0.35 + alto * 0.3, 0.1)
 	_humo(sitio + ARRIBA * 0.15, POLVO, 2 if alto < 1.0 else 4, alto * 0.3, 0.2 + alto * 0.16, 0.6, {"opaco": 0.5})
-	_poner(Forma.MANCHA, Vector3(sitio.x, 0.045, sitio.z), Color("5f6b22"), alto * 0.3, 3.5, {"hasta": alto * 0.42, "angulo": randf() * TAU, "opaco": 0.5})
+	_charco(sitio, alto * 0.45)
 	if alto > 2.0:
-		_polvareda(sitio, 1.5, 12, 0.3)
-		_temblar(0.6, 0.3)
+		_polvareda(sitio, 1.5, 12)
+		_temblar(0.7)
+		_frenar(0.11, 0.05)  # Con los trozos ya separados, para que se vean.
 
 
 func burbuja_de_veneno(sitio: Vector3, alto: float) -> void:
@@ -292,6 +353,7 @@ func habilidad(cual: String, de: Vector3, a: Vector3, radio: float, color: Color
 			_polvareda(de + hacia * 4.5, 1.5, 12, SALTO)
 			_temblar(0.45)
 			_temblar(0.8, SALTO)
+			_frenar(0.08, 0.1)
 		"tajo":
 			for n in 7:
 				_poner(Forma.CHISPA, de + ARRIBA * randf_range(0.5, 1.8), MAGENTA, 0.1, 0.35, {"velocidad": hacia * randf_range(4, 8), "freno": 2.0, "en": n * 0.03, "brillo": 0.7})
@@ -299,7 +361,8 @@ func habilidad(cual: String, de: Vector3, a: Vector3, radio: float, color: Color
 				_tajo(a + ARRIBA * 0.8, MAGENTA if n == 0 else BLANCO, 1.7, 0.28, SALTO + n * 0.07)
 			_destello(a + ARRIBA * 0.8, MAGENTA, 1.3, 0.22, SALTO)
 			_esquirlas(a + ARRIBA * 0.7, SAVIA, 9, 3.6, 0.1, SALTO)
-			_temblar(0.4, SALTO)
+			_temblar(0.5, SALTO)
+			_frenar(0.08, SALTO + 0.05)
 		"pasada":
 			for s in suyos:
 				for n in 5:

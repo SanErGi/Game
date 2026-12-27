@@ -21,6 +21,7 @@ const int ESQUIRLA = 4;
 const int TELA = 5;
 const int DESTELLO = 6;
 const int MANCHA = 7;
+const int CHARCO = 8;
 
 void vertex() {
 	float t = reloj - INSTANCE_CUSTOM.x;
@@ -42,9 +43,12 @@ void vertex() {
 		vec3 ahora = sitio + velocidad * (1.0 - exp(-freno * t)) / freno;
 		ahora.y = max(ahora.y - 0.5 * fuerzas.x * t * t, min(sitio.y, 0.05));
 		float tamano = mix(tamanos.x, tamanos.y, 1.0 - (1.0 - edad) * (1.0 - edad));
+		if (f == CHARCO) {
+			tamano = mix(tamanos.y, tamanos.x, exp(-3.0 * t));
+		}
 		float angulo = tamanos.z + fuerzas.z * t;
 		mat2 giro = mat2(vec2(cos(angulo), sin(angulo)), vec2(-sin(angulo), cos(angulo)));
-		if (f == ONDA || f == TELA || f == MANCHA) {
+		if (f == ONDA || f == TELA || f >= MANCHA) {
 			vec2 plano = giro * esquina * tamano;
 			VERTEX = (VIEW_MATRIX * vec4(ahora + vec3(plano.x, 0.0, plano.y), 1.0)).xyz;
 		} else {
