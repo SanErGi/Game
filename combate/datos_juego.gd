@@ -7,6 +7,16 @@ static func unidades() -> Dictionary:
 	return _leer("res://datos/unidades.json")
 
 
+## Los jefes tienen los mismos campos que una unidad y, en "segunda", lo que cambia a media vida. No se pueden comprar.
+static func jefes() -> Dictionary:
+	return _leer("res://datos/jefes.json")
+
+
+## Todo lo que puede salir a pelear.
+static func unidades_y_jefes() -> Dictionary:
+	return unidades().merged(jefes())
+
+
 static func habilidades() -> Dictionary:
 	return _leer("res://datos/habilidades.json")
 

@@ -14,6 +14,9 @@ const RECOGER := {
 	"milpies": {"cola2": -25.0, "cola3": -45.0, "cola4": -45.0, "cola5": -30.0, "cola6": 0.0, "cola7": 25.0},
 }
 
+## Los que aún no tienen su propio modelo y usan el de otro. En cuanto exista su .glb, manda ese.
+const PRESTADOS := {"titan_hercules": "escarabajo_rinoceronte"}
+
 static var _escenas := {}
 static var _recogidas := {}  # animaciones ya cambiadas: son las mismas para todos los bichos de un tipo
 
@@ -21,7 +24,10 @@ static var _recogidas := {}  # animaciones ya cambiadas: son las mismas para tod
 static func escena(tipo: String) -> PackedScene:
 	if not _escenas.has(tipo):
 		var ruta := "res://modelos/%s.glb" % tipo
-		_escenas[tipo] = load(ruta) if ResourceLoader.exists(ruta) else null
+		if ResourceLoader.exists(ruta):
+			_escenas[tipo] = load(ruta)
+		else:
+			_escenas[tipo] = escena(PRESTADOS[tipo]) if PRESTADOS.has(tipo) else null
 	return _escenas[tipo]
 
 
@@ -60,3 +66,45 @@ static func animador_de(modelo: Node) -> AnimationPlayer:
 
 static func mallas_de(modelo: Node) -> Array[Node]:
 	return modelo.find_children("*", "MeshInstance3D", true, false)
+
+
+static func es_prestado(tipo: String) -> bool:
+	return PRESTADOS.has(tipo) and escena(tipo) == escena(PRESTADOS[tipo])
+
+
+## El cuerno largo del escarabajo hércules, mientras el titán use el modelo del rinoceronte: sale del tórax y se curva
+## hacia delante por encima de la cabeza.
+static func poner_cuerno(modelo: Node, material: Material) -> void:
+	const TRAMOS := 14
+	const LADOS := 10
+	var esqueleto: Skeleton3D = modelo.find_children("*", "Skeleton3D", true, false)[0]
+	var puntos: Array[Vector3] = [Vector3(0, 1.72, 0.0), Vector3(0, 2.5, 0.0), Vector3(0, 3.25, 0.75), Vector3(0, 2.75, 1.75)]
+	var malla := SurfaceTool.new()
+	malla.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for n in TRAMOS + 1:
+		var t := float(n) / TRAMOS
+		var centro := puntos[0].bezier_interpolate(puntos[1], puntos[2], puntos[3], t)
+		var hacia := puntos[0].bezier_derivative(puntos[1], puntos[2], puntos[3], t).normalized()
+		var arriba := hacia.cross(Vector3.RIGHT)
+		# Algo más grueso en cada anillo, como los cuernos de verdad.
+		var grosor := lerpf(0.17, 0.012, pow(t, 0.8)) * (1.06 if n % 2 == 0 else 0.97)
+		for k in LADOS + 1:
+			var a := TAU * k / LADOS
+			var fuera := Vector3.RIGHT * cos(a) * 0.8 + arriba * sin(a)
+			malla.set_normal(fuera.normalized())
+			malla.set_uv(Vector2(float(k) / LADOS, t))
+			malla.add_vertex(centro + fuera * grosor)
+	for n in TRAMOS:
+		for k in LADOS:
+			var a := n * (LADOS + 1) + k
+			var b := a + LADOS + 1
+			for indice: int in [a, b, a + 1, a + 1, b, b + 1]:
+				malla.add_index(indice)
+	var cuerno := MeshInstance3D.new()
+	cuerno.mesh = malla.commit()
+	cuerno.material_override = material
+	var sujeto := BoneAttachment3D.new()
+	esqueleto.add_child(sujeto)
+	sujeto.bone_name = "chest"
+	cuerno.transform = esqueleto.get_bone_global_rest(esqueleto.find_bone("chest")).affine_inverse()
+	sujeto.add_child(cuerno)

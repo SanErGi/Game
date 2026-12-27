@@ -7,6 +7,10 @@ const SEGUNDOS_PASO := 1.0 / Combate.PASOS_POR_SEGUNDO
 const OPCIONES := "user://opciones.cfg"
 ## Giro máximo de la cámara al temblar, en radianes.
 const TEMBLOR := 0.006
+## Presentación de un jefe: lo que dura y en qué momentos salta y cae.
+const SEGUNDOS_ENTRADA := 3.0
+const ENTRADA_SALTA := 0.9
+const ENTRADA_CAE := 1.5
 const COLOR_CABE := Color(0.55, 0.9, 0.4, 0.4)
 const COLOR_NO_CABE := Color(1.0, 0.3, 0.2, 0.4)
 
@@ -23,6 +27,8 @@ var _velocidad := 1
 var _acumulado := 0.0
 var _espera_final := 0.0
 var _zoom := 1.0
+var _entrada := 0.0  # segundos que quedan de la presentación del jefe
+var _mira := Vector3(0, 0, 0.7)
 var _agotados := false  # ya se ha avisado en este combate
 ## La ficha a la vista es de un escuadrón del tablero: hay que quitarla al pasar a los paneles.
 var _ficha_del_tablero := false
@@ -186,7 +192,7 @@ func _leer_opciones() -> void:
 
 
 func _pasar_opciones() -> void:
-	vista.unidades = DatosJuego.unidades()
+	vista.unidades = DatosJuego.unidades_y_jefes()
 	vista.cambiar_color(Combate.AZUL, interfaz.color_mio.color)
 	vista.cambiar_color(Combate.ROJO, interfaz.color_rival.color)
 	vista.marca = interfaz.marca.selected as VistaCombate.Marca
@@ -278,7 +284,8 @@ func _pelear() -> void:
 	if _velocidad == 0:
 		_velocidad = 1
 	interfaz.mostrar_combate(_velocidad)
-	interfaz.avisar(partida.rival.jefe.nombre if partida.es_final() else partida.rival.nombre)
+	_entrada = SEGUNDOS_ENTRADA if vista.combate.jefe >= 0 else 0.0
+	interfaz.avisar(partida.rival.jefe.nombre if partida.es_final() else partida.rival.nombre, Interfaz.TEXTO, maxf(2.5, _entrada))
 	sonido.efecto("pelear")
 	sonido.musica("jefe" if partida.es_final() else "combate", 0.6)
 
@@ -292,6 +299,9 @@ func _process(delta: float) -> void:
 	_mover_camara(delta)
 	if fase in [Fase.MENU, Fase.PREPARAR]:
 		vista.actualizar(delta, 0.0)
+		return
+	if _entrada > 0.0:
+		_presentar_jefe(delta)
 		return
 	var avance := delta * _velocidad
 	_acumulado += minf(avance, 0.5)
@@ -315,6 +325,28 @@ func _process(delta: float) -> void:
 			_rematar()
 
 
+## La cámara se acerca, el jefe salta y cae. El combate no empieza hasta que acaba.
+func _presentar_jefe(delta: float) -> void:
+	var antes := SEGUNDOS_ENTRADA - _entrada
+	_entrada = maxf(0.0, _entrada - delta)
+	var ahora := SEGUNDOS_ENTRADA - _entrada
+	vista.salto_de_entrada = clampf(inverse_lerp(ENTRADA_SALTA, ENTRADA_CAE, ahora), 0.0, 1.0)
+	if antes < ENTRADA_CAE and ahora >= ENTRADA_CAE:
+		vista.efectos.llegada_de_jefe(_sitio_del_jefe())
+		sonido.efecto("jefe")
+	vista.actualizar(delta, 0.0)
+
+
+func _saltar_presentacion() -> void:
+	_entrada = 0.0
+	vista.salto_de_entrada = 0.0
+
+
+func _sitio_del_jefe() -> Vector3:
+	var c := vista.combate
+	return Vector3(c.x[c.jefe], 0, c.y[c.jefe]) / 1000.0
+
+
 func _rematar() -> void:
 	if partida.final != Partida.Final.JUGANDO:
 		sonido.rematar("victoria_final" if partida.final == Partida.Final.VICTORIA else "derrota_final")
@@ -331,8 +363,13 @@ func _mover_camara(delta: float) -> void:
 	var lejos := _zoom * (1.0 + 0.17 * baja)
 	# En combate se mira desde más arriba: los de delante tapan menos a los de detrás.
 	var destino := (Vector3(0, 19.5, 16.5) if fase == Fase.PREPARAR else Vector3(0, 22.5, 12)) * lejos
+	var mira := Vector3(0, 0, 0.7)
+	if _entrada > 0.8:  # Se aparta un poco antes de empezar, para no perderse el choque.
+		mira = _sitio_del_jefe() + Vector3(0, 2.4, 0)
+		destino = _sitio_del_jefe() + Vector3(0, 6.5, 11.5)
+	_mira = _mira.lerp(mira, minf(1.0, delta * 6.0))
 	camara.position = destino if camara.position == Vector3.ZERO else camara.position.lerp(destino, minf(1.0, delta * 6.0))
-	camara.look_at(Vector3(0, 0, 0.7))
+	camara.look_at(_mira)
 	if _velocidad > 0:
 		var fuerza := vista.efectos.temblor * vista.efectos.temblor * TEMBLOR
 		camara.rotate_object_local(Vector3.RIGHT, randf_range(-fuerza, fuerza))
@@ -434,6 +471,10 @@ func _input(evento: InputEvent) -> void:
 
 
 func _unhandled_input(evento: InputEvent) -> void:
+	if fase == Fase.COMBATE and _entrada > 0.0 and evento.is_pressed() \
+			and (evento is InputEventKey or (evento is InputEventMouseButton and evento.button_index == MOUSE_BUTTON_LEFT)):
+		_saltar_presentacion()
+		return
 	if evento is InputEventMouseButton and evento.pressed:
 		if evento.button_index == MOUSE_BUTTON_WHEEL_UP:
 			_zoom = maxf(0.4, _zoom - 0.07)

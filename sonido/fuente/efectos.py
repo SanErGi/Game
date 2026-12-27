@@ -1,6 +1,6 @@
 """Genera sonido/efectos/*.wav.
 
-Uso: python3 efectos.py <carpeta sounds de @fastmotion/sfx 0.7.0> <carpeta de salida>
+Uso: python3 efectos.py <carpeta sounds de @fastmotion/sfx 0.7.0> <carpeta de salida> [solo estos efectos]
 Cada efecto es una suma de capas: grabaciones CC0 de SFX Kit y sonidos sintetizados aquí.
 Necesita numpy, scipy y ffmpeg.
 """
@@ -65,6 +65,11 @@ EFECTOS = {
     "picado": (1, -15, lambda a, p: [s(aleteo(a, 0.7, 165, 1.8), -4), m("whoosh-fast-medium", -4, 1.2, 0.15), *[m("impact-medium-hard", -4, 1.15 + 0.12 * k, 0.38 + 0.06 * k) for k in range(3)], s(burbujas(a, 0.4, 9), -10, 0.45)]),
     "blindaje": (1, -14, lambda a, p: [*[s(crujido(a, 0.05, 6, 700, 3800), -5 + 0.4 * k, 0.045 * k) for k in range(9)], m("foley-wood-slide", -8, 0.7), m("impact-deep-firm", 0, 1.1, 0.42), m("mechanical-latch-heavy", -6, 0.6, 0.4, 0.06)]),
     "mordisco_venenoso": (1, -13.5, lambda a, p: [s(siseo(a, 0.5, 6000, 2200, 0.2), -10), m("impact-medium-hard", 0, 0.75, 0.5), m("props-scissors", -10, 0.7, 0.47, 0.0, 0.15), s(crujido(a, 0.16, 20, 700, 4500), -3, 0.5), s(burbujas(a, 0.7, 16), -8, 0.6)]),
+    # --- Jefes
+    "tenaza": (1, -12.5, lambda a, p: [m("mechanical-latch-heavy", -3, 0.55, 0, 0.06), m("whoosh-medium-hard", -5, 0.7, 0.08), m("impact-deep-hard", 0, 0.75, 0.4), m("impact-heavy-hard", -3, 0.8, 0.41), s(crujido(a, 0.3, 30, 400, 3400), -7, 0.4)]),
+    "estampida": (1, -12, lambda a, p: [m("bass-rumble-short", -2, 1.1), m("whoosh-medium-hard", -6, 0.65), *[m("impact-heavy-firm", -7 + k, 0.75, 0.07 * k) for k in range(5)], m("impact-deep-hard", 0, 0.7, 0.38), s(crujido(a, 0.3, 30, 400, 3400), -8, 0.38)]),
+    "cambio": (1, -11, lambda a, p: [*[s(crujido(a, 0.12, 14, 500, 4200), -8 + k, 0.13 * k) for k in range(6)], m("cinematic-drum-big", -1, 0.7, 0, 0, 1.6), m("riser-1s-strong", -9, 1.1), m("impact-deep-hard", 0, 0.6, 0.85), s(crujido(a, 0.6, 60, 300, 3600), -5, 0.85)]),
+    "jefe": (1, -11, lambda a, p: [m("impact-deep-hard", 0, 0.6), m("cinematic-drum-big", -2, 0.75, 0, 0, 1.6), m("bass-rumble-short", -4, 0.8, 0.05), s(crujido(a, 0.4, 34, 300, 3000), -10, 0.03)]),
     # --- Sinergias y mejoras
     "acido": (2, -19, lambda a, p: [m("pop-large-bubble", -4, 0.8 * p), s(siseo(a, 0.6, 5200 * p, 1700), -3, 0.03)]),
     "esquiva": (2, -22, lambda a, p: [m("whoosh-fast-soft", 0, 1.3 * p), m("swish-soft", -6, 1.2 * p)]),
@@ -85,6 +90,8 @@ EFECTOS = {
 }
 
 for nombre, (variantes, volumen, capas) in EFECTOS.items():
+    if len(sys.argv) > 3 and nombre not in sys.argv[3:]:
+        continue
     for v in range(variantes):
         azar = np.random.default_rng(zlib.crc32(("%s%d" % (nombre, v)).encode()))
         partes = capas(azar, 1.0 if variantes == 1 else 0.93 + 0.14 * v / (variantes - 1))

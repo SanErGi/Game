@@ -26,6 +26,7 @@ func _initialize() -> void:
 	_azar_de_los_bandos()
 	_empujones()
 	_agotamiento()
+	_jefe()
 	_ejercitos_iguales()
 	print("TODO BIEN" if _fallos == 0 else "%d FALLOS" % _fallos)
 	quit(1 if _fallos else 0)
@@ -283,6 +284,42 @@ func _agotamiento() -> void:
 
 
 ## Con el mismo ejército a los dos lados, ninguno debe tener ventaja.
+## El titán Hércules: sitio reservado, menos escolta y dos mitades.
+func _jefe() -> void:
+	var r := Rival.new(7, "caparazones")
+	for ronda in range(2, r.reglas.rondas + 1):
+		r.empezar_ronda(ronda)
+	var titan: Dictionary = r.en_tablero()[-1]
+	_comprobar(titan.tipo == "titan_hercules" and titan.columna == 3 and titan.fila == 0, "el titán sale en el centro del frente")
+	_comprobar(r.en_tablero().size() <= r.reglas.escolta_del_jefe + 1, "con el titán sale menos escolta")
+	_comprobar(r.ocupantes(3, 0, 2, [titan.id]).is_empty() and r.ocupantes(3, 1, 2, [titan.id]).is_empty(), "nadie pisa el sitio del titán")
+	_comprobar(not Partida.new(3).disponibles.has("titan_hercules"), "el titán no se vende en la tienda")
+
+	var unidades := DatosJuego.unidades_y_jefes()
+	var pegadores := []
+	for n in 8:
+		pegadores.append(["hormiga_bala", n, 0, 3])
+	var c := Combate.new(unidades, pegadores, [["titan_hercules", 3, 0]], 1)
+	var media := c.vida_maxima[c.jefe] / 2
+	var intacto := true
+	var exacta := false
+	while c.ganador == Combate.EN_CURSO:
+		var estaba := c.cambiando()
+		c.avanzar()
+		if c.cambiando():
+			intacto = intacto and c.vida[c.jefe] == media
+			exacta = exacta or not estaba
+	_comprobar(exacta and intacto, "el titán se para justo a media vida y mientras cambia no se le hiere")
+	_comprobar(c.eventos.filter(func(e: Dictionary) -> bool: return e.que == "cambio").size() == 1, "el titán cambia una sola vez")
+	_comprobar(c.escuadrones[-1].habilidad == "estampida" and c.armadura[c.jefe] == 0, "en la segunda mitad pierde la armadura y embiste")
+
+	c = Combate.new(unidades, [["mariquita", 3, 0]], [["titan_hercules", 3, 0]], 1)
+	c._poner_estado(Combate.Estado.ATURDIR, c.jefe, 50)
+	c._lanzar_por_los_aires(c.jefe, 0, 0, 3000)
+	c._aplicar_estados()
+	_comprobar(c.estados[Combate.Estado.ATURDIR][c.jefe] == 20 and c.salto_hasta[c.jefe] < 0, "al titán no se le lanza, y se le inmoviliza menos tiempo")
+
+
 func _ejercitos_iguales() -> void:
 	var unidades := DatosJuego.unidades()
 	for cual: String in EJERCITOS:

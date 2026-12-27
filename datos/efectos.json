@@ -2,7 +2,7 @@
   "ataques": {
     "hormiga_obrera": "mordisco", "mariquita": "golpe", "hormiga_soldado": "golpe", "arana_tejedora": "hilo",
     "escarabajo_bombardero": "chorro", "libelula": "aguja", "hormiga_bala": "picadura", "escorpion": "pinza",
-    "escarabajo_rinoceronte": "topetazo", "mantis": "cuchilla",
+    "escarabajo_rinoceronte": "topetazo", "titan_hercules": "topetazo", "mantis": "cuchilla",
     "saltamontes": "golpe", "avispa": "picadura", "milpies": "topetazo", "ciempies": "cuchilla"
   },
   "muertes": {"enjambre": "muerte_chica", "grupo": "muerte_media", "solitario": "muerte_grande"},
@@ -33,6 +33,10 @@
     "picado": {"volumen": 1, "separacion": 250, "voces": 2},
     "blindaje": {"volumen": 1, "separacion": 250, "voces": 2},
     "mordisco_venenoso": {"volumen": 1, "separacion": 250, "voces": 2},
+    "tenaza": {"volumen": 2, "separacion": 250, "voces": 2},
+    "estampida": {"volumen": 2, "separacion": 250, "voces": 2},
+    "cambio": {"volumen": 3, "separacion": 1000, "voces": 1},
+    "jefe": {"volumen": 3, "separacion": 1000, "voces": 1},
     "acido": {"volumen": -2, "separacion": 150, "voces": 2},
     "esquiva": {"volumen": -2, "separacion": 120, "voces": 2},
     "onda": {"volumen": 0, "separacion": 200, "voces": 2},

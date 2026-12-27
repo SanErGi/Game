@@ -176,6 +176,10 @@ func _crear_marcador() -> void:
 	_marcador.scroll_active = false
 	_marcador.custom_minimum_size.x = 266
 	panel.add_child(_marcador)
+	_marcador.mouse_entered.connect(func() -> void:
+		if _panel_inferior.visible:
+			mostrar_unidad(partida.rival.jefe.tipo, partida.rival.jefe.get("nivel", partida.reglas.nivel_del_jefe)))
+	_marcador.mouse_exited.connect(ocultar_ficha)
 	_sinergias.add_theme_constant_override("separation", 3)
 	_lado.add_child(_sinergias)
 
@@ -410,6 +414,8 @@ func refrescar() -> void:
 func _datos_del_rival() -> String:
 	var rival := partida.rival
 	var texto := _tono(MAL, "JEFE: " + rival.jefe.nombre) if partida.es_final() else _tono(TEXTO, "Rival: " + rival.nombre)
+	if not partida.es_final():
+		texto += "\n[font_size=14]%s[/font_size]" % _tono(TEXTO_SUAVE, "Su jefe: " + rival.jefe.nombre)
 	var cuenta := rival.mis_sinergias()
 	var activas: Array[String] = []
 	for clave: String in cuenta:
@@ -562,13 +568,18 @@ func _tamano(u: Dictionary) -> String:
 func mostrar_unidad(tipo: String, nivel: int) -> void:
 	var u: Dictionary = partida.unidades[tipo]
 	var h: Dictionary = habilidades[u.habilidad]
-	var texto := "[font_size=21]%s[/font_size]  %s\n" % [u.nombre, _tono(ORO, "nivel %d" % nivel)]
+	var texto := "[font_size=21]%s[/font_size]  %s\n" % [u.nombre, _tono(MAL, "Jefe") if u.has("segunda") else _tono(ORO, "nivel %d" % nivel)]
 	texto += _tono(TEXTO_SUAVE, "%s · %s\n\n" % [_tamano(u), _clases(u)])
 	for dato in _estadisticas(u, nivel):
 		texto += "%s  %s\n" % [_tono(TEXTO_SUAVE, dato[0]), dato[1]]
 	texto += "\n"
-	texto += "%s\n%s\n%s" % [_tono(ORO, h.nombre), h.texto, _tono(TEXTO_SUAVE, "Se carga %s." % CARGA[h.carga])]
-	if not partida.disponibles.has(tipo):
+	texto += "%s\n%s" % [_tono(ORO, h.nombre), h.texto]
+	if not u.has("segunda"):
+		texto += "\n" + _tono(TEXTO_SUAVE, "Se carga %s." % CARGA[h.carga])
+	if u.has("segunda"):
+		var despues: Dictionary = habilidades[u.segunda.habilidad]
+		texto += "\n%s\n%s\n\n%s" % [_tono(ORO, "A media vida: " + despues.nombre), despues.texto, _tono(BIEN, u.consejo)]
+	elif not partida.disponibles.has(tipo):
 		texto += "\n\n" + _tono(Menu.AMBAR, "No sale en tu tienda: se desbloquea en la Colección.")
 	_poner_ficha(texto)
 
@@ -580,7 +591,7 @@ func _mostrar_sinergia(clave: String) -> void:
 		texto += "\n%s %s\n" % [_tono(ORO, "%d distintas:" % datos.umbrales[n]), datos.textos[n]]
 	texto += "\n" + _tono(TEXTO_SUAVE, "Las unidades:")
 	for tipo: String in partida.unidades:
-		if partida.unidades[tipo][datos.campo] == clave:
+		if partida.unidades[tipo][datos.campo] == clave and not partida.unidades[tipo].has("segunda"):
 			texto += "\n" + partida.unidades[tipo].nombre
 			if not partida.disponibles.has(tipo):
 				texto += _tono(Menu.AMBAR, " (sin desbloquear)")

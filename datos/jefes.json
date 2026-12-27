@@ -1,0 +1,9 @@
+{
+  "titan_hercules": {
+    "nombre": "El titán Hércules", "escuadron": "solitario", "familia": "escarabajos", "rol": "acorazado", "precio": 0, "habilidad": "tenaza",
+    "bichos": 1, "por_fila": 1, "ancho": 2, "fondo": 2, "separacion": 0,
+    "vida": 12000, "armadura": 34, "dano": 230, "alcance": 700, "espera": 32, "velocidad": 60, "radio": 1250, "area": 1100,
+    "consejo": "Casi blindado hasta media vida, pero el veneno le entra. Luego pierde la armadura.",
+    "segunda": {"habilidad": "estampida", "armadura": 0, "espera": 22, "velocidad": 120}
+  }
+}

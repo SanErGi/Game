@@ -36,7 +36,31 @@ func empezar_ronda(cual: int) -> void:
 		_sacar_jefe()
 
 
-## El jefe no ocupa sitio de los demás: se pone en el primer hueco libre, lo más al frente y al centro que quepa.
+## Si su jefe es de los grandes, los de datos/jefes.json. Los demás son una unidad normal con más nivel.
+func jefe_grande() -> bool:
+	return unidades[jefe.tipo].has("segunda")
+
+
+func _sale_jefe_grande() -> bool:
+	return ronda == reglas.rondas and jefe_grande()
+
+
+## Con un jefe grande salen menos, para que la pelea vaya de él.
+func maximo_en_tablero() -> int:
+	return reglas.escolta_del_jefe if _sale_jefe_grande() else super()
+
+
+## Y le dejan libre el centro del frente.
+func _dentro(columna: int, fila: int, ancho: int) -> bool:
+	if _sale_jefe_grande():
+		var u := unidades[jefe.tipo] as Dictionary
+		var desde: int = (Combate.COLUMNAS - u.ancho) / 2
+		if fila < u.fondo and columna < desde + u.ancho and desde < columna + ancho:
+			return false
+	return super(columna, fila, ancho)
+
+
+## Se pone en el primer hueco libre, lo más al frente y al centro que quepa.
 func _sacar_jefe() -> void:
 	for fila in Combate.FILAS:
 		for columna: int in [3, 4, 2, 5, 1, 6, 0, 7]:
