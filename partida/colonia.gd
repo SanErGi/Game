@@ -7,11 +7,15 @@ extends RefCounted
 
 const NIVEL_MAXIMO := 3
 const COPIAS_PARA_SUBIR := 3
+## Lo que cambia durante la partida y hay que guardar, además del azar.
+const CAMPOS_GUARDADOS: Array[String] = ["ronda", "oro", "tienda", "escuadrones", "mis_mejoras", "mejoras_ofrecidas", "_siguiente_id"]
 
 var unidades := DatosJuego.unidades()
 var sinergias := DatosJuego.sinergias()
 var reglas := DatosJuego.partida()
 var mejoras := DatosJuego.mejoras()
+## Los tipos que pueden salir en su tienda. Tiene que haber alguno de cada precio.
+var disponibles: Array = unidades.keys()
 var ronda := 1
 var oro := 0
 var tienda: Array[String] = []  # "" = ya vendida
@@ -22,6 +26,40 @@ var mejoras_ofrecidas: Array[String] = []
 
 var _azar := RandomNumberGenerator.new()
 var _siguiente_id := 1
+
+
+# --- Guardar ------------------------------------------------------------------------------------
+
+func guardar() -> Dictionary:
+	# El estado del azar no cabe en un número de JSON sin perder cifras: va como texto.
+	var datos := {"azar": str(_azar.state)}
+	for campo in CAMPOS_GUARDADOS:
+		datos[campo] = get(campo)
+	return datos.duplicate(true)
+
+
+## datos: lo que devolvió guardar(), después de pasar por entendible().
+func recuperar(datos: Dictionary) -> void:
+	_azar.state = int(datos.azar)
+	for campo in CAMPOS_GUARDADOS:
+		if datos[campo] is Array:
+			get(campo).assign(datos[campo])
+		else:
+			set(campo, datos[campo])
+
+
+## Si se puede recuperar con los datos actuales del juego: una versión nueva puede haber quitado un bicho o una mejora.
+func entendible(datos: Dictionary) -> bool:
+	if not datos.get("azar") is String:
+		return false
+	for campo in CAMPOS_GUARDADOS:
+		if typeof(datos.get(campo)) != typeof(get(campo)):
+			return false
+	for e: Variant in datos.escuadrones:
+		if not e is Dictionary or not e.has_all(["id", "tipo", "nivel", "columna", "fila", "hueco"]) or not unidades.has(e.tipo):
+			return false
+	return datos.tienda.all(func(t: Variant) -> bool: return t is String and (t == "" or unidades.has(t))) \
+		and (datos.mis_mejoras + datos.mejoras_ofrecidas).all(func(m: Variant) -> bool: return mejoras.has(m))
 
 
 # --- Tienda -------------------------------------------------------------------------------------
@@ -38,15 +76,19 @@ func _renovar_ofertas() -> void:
 		while tirada > pesos[precio - 1]:
 			tirada -= pesos[precio - 1]
 			precio += 1
-		var posibles := unidades.keys().filter(func(t: String) -> bool: return unidades[t].precio == precio)
+		var posibles := unidades.keys().filter(func(t: String) -> bool: return unidades[t].precio == precio and disponibles.has(t))
 		tienda.append(posibles[_azar.randi_range(0, posibles.size() - 1)])
+
+
+func precio_de_cambio() -> int:
+	return reglas.cambiar_ofertas
 
 
 ## Las acciones devuelven "" si se han hecho o el motivo por el que no se puede.
 func cambiar_ofertas() -> String:
-	if oro < reglas.cambiar_ofertas:
+	if oro < precio_de_cambio():
 		return "No te queda oro"
-	oro -= reglas.cambiar_ofertas
+	oro -= precio_de_cambio()
 	_renovar_ofertas()
 	return ""
 

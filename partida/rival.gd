@@ -5,6 +5,7 @@ extends Colonia
 ## Tiene una familia o un rol favoritos, así que cada uno monta un ejército distinto. Solo hace trampa en dos
 ## cosas, las dos en datos/partida.json: el oro que recibe en cada ronda y el jefe de la última.
 
+var clave: String  # la suya en datos/rivales.json
 var nombre: String
 var jefe: Dictionary
 var _jugador: JugadorAutomatico
@@ -17,6 +18,7 @@ func _init(semilla: int, cual := "") -> void:
 	var todos := DatosJuego.rivales()
 	if cual == "":
 		cual = todos.keys()[_azar.randi_range(0, todos.size() - 1)]
+	clave = cual
 	nombre = todos[cual].nombre
 	jefe = todos[cual].jefe
 	_jugador = JugadorAutomatico.new(JugadorAutomatico.Estilo.SENSATO, semilla + 9000, todos[cual].favoritas)
@@ -42,3 +44,16 @@ func _sacar_jefe() -> void:
 				escuadrones.append({"id": _siguiente_id, "tipo": jefe.tipo, "nivel": jefe.get("nivel", reglas.nivel_del_jefe), "columna": columna, "fila": fila, "hueco": -1})
 				_siguiente_id += 1
 				return
+
+
+func guardar() -> Dictionary:
+	return super().merged({"clave": clave, "azar_jugador": str(_jugador._azar.state)})
+
+
+func recuperar(datos: Dictionary) -> void:
+	super(datos)
+	_jugador._azar.state = int(datos.azar_jugador)
+
+
+func entendible(datos: Dictionary) -> bool:
+	return super(datos) and datos.get("clave") == clave and datos.get("azar_jugador") is String

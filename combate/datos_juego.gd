@@ -31,6 +31,11 @@ static func partida() -> Dictionary:
 	return _leer("res://datos/partida.json")
 
 
+## Lo que se desbloquea entre partidas y lo que cuesta.
+static func progreso() -> Dictionary:
+	return _leer("res://datos/progreso.json")
+
+
 ## Qué sonido y qué destello le toca a cada ataque; no afecta al combate.
 static func efectos() -> Dictionary:
 	return _leer("res://datos/efectos.json")
@@ -39,18 +44,18 @@ static func efectos() -> Dictionary:
 static func _leer(ruta: String) -> Dictionary:
 	var datos: Variant = JSON.parse_string(FileAccess.get_file_as_string(ruta))
 	if datos is Dictionary:
-		return _a_enteros(datos)
+		return a_enteros(datos)
 	push_error("No se puede leer %s: revisa comas y comillas." % ruta)
 	return {}
 
 
 ## JSON da todos los números con decimales; el juego solo calcula con enteros.
-static func _a_enteros(valor: Variant) -> Variant:
+static func a_enteros(valor: Variant) -> Variant:
 	if valor is float:
 		return int(valor)
 	if valor is Array:
-		return valor.map(_a_enteros)
+		return valor.map(a_enteros)
 	if valor is Dictionary:
 		for clave: Variant in valor:
-			valor[clave] = _a_enteros(valor[clave])
+			valor[clave] = a_enteros(valor[clave])
 	return valor

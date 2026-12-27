@@ -3,6 +3,8 @@ extends SceneTree
 ##   godot --headless --path . --script res://pruebas/simulador.gd -- duelos
 ##   godot --headless --path . --script res://pruebas/simulador.gd -- sensato 100
 ##   godot --headless --path . --script res://pruebas/simulador.gd -- azar 100
+## Se puede añadir "base" (solo los bichos sin desbloquear) o "todo", y una ventaja de datos/progreso.json:
+##   ... -- sensato 100 base olfato
 
 
 func _initialize() -> void:
@@ -12,7 +14,8 @@ func _initialize() -> void:
 	if que == "duelos":
 		_duelos()
 	else:
-		_partidas(JugadorAutomatico.Estilo.SENSATO if que == "sensato" else JugadorAutomatico.Estilo.AL_AZAR, cuantas)
+		_partidas(JugadorAutomatico.Estilo.SENSATO if que == "sensato" else JugadorAutomatico.Estilo.AL_AZAR, cuantas,
+			Progreso.new().bichos() if opciones.has("base") else [], opciones[3] if opciones.size() > 3 else "")
 	quit()
 
 
@@ -51,18 +54,20 @@ func _seis_de_oro(unidades: Dictionary, tipo: String) -> Array:
 	return ejercito
 
 
-func _partidas(estilo: JugadorAutomatico.Estilo, cuantas: int) -> void:
+func _partidas(estilo: JugadorAutomatico.Estilo, cuantas: int, disponibles := [], ventaja := "") -> void:
 	var jugadas := {}
 	var ganadas := {}
 	var duracion := {}
 	var completas := 0
 	var llega := 0
+	var ambar := 0
+	var progreso := Progreso.new()
 	var empates := 0
 	var uso := {}
 	var con_mejora := {}
 	var por_rival := {}
 	for semilla in range(1, cuantas + 1):
-		var p := Partida.new(semilla)
+		var p := Partida.new(semilla, disponibles, ventaja)
 		var jugador := JugadorAutomatico.new(estilo, semilla)
 		while p.final == Partida.Final.JUGANDO:
 			jugador.preparar_ronda(p)
@@ -87,13 +92,14 @@ func _partidas(estilo: JugadorAutomatico.Estilo, cuantas: int) -> void:
 			p.cerrar_ronda(c.ganador)
 		completas += int(p.final == Partida.Final.VICTORIA)
 		llega += p.ronda
+		ambar += progreso.ambar_de(p)
 		var suyo: Array = por_rival.get_or_add(p.rival.nombre, [0, 0])
 		suyo[0] += 1
 		suyo[1] += int(p.final == Partida.Final.VICTORIA)
 	for nombre: String in por_rival:
 		print("  contra %s: gana %d de %d partidas" % [nombre, por_rival[nombre][1], por_rival[nombre][0]])
-	print("%d partidas: gana al jefe %d %%, ronda media %.1f, empates %d" % [
-		cuantas, completas * 100 / cuantas, float(llega) / cuantas, empates])
+	print("%d partidas: gana al jefe %d %%, ronda media %.1f, empates %d, ámbar por partida %.1f" % [
+		cuantas, completas * 100 / cuantas, float(llega) / cuantas, empates, float(ambar) / cuantas])
 	for r: int in jugadas:
 		print("  ronda %2d: gana %3d %% de %d, dura %d s" % [
 			r, ganadas[r] * 100 / jugadas[r], jugadas[r], duracion[r] / jugadas[r]])

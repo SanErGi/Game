@@ -2,6 +2,8 @@ extends SceneTree
 ## Pruebas de la pantalla de juego con ratón y teclado simulados, sin ventana:
 ##   godot --headless --path . --script res://pruebas/pruebas_interfaz.gd
 
+const CARPETA := "user://pruebas_interfaz/"
+
 var _fallos := 0
 var _juego: Node
 
@@ -11,6 +13,10 @@ func _initialize() -> void:
 
 
 func _probar() -> void:
+	# Con sus propios archivos, para no tocar los del jugador.
+	Guardado.carpeta = CARPETA
+	DirAccess.make_dir_recursive_absolute(CARPETA)
+	_limpiar()
 	change_scene_to_file("res://juego/juego.tscn")
 	await _esperar(5)
 	_juego = current_scene
@@ -21,7 +27,7 @@ func _probar() -> void:
 	await _pulsar(interfaz._tienda.get_child(0).get_global_rect().get_center())
 	_comprobar(_juego.partida.escuadrones.size() == 1, "un clic en una carta la compra")
 	_juego._hacer(_juego.partida.colocar(_juego.partida.escuadrones[0].id, 3, 1), "colocar")
-	await _mover(_juego.camara.unproject_position(Vector3(0, 0, 3)))
+	await _mover(_juego.camara.unproject_position(Vector3(-1, 0, 3)))
 	_comprobar(interfaz._ficha.visible, "la ficha sale al pasar por encima de un escuadrón")
 	await _mover(interfaz._boton_pelear.get_global_rect().get_center())
 	_comprobar(not interfaz._ficha.visible, "y se quita al pasar a los botones")
@@ -47,8 +53,124 @@ func _probar() -> void:
 	_comprobar(Interfaz.a_quien("El gran rinoceronte") == "al gran rinoceronte" and Interfaz.a_quien("La mantis reina") == "a la mantis reina",
 		"los nombres de los rivales encajan en las frases")
 
+	await _menu_y_guardado()
+
+	_limpiar()
 	print("TODO BIEN" if _fallos == 0 else "%d FALLOS" % _fallos)
 	quit(1 if _fallos else 0)
+
+
+func _limpiar() -> void:
+	for archivo in DirAccess.get_files_at(CARPETA):
+		DirAccess.remove_absolute(CARPETA + archivo)
+
+
+## Cierra el juego de golpe y lo vuelve a abrir.
+func _reabrir() -> void:
+	change_scene_to_file("res://juego/juego.tscn")
+	await _esperar(5)
+	_juego = current_scene
+
+
+## El botón visible cuyo texto empieza así.
+func _boton(empieza: String) -> Button:
+	for b: Button in _juego.interfaz.find_children("*", "Button", true, false):
+		if b.is_visible_in_tree() and b.text.begins_with(empieza):
+			return b
+	return null
+
+
+func _pulsar_boton(empieza: String) -> void:
+	var b := _boton(empieza)
+	_comprobar(b != null, "hay un botón «%s»" % empieza)
+	if b != null:
+		await _pulsar(b.get_global_rect().get_center())
+		await _esperar(3)
+
+
+func _menu_y_guardado() -> void:
+	_limpiar()
+	await _reabrir()
+	_comprobar(_juego.fase == _juego.Fase.MENU and _boton("Continuar") == null, "sin nada guardado no se puede continuar")
+	await _pulsar_boton("Partida nueva")
+	_comprobar(_juego.fase == _juego.Fase.PREPARAR, "sin ventajas se empieza directamente")
+	_juego.empezar(2)
+	await _pulsar(_juego.interfaz._tienda.get_child(0).get_global_rect().get_center())
+	_juego._hacer(_juego.partida.colocar(_juego.partida.escuadrones[0].id, 3, 1), "colocar")
+	var antes: Dictionary = _juego.partida.guardar()
+	await _reabrir()
+	await _pulsar_boton("Continuar")
+	_comprobar(_juego.fase == _juego.Fase.PREPARAR and _juego.partida.guardar() == antes, "tras reabrir, la partida sigue igual")
+
+	_juego._pelear()
+	await _esperar(20)
+	await _reabrir()
+	await _pulsar_boton("Continuar")
+	_comprobar(_juego.fase == _juego.Fase.COMBATE, "si se cierra peleando, se repite el combate y no se puede recolocar")
+	_juego._cambiar_velocidad(4)
+	for n in 2000:
+		if _juego.fase != _juego.Fase.COMBATE:
+			break
+		await _esperar(1)
+	var tras_el_combate: Dictionary = _juego.partida.guardar()
+	_comprobar(_juego.partida.ronda == 2, "acaba la ronda")
+	await _reabrir()
+	_comprobar(_juego.partida.guardar() == tras_el_combate, "el resultado del combate queda guardado")
+
+	# Cerrar cuando toca elegir mejora: al volver, hay que elegirla.
+	_juego.partida._ofrecer_mejoras()
+	_juego._guardar()
+	var ofrecidas: Array = _juego.partida.mejoras_ofrecidas.duplicate()
+	await _reabrir()
+	await _pulsar_boton("Continuar")
+	_comprobar(not _juego.interfaz.menu.visible and _juego.interfaz._ventana.visible and _juego.partida.mejoras_ofrecidas == ofrecidas,
+		"si faltaba elegir mejora, salen las mismas tres")
+	_juego.interfaz.elegir_mejora.emit(ofrecidas[0])
+	await _esperar(3)
+	await _reabrir()
+	_comprobar(_juego.partida.mis_mejoras == [ofrecidas[0]], "y la elegida queda guardada")
+
+	# Una partida que se pierde: cobra una sola vez y ya no se puede continuar.
+	await _pulsar_boton("Continuar")
+	_juego.partida.vidas = 1
+	_juego.partida.rondas_ganadas = 5
+	_juego.partida.cerrar_ronda(Combate.ROJO)
+	_juego.fase = _juego.Fase.RESUMEN
+	_juego.interfaz.mostrar_resumen(_juego.vista.combate, _juego.vista.colores, _juego._terminar())
+	await _esperar(3)
+	_comprobar(_juego.progreso.ambar == 5, "al perder se cobra el ámbar")
+	await _pulsar_boton("Ir al menú")
+	_comprobar(_boton("Continuar") == null, "y una partida acabada no se continúa")
+	await _reabrir()
+	_comprobar(_juego.progreso.ambar == 5 and _juego.progreso.partidas == 1, "no se cobra dos veces")
+
+	await _pulsar_boton("Colección")
+	var carta: TextureRect = _juego.interfaz.menu.find_children("*", "TextureRect", true, false)[0]
+	await _pulsar(carta.get_global_rect().get_center())
+	_comprobar(_juego.progreso.desbloqueados == ["saltamontes"] and _juego.progreso.ambar == 0, "un clic desbloquea y cobra")
+	carta = _juego.interfaz.menu.find_children("*", "TextureRect", true, false)[1]
+	await _pulsar(carta.get_global_rect().get_center())
+	_comprobar(_juego.progreso.desbloqueados.size() == 1, "sin ámbar no se desbloquea")
+	await _pulsar_boton("Desbloquear todo")
+	await _pulsar_boton("¿Todo gratis?")
+	await _pulsar_boton("Volver")
+	await _pulsar_boton("Partida nueva")
+	await _pulsar_boton("Sin ventaja")
+	_comprobar(_juego.partida.ventaja == "" and _juego.partida.disponibles.size() == 14, "con todo desbloqueado salen los 14 bichos")
+	_juego._ir_al_menu()
+	await _esperar(3)
+	await _pulsar_boton("Partida nueva")
+	_comprobar(_juego.fase == _juego.Fase.MENU, "con una guardada, pide confirmación")
+	await _pulsar_boton("¿Abandonar")
+	_juego.interfaz.menu.nueva.emit("muda")
+	await _esperar(3)
+	_comprobar(_juego.partida.ventaja == "muda" and _juego.partida.vidas == 4, "la ventaja elegida se aplica")
+	_comprobar(_juego.progreso.partidas == 2, "la abandonada cuenta como jugada")
+
+	# Una partida guardada que no se entiende.
+	FileAccess.open(CARPETA + Guardado.PARTIDA, FileAccess.WRITE).store_string("{\"version\": 0}")
+	await _reabrir()
+	_comprobar(_boton("Continuar") == null and _juego.interfaz.menu.nota != "", "si no se puede continuar, lo dice")
 
 
 func _esperar(fotogramas: int) -> void:

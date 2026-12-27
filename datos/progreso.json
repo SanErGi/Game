@@ -1,0 +1,9 @@
+{
+  "ambar_por_ronda_ganada": 1, "ambar_por_jefe": 5,
+  "bichos": {"saltamontes": 5, "avispa": 8, "milpies": 8, "ciempies": 12},
+  "ventajas": {
+    "reserva": {"nombre": "Reserva de comida", "precio": 6, "texto": "Empiezas con 3 de oro más."},
+    "olfato": {"nombre": "Buen olfato", "precio": 8, "texto": "El primer cambio de ofertas de cada ronda es gratis."},
+    "muda": {"nombre": "Muda de repuesto", "precio": 10, "texto": "Tienes una vida más."}
+  }
+}
