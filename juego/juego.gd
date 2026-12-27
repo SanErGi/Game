@@ -11,6 +11,7 @@ const COLOR_NO_CABE := Color(1.0, 0.3, 0.2, 0.4)
 var partida: Partida
 var fase := Fase.PREPARAR
 var vista := VistaCombate.new()
+var pradera: Pradera
 var camara := Camera3D.new()
 var interfaz := Interfaz.new()
 
@@ -24,7 +25,7 @@ var _huella := MeshInstance3D.new()
 
 
 func _ready() -> void:
-	Escenario.montar(self)
+	pradera = Escenario.montar(self)
 	camara.fov = 38.0
 	add_child(camara)
 	_crear_huella()
@@ -75,6 +76,7 @@ func _leer_opciones() -> void:
 	interfaz.marca.selected = archivo.get_value("bando", "marca", VistaCombate.Marca.CONTORNO)
 	interfaz.vida.selected = archivo.get_value("bando", "vida", VistaCombate.Vida.AL_HERIR)
 	interfaz.detallados.set_pressed_no_signal(archivo.get_value("bando", "detallados", true))
+	interfaz.plantas.set_pressed_no_signal(archivo.get_value("grafica", "plantas", true))
 	_pasar_opciones()
 
 
@@ -84,6 +86,7 @@ func _pasar_opciones() -> void:
 	vista.cambiar_color(Combate.ROJO, interfaz.color_rival.color)
 	vista.marca = interfaz.marca.selected as VistaCombate.Marca
 	vista.barras = interfaz.vida.selected as VistaCombate.Vida
+	pradera.mostrar_plantas(interfaz.plantas.button_pressed)
 
 
 func _aplicar_opciones() -> void:
@@ -97,6 +100,7 @@ func _aplicar_opciones() -> void:
 	archivo.set_value("bando", "marca", interfaz.marca.selected)
 	archivo.set_value("bando", "vida", interfaz.vida.selected)
 	archivo.set_value("bando", "detallados", interfaz.detallados.button_pressed)
+	archivo.set_value("grafica", "plantas", interfaz.plantas.button_pressed)
 	archivo.save(OPCIONES)
 
 

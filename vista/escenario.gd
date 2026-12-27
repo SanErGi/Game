@@ -3,19 +3,14 @@ extends RefCounted
 ## Suelo, luz y ambiente, iguales en el juego y en la prueba de rendimiento.
 
 
-static func montar(padre: Node3D) -> void:
-	var suelo := MeshInstance3D.new()
-	var plano := PlaneMesh.new()
-	plano.size = Vector2(60, 60)
-	suelo.mesh = plano
-	var material := ShaderMaterial.new()
-	material.shader = preload("res://vista/suelo.gdshader")
-	suelo.material_override = material
-	padre.add_child(suelo)
+static func montar(padre: Node3D) -> Pradera:
+	var pradera := Pradera.new()
+	padre.add_child(pradera)
 	padre.add_child(sol())
 	var entorno := WorldEnvironment.new()
 	entorno.environment = ambiente()
 	padre.add_child(entorno)
+	return pradera
 
 
 static func sol() -> DirectionalLight3D:
