@@ -47,11 +47,13 @@ Aros sobre los bichos: amarillo, inmovilizado; verde, envenenado; morado, pega m
 - `vista/`: dibuja lo que calcula `combate/`. El escenario es `pradera.gd` (plantas y piedras) y `suelo.gdshader` (el
   tablero); sus texturas salen de `vista/texturas/generar.py`.
   Los efectos de golpes y habilidades son `efectos.gd` y `efectos.gdshader`.
+  Al morir, los bichos se rompen: `rotura.gd` parte la malla de cualquier modelo por los huesos (lista `CORTES`) y
+  `pedazos.gd` hace volar los trozos. Un modelo nuevo no necesita nada especial si nombra los huesos como los demás.
 - `sonido/`: música y efectos. Volúmenes, límites y qué suena en cada ataque se cambian en `datos/efectos.json`. Para
   sustituir un sonido, pon otro `.wav` con el mismo nombre. Origen y licencias, en `sonido/LICENCIAS.md`.
 - `juego/`: la pantalla de juego y la prueba de rendimiento.
 - `modelos/`: los modelos definitivos. Con dejar aquí `<tipo de unidad>.glb`, el juego lo usa (requisitos en `vista/modelos.gd`).
-- `pruebas/`: combate, partida, guardado, sonido e interfaz (`pruebas_*.gd`). Se lanzan sin ventana, por ejemplo `godot --headless --path . --script res://pruebas/pruebas_partida.gd`.
+- `pruebas/`: combate, partida, guardado, sonido, muertes en pedazos e interfaz (`pruebas_*.gd`). Se lanzan sin ventana, por ejemplo `godot --headless --path . --script res://pruebas/pruebas_partida.gd`.
   `simulador.gd` juega partidas solo y dice qué unidades y rondas están descompensadas.
 
 ## Qué falta

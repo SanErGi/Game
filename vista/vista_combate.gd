@@ -15,7 +15,11 @@ enum Vida { AL_HERIR, SIEMPRE, ESCUADRON }
 
 ## Ancho y alto en píxeles de la barra de cada bicho, según su escuadrón.
 const BARRAS := {"enjambre": Vector2(24, 5), "grupo": Vector2(40, 6), "solitario": Vector2(84, 9)}
-const SEGUNDOS_CADAVER := 1.6
+## Lo que tardan los restos en empezar a hundirse en el suelo, y lo que tardan en hundirse.
+const SEGUNDOS_RESTOS := 4.0
+const SEGUNDOS_HUNDIRSE := 0.8
+## Cuánto empuja a los restos el último golpe, según el tamaño de quien lo da.
+const EMPUJE := 1.0
 const SEGUNDOS_GOLPE := 0.35
 const SEGUNDOS_PROYECTIL := 0.22
 const ALTO_SALTO := 1.4
@@ -58,9 +62,11 @@ var _figuras: Array[Node3D] = []  # versión con huesos: un nodo por bicho
 var _animadores: Array[AnimationPlayer] = []
 var _ataque_visto := PackedInt32Array()
 var _herida_vista := PackedInt32Array()
-var _muerto_visto := PackedByteArray()
 var _toca_habilidad := PackedByteArray()  # 1 si debe empezar su animación de habilidad
-var _sabe_morir := PackedByteArray()  # 1 si el modelo trae su propia animación de morir
+var _pedazos: Array[Pedazos] = []  # null mientras el bicho está entero
+var _cuerpos: Array[MeshInstance3D] = []
+var _roturas: Array[Rotura] = []
+var _materiales_rotos: Array[Array] = []  # por bicho, uno por superficie
 
 
 func preparar(nuevo: Combate, huesos: bool) -> void:
@@ -90,12 +96,12 @@ func preparar(nuevo: Combate, huesos: bool) -> void:
 	_ataque_contado = combate.paso_ataque.duplicate()
 	_caida_contada = PackedByteArray()
 	_caida_contada.resize(n)
-	_muerto_visto = PackedByteArray()
-	_muerto_visto.resize(n)
+	_pedazos.clear()
+	_cuerpos.clear()
+	_roturas.clear()
+	_materiales_rotos.clear()
 	_toca_habilidad = PackedByteArray()
 	_toca_habilidad.resize(n)
-	_sabe_morir = PackedByteArray()
-	_sabe_morir.resize(n)
 	for i in n:
 		_alto[i] = Figuras.ALTURAS[combate.escuadrones[combate.escuadron[i]].tipo]
 		_rumbo[i] = 0.0 if combate.bando[i] == Combate.AZUL else PI
@@ -191,6 +197,10 @@ func _crear_con_huesos() -> void:
 	for lado in 2:
 		materiales.append(_material_cuerpo(lado,
 			preload("res://vista/bicho_huesos.gdshader"), preload("res://vista/contorno_huesos.gdshader")))
+	var rotos: Array[ShaderMaterial] = []
+	for lado in 2:
+		rotos.append(_nuevo_material(lado, preload("res://vista/bicho_roto.gdshader")))
+		rotos[lado].set_shader_parameter("con_texturas", false)
 	var animaciones := Animaciones.crear()
 	var materiales_modelo := {}
 	for i in combate.cantidad:
@@ -216,6 +226,7 @@ func _crear_con_huesos() -> void:
 		cuerpo.skin = esqueleto.create_skin_from_rest_transforms()
 		esqueleto.add_child(cuerpo)
 		cuerpo.skeleton = NodePath("..")
+		_poder_romper(tipo, cuerpo, esqueleto, [false], [rotos[combate.bando[i]]])
 		var animador := AnimationPlayer.new()
 		animador.add_animation_library("", animaciones)
 		figura.add_child(animador)
@@ -227,17 +238,26 @@ func _crear_con_huesos() -> void:
 		triangulos_totales += Figuras.triangulos(malla)
 
 
+func _poder_romper(tipo: String, cuerpo: MeshInstance3D, esqueleto: Skeleton3D, es_ala: Array[bool], rotos: Array[Material]) -> void:
+	_cuerpos.append(cuerpo)
+	_roturas.append(Rotura.de(tipo, cuerpo, esqueleto, es_ala))
+	_materiales_rotos.append(rotos)
+	_pedazos.append(null)
+
+
 func _crear_modelo(i: int, tipo: String, materiales: Dictionary) -> void:
 	var figura := Node3D.new()
 	add_child(figura)
 	var modelo := Modelos.crear(tipo)
 	figura.add_child(modelo)
 	for malla: MeshInstance3D in Modelos.mallas_de(modelo):
+		var alas: Array[bool] = []
+		var rotos: Array[Material] = []
 		for s in malla.mesh.get_surface_count():
 			var original: BaseMaterial3D = malla.mesh.surface_get_material(s)
 			var clave := [original, combate.bando[i]]
+			var es_ala := original.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED
 			if not materiales.has(clave):
-				var es_ala := original.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED
 				var material := _material_cuerpo(combate.bando[i],
 					preload("res://vista/bicho_ala.gdshader") if es_ala else preload("res://vista/bicho_modelo.gdshader"),
 					preload("res://vista/contorno_huesos.gdshader"))
@@ -250,12 +270,20 @@ func _crear_modelo(i: int, tipo: String, materiales: Dictionary) -> void:
 				material.set_shader_parameter("textura_normal", original.normal_texture)
 				material.set_shader_parameter("textura_rugosidad", original.roughness_texture)
 				materiales[clave] = material
+				var roto := material
+				if not es_ala:
+					roto = _nuevo_material(combate.bando[i], preload("res://vista/bicho_roto.gdshader"))
+					for textura: String in ["textura_color", "textura_normal", "textura_rugosidad"]:
+						roto.set_shader_parameter(textura, material.get_shader_parameter(textura))
+				materiales[clave + ["roto"]] = roto
 			malla.set_surface_override_material(s, materiales[clave])
+			alas.append(es_ala)
+			rotos.append(materiales[clave + ["roto"]])
 			triangulos_totales += malla.mesh.surface_get_array_index_len(s) / 3
+		_poder_romper(tipo, malla, malla.get_node(malla.skeleton), alas, rotos)
 	var animador := Modelos.animador_de(modelo)
 	animador.play("esperar")
 	animador.seek(fmod(i * 0.37, 1.0))
-	_sabe_morir[i] = int(animador.has_animation("morir"))
 	_figuras.append(figura)
 	_animadores.append(animador)
 
@@ -335,11 +363,12 @@ func actualizar(delta: float, entre_pasos: float) -> void:
 		var base := Basis(Vector3.UP, _rumbo[i])
 		var escala := _alto[i]
 		if not vivo:
-			# Cae de espaldas y desaparece, para no llenar el suelo de cadáveres.
-			var caida := (ahora - combate.paso_muerte[i]) / Combate.PASOS_POR_SEGUNDO
-			if not _sabe_morir[i]:
-				base *= Basis(Vector3.RIGHT, clampf(caida * 5.0, 0.0, 1.0) * PI / 2.0)
-			escala *= clampf((SEGUNDOS_CADAVER - caida) * 3.0, 0.0, 1.0)
+			# Los restos se hunden al cabo de un rato, para no llenar el suelo.
+			var hundido := (_desde_muerte(i, ahora) - SEGUNDOS_RESTOS) / SEGUNDOS_HUNDIRSE
+			if hundido >= 1.0:
+				escala = 0.0
+			elif hundido > 0.0:
+				sitio.y -= hundido * escala * 0.45
 		transformadas[i] = Transform3D(base.scaled(Vector3.ONE * maxf(escala, 0.0001)), sitio)
 
 		var lado := combate.bando[i]
@@ -358,15 +387,20 @@ func actualizar(delta: float, entre_pasos: float) -> void:
 	efectos.avanzar(delta)
 	_contar_novedades(delta)
 	if con_huesos:
-		_mover_figuras(transformadas)
+		_mover_figuras(transformadas, delta)
 	else:
 		for grupo in _grupos:
 			var mm: MultiMesh = grupo.multimalla
 			var k := 0
 			for i: int in grupo.bichos:
 				mm.set_instance_transform(k, transformadas[i])
-				mm.set_instance_custom_data(k, Color(fmod(_fase[i], TAU * 2.0), _anda[i], golpes[i], 0))
+				mm.set_instance_custom_data(k, Color(fmod(_fase[i], TAU * 2.0), _anda[i], golpes[i],
+					0.0 if combate.vida[i] > 0 else maxf(_desde_muerte(i, ahora), 0.001)))
 				k += 1
+
+
+func _desde_muerte(i: int, ahora: float) -> float:
+	return (ahora - combate.paso_muerte[i]) / Combate.PASOS_POR_SEGUNDO
 
 
 func _senalar(i: int, sitio: Vector3, vivo: bool) -> void:
@@ -470,27 +504,39 @@ func _sitios_vivos(e: int) -> Array[Vector3]:
 	return lista
 
 
-func _mover_figuras(transformadas: Array[Transform3D]) -> void:
+func _mover_figuras(transformadas: Array[Transform3D], delta: float) -> void:
 	for i in _figuras.size():
 		_figuras[i].transform = transformadas[i]
 		_figuras[i].visible = transformadas[i].basis.x.length() > 0.001
-		_animar(i, _animadores[i])
+		if combate.vida[i] > 0:
+			_animar(i, _animadores[i])
+			continue
+		if _pedazos[i] == null:
+			_animadores[i].active = false
+			_pedazos[i] = Pedazos.new(_cuerpos[i], _cuerpos[i].get_node(_cuerpos[i].skeleton), _roturas[i],
+				_materiales_rotos[i], _empuje(i), _alto[i])
+		_pedazos[i].avanzar(delta)
+
+
+## Los restos salen hacia donde iba el último golpe: el del rival que atacó más tarde.
+func _empuje(i: int) -> Vector3:
+	var autor := -1
+	for j in combate.cantidad:
+		if combate.objetivo[j] == i and combate.bando[j] != combate.bando[i] \
+				and (autor < 0 or combate.paso_ataque[j] > combate.paso_ataque[autor]):
+			autor = j
+	if autor < 0:
+		return Vector3.ZERO
+	return (_sitio(i) - _sitio(autor)).normalized() * EMPUJE * _alto[autor]
 
 
 func _animar(i: int, animador: AnimationPlayer) -> void:
-	if _muerto_visto[i] and combate.vida[i] > 0:
+	if _pedazos[i] != null:
 		# Ha vuelto (sinergia de hormigas).
-		_muerto_visto[i] = 0
+		_pedazos[i].recomponer()
+		_pedazos[i] = null
 		animador.active = true
 		animador.play("esperar")
-	if combate.vida[i] <= 0:
-		if not _muerto_visto[i]:
-			_muerto_visto[i] = 1
-			if _sabe_morir[i]:
-				animador.play("morir", 0.08, 1.0)
-			else:
-				animador.active = false
-		return
 	var haciendo := animador.current_animation
 	animador.speed_scale = 0.0 if combate.tiene(i, Combate.Estado.ATURDIR) else 1.0
 	if _toca_habilidad[i]:

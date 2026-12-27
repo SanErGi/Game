@@ -15,6 +15,7 @@ void vertex() {
 	color_pieza = COLOR.rgb;
 	altura = VERTEX.y;
 	animar(VERTEX, NORMAL, INSTANCE_CUSTOM, CUSTOM0);
+	romper(VERTEX, NORMAL, INSTANCE_CUSTOM, CUSTOM0, float(INSTANCE_ID));
 }
 
 void fragment() {

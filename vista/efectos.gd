@@ -191,7 +191,12 @@ func golpe(estilo: String, sitio: Vector3, hacia: Vector3, en := 0.0) -> void:
 
 func caida(sitio: Vector3, alto: float) -> void:
 	var centro := sitio + ARRIBA * alto * 0.4
-	_esquirlas(centro, Color("6d5b3a"), 3 if alto < 1.0 else (6 if alto < 2.0 else 16), 1.6 + alto, 0.07 + alto * 0.03)
+	_esquirlas(centro, Color("6d5b3a"), 2 if alto < 1.0 else (5 if alto < 2.0 else 12), 1.6 + alto, 0.05 + alto * 0.025)
+	# Salpicadura de savia: gotas que caen y el fogonazo del reventón.
+	for n in (4 if alto < 1.0 else (9 if alto < 2.0 else 22)):
+		_poner(Forma.CHISPA, centro, LODO.darkened(randf_range(0.15, 0.5)), randf_range(0.06, 0.1) * (0.8 + alto * 0.3), randf_range(0.4, 0.8), {
+			"velocidad": _al_azar(1.6 + alto, 0.9), "gravedad": 12.0, "freno": 0.8, "hasta": 0.04})
+	_destello(centro, SAVIA, 0.35 + alto * 0.3, 0.1)
 	_humo(sitio + ARRIBA * 0.15, POLVO, 2 if alto < 1.0 else 4, alto * 0.3, 0.2 + alto * 0.16, 0.6, {"opaco": 0.5})
 	_poner(Forma.MANCHA, Vector3(sitio.x, 0.045, sitio.z), Color("5f6b22"), alto * 0.3, 3.5, {"hasta": alto * 0.42, "angulo": randf() * TAU, "opaco": 0.5})
 	if alto > 2.0:
