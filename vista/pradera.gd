@@ -111,6 +111,7 @@ func _crear_suelo() -> void:
 	material.set_shader_parameter("hierba_color", preload("res://vista/texturas/hierba_color.jpg"))
 	material.set_shader_parameter("hierba_normal", preload("res://vista/texturas/hierba_normal.jpg"))
 	material.set_shader_parameter("manchas", MANCHAS)
+	material.set_shader_parameter("pintado", 1.0 if Estilizado.activo else 0.0)
 	suelo.material_override = material
 	add_child(suelo)
 
@@ -193,6 +194,7 @@ func _plantar_cesped() -> void:
 	material.shader = preload("res://vista/cesped.gdshader")
 	material.set_shader_parameter("hierba_color", preload("res://vista/texturas/hierba_color.jpg"))
 	material.set_shader_parameter("manchas", MANCHAS)
+	material.set_shader_parameter("pintado", 1.0 if Estilizado.activo else 0.0)
 	_cesped.material_override = material
 	_cesped.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_plantas.add_child(_cesped)

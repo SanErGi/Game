@@ -24,7 +24,7 @@ static var _recogidas := {}  # animaciones ya cambiadas: son las mismas para tod
 
 static func escena(tipo: String) -> PackedScene:
 	if not _escenas.has(tipo):
-		var ruta := "res://modelos/%s.glb" % tipo
+		var ruta := Estilizado.modelo(tipo)
 		if ResourceLoader.exists(ruta):
 			_escenas[tipo] = load(ruta)
 		else:

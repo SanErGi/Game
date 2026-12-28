@@ -368,6 +368,12 @@ func _crear_modelo(i: int, tipo: String, materiales: Dictionary) -> void:
 				material.set_shader_parameter("textura_color", original.albedo_texture)
 				material.set_shader_parameter("textura_normal", original.normal_texture)
 				material.set_shader_parameter("textura_rugosidad", original.roughness_texture)
+				var pintura := Estilizado.pintura(tipo)
+				if pintura != null and not es_ala:
+					material.shader = preload("res://vista/bicho_estilizado.gdshader")
+					material.set_shader_parameter("textura_color", pintura)
+				elif pintura != null:
+					material.set_shader_parameter("viveza", 1.0)
 				materiales[clave] = material
 				if i == combate.jefe and not es_ala and Modelos.es_prestado(tipo):
 					material.set_shader_parameter("barniz", BARNIZ_JEFE)

@@ -39,7 +39,7 @@ void fragment() {
 
 	ALBEDO = mix(campo, tablero, dentro);
 	NORMAL_MAP = mix(texture(hierba_normal, p / 4.3).rgb, texture(hierba_normal, p.yx / 5.9 + 0.37).rgb, cual);
-	NORMAL_MAP_DEPTH = mix(0.9, 0.35, dentro);
+	NORMAL_MAP_DEPTH = mix(0.9, 0.35 * (1.0 - pintado), dentro);
 	ROUGHNESS = 0.92;
 	SPECULAR = 0.25;
 }

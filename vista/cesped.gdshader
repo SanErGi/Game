@@ -27,10 +27,10 @@ void fragment() {
 	// Toda la brizna lee el mismo punto, así que hay que decir a mano qué nivel de la textura.
 	float mancha = textureLod(manchas, pie / 23.0, 0.0).r;
 	vec3 color = color_tablero(pie, textureLod(hierba_color, pie / 4.3, 2.0).rgb, textureLod(hierba_color, pie / 4.3, 5.0).rgb, mancha);
-	ALBEDO = color * mix(0.85, 1.25, alto) * (1.0 + 0.3 * tumbada); // Tumbada enseña el lado claro.
+	ALBEDO = color * mix(mix(0.85, 1.25, alto), mix(0.8, 1.5, alto), pintado) * (1.0 + 0.3 * tumbada); // Tumbada enseña el lado claro.
 	NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
 	// Sin levantar el punto donde se mira la sombra, el envés de las briznas saldría negro.
-	LIGHT_VERTEX = VERTEX + NORMAL * 0.12;
+	LIGHT_VERTEX = VERTEX + NORMAL * mix(0.12, 0.3, pintado);
 	ROUGHNESS = 0.92;
 	SPECULAR = 0.15;
 }
