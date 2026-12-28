@@ -36,6 +36,9 @@ func _init(interfaz: Interfaz) -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_crear_pasos()
+	interfaz.elegir_camino.connect(func(_sitio: int) -> void:
+		if _actual.get("clave") == "mapa":
+			_dar_por_visto(_actual))
 
 
 func _ready() -> void:
@@ -112,6 +115,14 @@ func _crear_pasos() -> void:
 			"hecho": func() -> bool: return _partida().peleando or _partida().ronda > 1,
 			"senala": func() -> Array: return [_contorno(_interfaz._boton_pelear)],
 		},
+		{
+			"clave": "mapa", "titulo": "Elige camino",
+			"texto": func() -> String:
+				return "Antes de cada ronda eliges a dónde ir: sigues por tu fila o por la de al lado.\n\nMira lo que viene después. Si se acerca una tienda especial, guarda oro.",
+			"cuando": func() -> bool: return _interfaz.eligiendo_camino(),
+			"hecho": func() -> bool: return false,  # Lo dice la señal elegir_camino.
+			"senala": func() -> Array: return [],  # Los sitios a los que se puede ir ya laten en el mapa.
+		},
 	]
 
 
@@ -152,6 +163,9 @@ func _dar_por_visto(paso: Dictionary) -> void:
 ## El primero sin ver que ya toque, o {}. Los que ya están hechos se dan por vistos por el camino.
 func _siguiente() -> Dictionary:
 	for paso in _pasos:
+		# Con el mapa delante, los de la tienda esperan.
+		if _interfaz.eligiendo_camino() and not paso.has("cuando"):
+			continue
 		if _vistos().has(paso.clave) or (paso.has("cuando") and not paso.cuando.call()):
 			continue
 		if not paso.hecho.call():
@@ -162,7 +176,7 @@ func _siguiente() -> Dictionary:
 
 func _process(delta: float) -> void:
 	var toca := _siguiente() if permitida and _partida() != null and not _interfaz.menu.visible else {}
-	var se_ve := not toca.is_empty() and _interfaz.preparando()
+	var se_ve := not toca.is_empty() and (_interfaz.preparando() or _interfaz.eligiendo_camino())
 	visible = se_ve
 	globo.visible = se_ve
 	if not se_ve:

@@ -72,6 +72,7 @@ var _boton_ofertas: Button
 var _boton_pelear: Button
 var _boton_ultimo: Button
 var _boton_mapa: Button
+var _eligiendo := false  # lo que hay en la ventana es el mapa, para elegir
 var _colores_del_ultimo: Array[Color] = []
 var _ficha := PanelContainer.new()
 var _texto_ficha := RichTextLabel.new()
@@ -404,6 +405,11 @@ func preparando() -> bool:
 	return _panel_inferior.visible and not _ventana.visible
 
 
+## Tiene delante el mapa y le toca decidir.
+func eligiendo_camino() -> bool:
+	return _eligiendo and _ventana.visible and not menu.visible
+
+
 func mostrar_combate(veces: int) -> void:
 	_con_partida(true)
 	menu.visible = false
@@ -695,6 +701,7 @@ func hueco_en(raton: Vector2) -> int:
 # --- Mejoras ---
 
 func mostrar_mejoras() -> void:
+	_eligiendo = false
 	_con_partida(true)
 	menu.visible = false
 	_vaciar(_ventana)
@@ -732,6 +739,7 @@ func mostrar_mejoras() -> void:
 ## Para elegir por dónde se sigue, o solo para mirarlo.
 func mostrar_mapa() -> void:
 	var elige := partida.toca_elegir
+	_eligiendo = elige
 	_con_partida(true)
 	menu.visible = false
 	_controles_combate.visible = false
@@ -786,6 +794,7 @@ func _consultar_mapa() -> void:
 ## ronda: la de ese combate; la partida ya puede ir por la siguiente.
 ## dificil: si era un combate difícil.
 func mostrar_resumen(combate: Combate, colores: Array[Color], ronda: int, ambar := 0, dificil := false) -> void:
+	_eligiendo = false
 	_vaciar(_ventana)
 	_controles_combate.visible = false
 	var columna := VBoxContainer.new()
@@ -841,6 +850,7 @@ func mostrar_resumen(combate: Combate, colores: Array[Color], ronda: int, ambar 
 
 ## El mismo análisis, mientras se compra.
 func _mostrar_ultimo_combate() -> void:
+	_eligiendo = false
 	if _ventana.visible:
 		_ventana.visible = false
 		return
