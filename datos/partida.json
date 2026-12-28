@@ -1,6 +1,8 @@
 {
   "vidas": 3, "oro_por_ronda": 6, "cambiar_ofertas": 1, "ofertas": 5, "maximo_en_tablero": 8, "banquillo": 6, "rondas": 12, "rondas_con_mejora": [3, 6, 9],
   "oro_del_rival": [4, 4, 5, 4, 5, 5, 5, 6, 5, 6, 6, 5], "nivel_del_jefe": 2, "escolta_del_jefe": 5,
+  "rondas_especiales": [3, 5, 7, 9, 11], "coste_descanso": 6, "copias_que_cobra_la_especial": 2, "premio_dificil": 4,
+  "refuerzo": [{"desde": 1, "cuantos": 1}, {"desde": 6, "cuantos": 2}],
   "probabilidad_por_precio": [
     {"desde": 1, "pesos": [60, 35, 5]},
     {"desde": 3, "pesos": [45, 40, 15]},

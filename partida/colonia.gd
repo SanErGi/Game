@@ -2,7 +2,7 @@ class_name Colonia
 extends RefCounted
 ## Lo que tienen igual el jugador y el rival: oro, tienda, tablero, banquillo y mejoras.
 ##
-## Cada escuadrón es un diccionario {id, tipo, nivel, columna, fila, hueco}.
+## Cada escuadrón es un diccionario {id, tipo, nivel, columna, fila, hueco} y, si se compró más barato, rebaja.
 ## En el tablero, hueco = -1; en el banquillo, columna = fila = -1.
 
 const NIVEL_MAXIMO := 3
@@ -85,6 +85,15 @@ func precio_de_cambio() -> int:
 	return reglas.cambiar_ofertas
 
 
+## Nivel y precio al que se vende todo en la tienda de esta ronda.
+func nivel_de_oferta() -> int:
+	return 1
+
+
+func precio_de_oferta(tipo: String) -> int:
+	return unidades[tipo].precio
+
+
 ## Las acciones devuelven "" si se han hecho o el motivo por el que no se puede.
 func cambiar_ofertas() -> String:
 	if oro < precio_de_cambio():
@@ -98,22 +107,32 @@ func comprar(oferta: int) -> String:
 	var tipo := tienda[oferta]
 	if tipo == "":
 		return "Ya está vendida"
-	if oro < unidades[tipo].precio:
+	if oro < precio_de_oferta(tipo):
 		return "No te llega el oro"
 	var hueco := hueco_libre()
-	var completa := _copias(tipo, 1).size() == COPIAS_PARA_SUBIR - 1
+	var nivel := nivel_de_oferta()
+	var completa := _copias(tipo, nivel).size() == COPIAS_PARA_SUBIR - 1
 	if hueco < 0 and not completa:
 		return "El banquillo está lleno: coloca o vende algo"
-	oro -= unidades[tipo].precio
+	oro -= precio_de_oferta(tipo)
 	tienda[oferta] = ""
-	escuadrones.append({"id": _siguiente_id, "tipo": tipo, "nivel": 1, "columna": -1, "fila": -1, "hueco": hueco})
+	var nuevo := {"id": _siguiente_id, "tipo": tipo, "nivel": nivel, "columna": -1, "fila": -1, "hueco": hueco}
+	var rebaja := _valor_entero(tipo, nivel) - precio_de_oferta(tipo)
+	if rebaja > 0:
+		nuevo.rebaja = rebaja
+	escuadrones.append(nuevo)
 	_siguiente_id += 1
-	_fundir(tipo, 1)
+	_fundir(tipo, nivel)
 	return ""
 
 
+## Se devuelve lo que costó: quien compró rebajado no puede ganar oro revendiendo.
 func precio_de_venta(e: Dictionary) -> int:
-	return unidades[e.tipo].precio * roundi(pow(COPIAS_PARA_SUBIR, e.nivel - 1))
+	return _valor_entero(e.tipo, e.nivel) - e.get("rebaja", 0)
+
+
+func _valor_entero(tipo: String, nivel: int) -> int:
+	return unidades[tipo].precio * roundi(pow(COPIAS_PARA_SUBIR, nivel - 1))
 
 
 func vender(id: int) -> void:
@@ -142,6 +161,8 @@ func _fundir(tipo: String, nivel: int) -> void:
 			queda = e
 	for e in iguales:
 		if e != queda:
+			if e.has("rebaja"):
+				queda.rebaja = queda.get("rebaja", 0) + e.rebaja
 			escuadrones.erase(e)
 	queda.nivel += 1
 	_fundir(tipo, nivel + 1)

@@ -64,6 +64,7 @@ func ventajas() -> Array:
 
 func ambar_de(partida: Partida) -> int:
 	return partida.rondas_ganadas * reglas.ambar_por_ronda_ganada \
+		+ partida.dificiles_ganados * reglas.ambar_por_dificil \
 		+ (reglas.ambar_por_jefe if partida.final == Partida.Final.VICTORIA else 0)
 
 

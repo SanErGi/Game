@@ -5,11 +5,25 @@ extends SceneTree
 ##   godot --headless --path . --script res://pruebas/simulador.gd -- azar 100
 ## Se puede añadir "base" (solo los bichos sin desbloquear) o "todo", y una ventaja de datos/progreso.json:
 ##   ... -- sensato 100 base olfato
+## Por dónde va en el mapa: "camino=" y sensato (si no se dice), combate, dificil, tienda, descanso, azar o ninguno (doce
+## combates normales). Para repartir una tanda larga entre varios procesos, "semilla=" y por cuál empieza:
+##   ... -- sensato 50 camino=dificil semilla=51
+
+
+var _camino := "sensato"
+var _primera := 1
 
 
 func _initialize() -> void:
-	var opciones := OS.get_cmdline_user_args()
-	var que := opciones[0] if opciones.size() > 0 else "duelos"
+	var opciones := []
+	for opcion in OS.get_cmdline_user_args():
+		if opcion.begins_with("camino="):
+			_camino = opcion.trim_prefix("camino=")
+		elif opcion.begins_with("semilla="):
+			_primera = int(opcion.trim_prefix("semilla="))
+		else:
+			opciones.append(opcion)
+	var que: String = opciones[0] if opciones.size() > 0 else "duelos"
 	var cuantas := int(opciones[1]) if opciones.size() > 1 else 60
 	if que == "duelos":
 		_duelos()
@@ -66,14 +80,23 @@ func _partidas(estilo: JugadorAutomatico.Estilo, cuantas: int, disponibles := []
 	var uso := {}
 	var con_mejora := {}
 	var por_rival := {}
-	for semilla in range(1, cuantas + 1):
+	var por_parada := {}
+	for semilla in range(_primera, _primera + cuantas):
 		var p := Partida.new(semilla, disponibles, ventaja)
 		var jugador := JugadorAutomatico.new(estilo, semilla)
 		while p.final == Partida.Final.JUGANDO:
+			if _camino != "ninguno":
+				jugador.elegir_camino(p, _camino)
 			jugador.preparar_ronda(p)
+			var visitas: Array = por_parada.get_or_add("jefe" if p.es_final() else p.parada(), [0, 0])
+			visitas[0] += 1
+			if not p.hay_combate():
+				p.pasar_de_ronda()
+				continue
 			var c := p.crear_combate()
 			while c.ganador == Combate.EN_CURSO:
 				c.avanzar()
+			visitas[1] += int(c.ganador == Combate.AZUL)
 			for e in p.en_tablero():
 				var u: Array = uso.get_or_add(e.tipo, [0, 0, 0])
 				u[0] += 1
@@ -100,6 +123,9 @@ func _partidas(estilo: JugadorAutomatico.Estilo, cuantas: int, disponibles := []
 		print("  contra %s: gana %d de %d partidas" % [nombre, por_rival[nombre][1], por_rival[nombre][0]])
 	print("%d partidas: gana al jefe %d %%, ronda media %.1f, empates %d, ámbar por partida %.1f" % [
 		cuantas, completas * 100 / cuantas, float(llega) / cuantas, empates, float(ambar) / cuantas])
+	for cual: String in por_parada:
+		print("  parada %s: %d veces%s" % [cual, por_parada[cual][0],
+			", gana %d %%" % (por_parada[cual][1] * 100 / por_parada[cual][0]) if cual == "jefe" or cual in Mapa.CON_COMBATE else ""])
 	for r: int in jugadas:
 		print("  ronda %2d: gana %3d %% de %d, dura %d s" % [
 			r, ganadas[r] * 100 / jugadas[r], jugadas[r], duracion[r] / jugadas[r]])
