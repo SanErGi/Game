@@ -51,6 +51,8 @@ func _probar() -> void:
 			modelo.free()
 	_alternancia(unidades)
 	_direcciones(unidades)
+	_sin_golpes_perdidos()
+	_embestidas()
 	_en_combate(unidades)
 	print("TODO BIEN" if _fallos == 0 else "%d FALLOS" % _fallos)
 	quit(1 if _fallos else 0)
@@ -159,19 +161,76 @@ func _direcciones(unidades: Dictionary) -> void:
 	vista.free()
 
 
+## Todo golpe normal que da el combate se ve: nunca cae mientras la animación de una habilidad lo tapa, ni la corta a ella.
+func _sin_golpes_perdidos() -> void:
+	var unidades := DatosJuego.unidades_y_jefes()
+	for tipo: String in unidades:
+		var vista := VistaCombate.new()
+		vista.unidades = unidades
+		root.add_child(vista)
+		var combate := Combate.new(unidades, [[tipo, 3, 0]], [["milpies", 3, 0], ["arana_tejedora", 5, 0]], 1)
+		vista.preparar(combate, true)
+		var visto := combate.paso_ataque.duplicate()
+		var perdidos := 0
+		var tapados := 0
+		while combate.ganador == Combate.EN_CURSO and combate.paso < 900:
+			combate.avanzar()
+			for i in combate.cantidad:
+				if combate.vida[i] > 0 and combate.paso_habilidad[i] == combate.paso and combate.paso - combate.paso_ataque[i] < Combate.PASOS_DE_GOLPE:
+					tapados += 1
+			for k in 2:
+				vista.actualizar(0.025, 0.5 * (k + 1))
+			for i in combate.cantidad:
+				if combate.paso_ataque[i] != visto[i]:
+					visto[i] = combate.paso_ataque[i]
+					perdidos += int(combate.vida[i] > 0 and vista._animadores[i].current_animation not in Ataques.NOMBRES)
+		_comprobar(perdidos == 0 and tapados == 0, "%s: %d golpes normales no se ven y %d los corta la habilidad" % [tipo, perdidos, tapados])
+		vista.free()
+
+
+## Quien embiste corre de frente hasta el final, también cuando ya ha dejado atrás a su rival.
+func _embestidas() -> void:
+	var unidades := DatosJuego.unidades_y_jefes()
+	for tipo: String in ["escarabajo_rinoceronte", "titan_hercules"]:
+		var vista := VistaCombate.new()
+		vista.unidades = unidades
+		root.add_child(vista)
+		var combate := Combate.new(unidades, [[tipo, 3, 0]], [["hormiga_soldado", 3, 0], ["milpies", 4, 3, 3], ["milpies", 1, 3, 3]], 1)
+		if tipo == "titan_hercules":
+			combate.escuadrones[0].segunda_mitad = true
+			combate.escuadrones[0].habilidad = "estampida"
+		vista.preparar(combate, true)
+		var pasos := 0
+		var peor := 0.0
+		while combate.ganador == Combate.EN_CURSO and combate.paso < 600:
+			combate.avanzar()
+			for k in 2:
+				vista.actualizar(0.025, 0.5 * (k + 1))
+			var lleva := combate.paso - combate.paso_habilidad[0]
+			var va := Vector2(combate.x[0] - combate.x_antes[0], combate.y[0] - combate.y_antes[0])
+			if lleva >= 4 and lleva <= Combate.PASOS_SALTO and va.length() > 200.0:
+				pasos += 1
+				peor = maxf(peor, absf(angle_difference(vista._rumbo[0], atan2(-va.x, -va.y))))
+		_comprobar(pasos > 0 and peor < deg_to_rad(25.0), "%s: embiste girado %d grados (%d pasos vistos)" % [tipo, rad_to_deg(peor), pasos])
+		vista.free()
+
+
 ## En combates de verdad: cada cual hace la animación de su habilidad, salen golpes de todos los lados y la araña tira hilos.
 func _en_combate(unidades: Dictionary) -> void:
 	var faltan := unidades.keys()
 	var vistas := {}
 	var hilos := 0
-	var pares := []
+	var ejercitos := []
 	for n in unidades.size():
-		pares.append([unidades.keys()[n], "milpies" if n % 2 == 0 else "arana_tejedora"])
-	for par: Array in pares:
+		ejercitos.append([[[unidades.keys()[n], 3, 0], ["mantis", 5, 0]], [["milpies" if n % 2 == 0 else "arana_tejedora", 3, 0], ["milpies", 5, 0]], 1])
+	# Por la espalda se pega poco: hace falta un combate con más escuadrones y con alados que saltan a la retaguardia.
+	ejercitos.append([[["saltamontes", 3, 0], ["avispa", 5, 0], ["arana_tejedora", 1, 2]],
+		[["hormiga_soldado", 3, 0], ["escarabajo_rinoceronte", 5, 0], ["hormiga_soldado", 1, 2]], 10])
+	for e: Array in ejercitos:
 		var vista := VistaCombate.new()
 		vista.unidades = unidades
 		root.add_child(vista)
-		var combate := Combate.new(unidades, [[par[0], 3, 0], ["mantis", 5, 0]], [[par[1], 3, 0], ["milpies", 5, 0]], 1)
+		var combate := Combate.new(unidades, e[0], e[1], e[2])
 		vista.preparar(combate, true)
 		while combate.ganador == Combate.EN_CURSO and combate.paso < 900:
 			combate.avanzar()

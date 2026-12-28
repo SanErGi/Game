@@ -37,6 +37,29 @@ func _init(cual: Estilo, semilla: int, sus_favoritas := []) -> void:
 	_azar.seed = semilla + 5000
 
 
+## Por dónde sigue. manera: "sensato", o a lo que va siempre que puede ("combate", "dificil", "tienda", "descanso", "azar").
+func elegir_camino(p: Partida, manera := "sensato") -> void:
+	if not p.toca_elegir:
+		return
+	var hay := {}
+	for sitio in p.salidas():
+		hay[p.mapa[p.ronda - 1][sitio]] = sitio
+	var orden: Array = [manera]
+	match manera:
+		"sensato":
+			orden = ["descanso", "tienda", "combate"] if p.vidas == 1 else ["tienda", "combate", "descanso"] if p.vidas == 2 \
+				else ["tienda", "dificil"]
+		"tienda", "descanso":
+			orden = [manera, "combate", "tienda", "descanso"]
+		"combate":
+			orden = ["combate", "tienda", "descanso"]
+		"azar":
+			orden = [hay.keys()[_azar.randi_range(0, hay.size() - 1)]]
+	for cual: String in orden + ["dificil", "combate"]:
+		if hay.has(cual) and p.elegir_camino(hay[cual]) == "":
+			return
+
+
 func preparar_ronda(c: Colonia) -> void:
 	if not c.mejoras_ofrecidas.is_empty():
 		c.elegir_mejora(_mejor_mejora(c))
@@ -56,7 +79,7 @@ func _comprar(c: Colonia) -> void:
 		var sin_mirar := -1
 		var valor_sin_mirar := 0.0
 		for n in c.tienda.size():
-			if c.tienda[n] == "" or c.unidades[c.tienda[n]].precio > c.oro:
+			if c.tienda[n] == "" or c.precio_de_oferta(c.tienda[n]) > c.oro:
 				continue
 			var valor := _valor(c, c.tienda[n]) if estilo == Estilo.SENSATO else _azar.randf_range(0.1, 1.0)
 			if valor > valor_sin_mirar:
@@ -83,7 +106,7 @@ func _comprar(c: Colonia) -> void:
 ## Cuánto mejora el combate contra el ejército que vio si añade uno de ese tipo.
 func _ganancia(c: Colonia, tipo: String) -> float:
 	# Completar un trío ya vale mucho por sí solo.
-	if c.copias(tipo, 1) == Colonia.COPIAS_PARA_SUBIR - 1:
+	if c.copias(tipo, c.nivel_de_oferta()) == Colonia.COPIAS_PARA_SUBIR - 1:
 		return 0.0
 	var ahora: Variant = _ensayar(c, "")
 	var con_el: Variant = _ensayar(c, tipo)
@@ -100,7 +123,7 @@ func _ensayar(c: Colonia, con_tipo: String) -> Variant:
 		return null
 	var como_estaban := c.escuadrones.duplicate(true)
 	if con_tipo != "":
-		c.escuadrones.append({"id": 0, "tipo": con_tipo, "nivel": 1, "columna": -1, "fila": -1, "hueco": 0})
+		c.escuadrones.append({"id": 0, "tipo": con_tipo, "nivel": c.nivel_de_oferta(), "columna": -1, "fila": -1, "hueco": 0})
 	_colocar(c)
 	var combate := Combate.new(c.unidades, visto, c.mi_ejercito(), 31, mejoras_vistas, c.mis_mejoras)
 	c.escuadrones.assign(como_estaban)
@@ -176,7 +199,8 @@ func _de_lejos(u: Dictionary) -> bool:
 func _valor(c: Colonia, tipo: String) -> float:
 	var u: Dictionary = c.unidades[tipo]
 	var copias := c.copias(tipo, 1) + c.copias(tipo, 2) + c.copias(tipo, 3)
-	var valor: float = u.precio * 0.5 + c.copias(tipo, 1) * 2.0 + c.copias(tipo, 2) * 1.5
+	var nivel := c.nivel_de_oferta()
+	var valor: float = u.precio * 0.5 + c.copias(tipo, 1) * 2.0 + c.copias(tipo, 2) * (1.5 if nivel == 1 else 3.0)
 	for clave: String in [u.familia, u.rol]:
 		if favoritas.has(clave):
 			valor += 1.0
@@ -186,7 +210,7 @@ func _valor(c: Colonia, tipo: String) -> float:
 		# Con el ejército hecho, un tipo nuevo solo compensa si es mejor que lo más flojo que tiene.
 		if c.escuadrones.size() >= c.maximo_en_tablero() + 2:
 			var flojo := c.escuadrones.map(_fuerza.bind(c)).min() as int
-			valor = valor if u.precio * Combate.POR_NIVEL[0] > flojo else 0.0
+			valor = valor if u.precio * Combate.POR_NIVEL[nivel - 1] > flojo else 0.0
 	return valor
 
 

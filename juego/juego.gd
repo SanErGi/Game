@@ -1,7 +1,7 @@
 extends Node3D
 ## La partida en pantalla: prepara, enseña el combate y pasa de ronda. Las reglas están en Partida y Combate.
 
-enum Fase { MENU, PREPARAR, COMBATE, RESUMEN }
+enum Fase { MENU, MAPA, PREPARAR, COMBATE, RESUMEN }
 
 const SEGUNDOS_PASO := 1.0 / Combate.PASOS_POR_SEGUNDO
 const OPCIONES := "user://opciones.cfg"
@@ -70,6 +70,7 @@ func _ready() -> void:
 		_guardar()
 		sonido.efecto("mejora")
 		_preparar())
+	interfaz.elegir_camino.connect(_elegir_camino)
 	interfaz.nueva_partida.connect(func() -> void:
 		if _de_prueba:
 			_probar_jefe()
@@ -82,6 +83,11 @@ func _ready() -> void:
 	interfaz.menu.nueva.connect(func(ventaja: String) -> void:
 		_abandonar()
 		empezar(randi() % 1000000, ventaja))
+	interfaz.menu.guiada.connect(func() -> void:
+		_abandonar()
+		interfaz.guia.repetir()
+		empezar())
+	interfaz.guia.cambiada.connect(func() -> void: progreso.guardar())
 	interfaz.menu.desbloquear.connect(_desbloquear)
 	interfaz.menu.desbloquear_todo.connect(func() -> void:
 		progreso.desbloquear_todo()
@@ -111,15 +117,20 @@ func _crear_huella() -> void:
 
 func empezar(semilla := randi() % 1000000, ventaja := "") -> void:
 	_poner_partida(Partida.new(semilla, progreso.bichos(), ventaja))
+	var guiada := interfaz.guia.por_empezar()
+	if guiada:
+		partida.poner_tienda_guiada()
 	_guardar()
 	_preparar()
-	interfaz.avisar("Compra escuadrones abajo, arrástralos a tu mitad del tablero y pulsa PELEAR", Color.WHITE, 9.0)
+	if not guiada:
+		interfaz.avisar("Compra escuadrones abajo, arrástralos a tu mitad del tablero y pulsa PELEAR", Color.WHITE, 9.0)
 
 
 ## Va directo a la ronda del jefe con un ejército ya hecho, para verlo sin jugar once rondas.
 func _probar_jefe() -> void:
 	_poner_partida(Partida.de_datos(DatosJuego.prueba_del_jefe()))
 	_de_prueba = true
+	interfaz.guia.permitida = false
 	_preparar()
 	interfaz.avisar("Ejército de prueba: puedes recolocarlo. No da ámbar ni toca tu partida guardada", Color.WHITE, 9.0)
 
@@ -127,6 +138,7 @@ func _probar_jefe() -> void:
 func _poner_partida(cual: Partida) -> void:
 	partida = cual
 	_de_prueba = false
+	interfaz.guia.permitida = true
 	interfaz.partida = cual
 	interfaz.ultimo_combate = null
 	_niveles.clear()
@@ -262,14 +274,39 @@ func _preparar() -> void:
 	if not partida.mejoras_ofrecidas.is_empty():
 		interfaz.mostrar_mejoras()
 		return
-	fase = Fase.PREPARAR
+	fase = Fase.MAPA if partida.toca_elegir else Fase.PREPARAR
 	_zoom = 1.0
 	sonido.callar_remate()
 	sonido.musica("preparar", 1.5)
+	if fase == Fase.MAPA:
+		interfaz.refrescar()
+		interfaz.mostrar_mapa()
+		_redibujar()
+		return
 	interfaz.mostrar_preparacion()
 	_redibujar()
 	if partida.es_final():
 		interfaz.avisar("Última ronda: si no ganas %s, se acaba la partida" % Interfaz.a_quien(partida.rival.jefe.nombre), Interfaz.MAL, 9.0)
+
+
+func _elegir_camino(sitio: int) -> void:
+	if fase != Fase.MAPA:
+		return
+	var error := partida.elegir_camino(sitio)
+	if error != "":
+		interfaz.avisar(error, Interfaz.MAL)
+		sonido.efecto("error")
+		return
+	_guardar()
+	sonido.efecto("pelear" if partida.parada() == "dificil" else "clic" if partida.hay_combate() else "mejora")
+	_preparar()
+	match partida.parada():
+		"dificil":
+			interfaz.avisar("Combate difícil: %d de sus escuadrones suben un nivel" % partida.rival.reforzados.size(), Interfaz.MAL, 5.0)
+		"tienda":
+			interfaz.avisar("Tienda especial: hoy no se pelea y todo sale a nivel 2", Interfaz.ORO, 5.0)
+		"descanso":
+			interfaz.avisar("Descansas: recuperas una vida y hoy no se pelea", Interfaz.BIEN, 5.0)
 
 
 ## Repite lo que se ve en el tablero: es el mismo combate que se va a jugar, todavía sin empezar.
@@ -307,7 +344,15 @@ func _centro(e: Dictionary) -> Vector3:
 
 
 func _pelear() -> void:
-	if fase not in [Fase.MENU, Fase.PREPARAR] or partida.en_tablero().is_empty():
+	if fase not in [Fase.MENU, Fase.PREPARAR]:
+		return
+	if not partida.hay_combate():
+		_soltar_arrastre()
+		partida.pasar_de_ronda()
+		_guardar()
+		_preparar()
+		return
+	if partida.en_tablero().is_empty():
 		return
 	_soltar_arrastre()
 	fase = Fase.COMBATE
@@ -334,7 +379,7 @@ func _cambiar_velocidad(veces: int) -> void:
 
 func _process(delta: float) -> void:
 	_mover_camara(delta)
-	if fase in [Fase.MENU, Fase.PREPARAR]:
+	if fase in [Fase.MENU, Fase.MAPA, Fase.PREPARAR]:
 		vista.actualizar(delta, 0.0)
 		return
 	if _entrada > 0.0:
@@ -364,12 +409,13 @@ func _process(delta: float) -> void:
 		if _espera_final > 1.0:
 			fase = Fase.RESUMEN
 			var ronda := partida.ronda
+			var dificil := partida.parada() == "dificil"
 			partida.cerrar_ronda(vista.combate.ganador)
 			if partida.final == Partida.Final.JUGANDO:
 				_guardar()
-				interfaz.mostrar_resumen(vista.combate, vista.colores, ronda)
+				interfaz.mostrar_resumen(vista.combate, vista.colores, ronda, 0, dificil)
 			else:
-				interfaz.mostrar_resumen(vista.combate, vista.colores, ronda, _terminar())
+				interfaz.mostrar_resumen(vista.combate, vista.colores, ronda, _terminar(), dificil)
 			_rematar()
 
 
@@ -445,7 +491,8 @@ func _escuadron_en(raton: Vector2) -> Dictionary:
 		var mios := partida.ocupantes(columna, fila, 1)
 		return {} if mios.is_empty() else mios[0]
 	var suyos := partida.rival.ocupantes(columna, fila, 1)
-	return {} if suyos.is_empty() else {"tipo": suyos[0].tipo, "nivel": suyos[0].nivel}
+	return {} if suyos.is_empty() or not partida.hay_combate() \
+		else {"tipo": suyos[0].tipo, "nivel": partida.rival.nivel_en_combate(suyos[0])}
 
 
 func _coger(id: int) -> void:

@@ -54,6 +54,7 @@ func _probar() -> void:
 		"los nombres de los rivales encajan en las frases")
 
 	await _menu_y_guardado()
+	await _guia()
 
 	_limpiar()
 	print("TODO BIEN" if _fallos == 0 else "%d FALLOS" % _fallos)
@@ -93,6 +94,14 @@ func _pulsar_boton(empieza: String) -> void:
 		await _esperar(3)
 
 
+## Elige en el mapa la parada de ese carril.
+func _ir_a(sitio: int) -> void:
+	await _esperar(3)
+	var mapa: VistaMapa = _juego.interfaz.find_children("*", "VistaMapa", true, false)[0]
+	await _pulsar(mapa.global_position + mapa._centro(_juego.partida.ronda - 1, sitio))
+	await _esperar(3)
+
+
 func _menu_y_guardado() -> void:
 	_limpiar()
 	await _reabrir()
@@ -121,7 +130,10 @@ func _menu_y_guardado() -> void:
 	_comprobar(_juego.partida.ronda == 2, "acaba la ronda")
 	_comprobar(_hay_texto("Más daño") and _hay_texto("Más aguante"), "el resumen destaca quién hizo más daño y quién aguantó más")
 	await _pulsar_boton("Siguiente ronda")
-	_comprobar(not _juego.interfaz._ventana.visible, "seguir quita el resumen")
+	_comprobar(_juego.fase == _juego.Fase.MAPA and _hay_texto("Ronda 2: elige"), "tras el resumen sale el mapa")
+	_comprobar(_hay_texto("Elige camino"), "la primera vez, la guía explica el mapa")
+	await _ir_a(0)
+	_comprobar(_juego.progreso.avisos_vistos.has("mapa"), "y al elegir no vuelve a salir")
 	await _pulsar_boton("Último combate")
 	_comprobar(_hay_texto("Más daño") and _hay_texto("Combate de la ronda 1"), "el resumen se puede volver a ver mientras se compra")
 	await _pulsar_boton("Volver")
@@ -132,6 +144,31 @@ func _menu_y_guardado() -> void:
 	Guardado.escribir(Guardado.PARTIDA, tras_el_combate)
 	await _reabrir()
 	_comprobar(_juego.partida.guardar() == tras_el_combate, "el resultado del combate queda guardado")
+
+	await _pulsar_boton("Continuar")
+	_comprobar(_juego.fase == _juego.Fase.MAPA, "si se cierra sin elegir, al volver hay que elegir")
+	_juego.partida.mapa[1] = ["dificil", "tienda", "descanso"]
+	_juego._preparar()
+	await _ir_a(0)
+	_comprobar(_juego.fase == _juego.Fase.PREPARAR and _juego.partida.parada() == "dificil" and not _juego.interfaz._ventana.visible,
+		"un clic en una parada va a ella")
+	await _pulsar_boton("Mapa")
+	_comprobar(_hay_texto("Tu camino"), "el mapa se puede consultar mientras se compra")
+	await _pulsar_boton("Volver")
+	_comprobar(not _juego.interfaz._ventana.visible, "y se cierra")
+	_juego.partida.cerrar_ronda(Combate.AZUL)
+	_juego.partida.mapa[2] = ["tienda", "tienda", "tienda"]
+	_juego._preparar()
+	await _ir_a(1)
+	_juego.partida.oro = 9
+	_juego.interfaz.refrescar()
+	await _pulsar(_juego.interfaz._tienda.get_child(0).get_global_rect().get_center())
+	_comprobar(_juego.partida.escuadrones.any(func(e: Dictionary) -> bool: return e.nivel == 2), "en la tienda especial se compra a nivel 2")
+	await _pulsar_boton("SEGUIR")
+	_comprobar(_juego.partida.ronda == 4 and _juego.interfaz._ventana.visible and not _juego.partida.mejoras_ofrecidas.is_empty(),
+		"y se sigue sin pelear, con la mejora de la ronda 3")
+	Guardado.escribir(Guardado.PARTIDA, tras_el_combate)
+	await _reabrir()
 
 	# Cerrar cuando toca elegir mejora: al volver, hay que elegirla.
 	_juego.partida._ofrecer_mejoras()
@@ -207,6 +244,99 @@ func _menu_y_guardado() -> void:
 	_comprobar(_boton("Continuar") == null and _juego.interfaz.menu.nota != "", "si no se puede continuar, lo dice")
 
 
+## La primera partida, hecha con el ratón tal como la piden los avisos.
+func _guia() -> void:
+	_limpiar()
+	await _reabrir()
+	await _pulsar_boton("Partida nueva")
+	await _esperar(40)
+	var guia: Guia = _juego.interfaz.guia
+	var tienda: HBoxContainer = _juego.interfaz._tienda
+	_comprobar(_aviso() == "tienda", "la primera partida empieza con el aviso de la tienda")
+	_comprobar(_senala_dentro(guia), "lo que resalta está en la pantalla")
+	await _pulsar(tienda.get_child(4).get_global_rect().get_center())
+	await _esperar(2)
+	_comprobar(_aviso() == "fusion" and guia._actual.senala.call().size() == 3, "compre lo que compre, pide fundir y resalta las tres iguales")
+	await _pulsar(tienda.get_child(0).get_global_rect().get_center())
+	await _pulsar(tienda.get_child(1).get_global_rect().get_center())
+	await _reabrir()
+	await _pulsar_boton("Continuar")
+	await _esperar(40)
+	guia = _juego.interfaz.guia
+	tienda = _juego.interfaz._tienda
+	_comprobar(_aviso() == "fusion", "si se cierra a medias, la guía sigue por donde iba")
+	await _pulsar(tienda.get_child(2).get_global_rect().get_center())
+	await _esperar(2)
+	_comprobar(_aviso() == "colocacion" and _senala_dentro(guia), "al fundirse pide colocar")
+	await _arrastrar_del_banquillo(1, Vector3(0, 0, 1))
+	_comprobar(_aviso() == "sinergias" and guia._activan_sinergia() == ["hormiga_soldado"], "al colocar pide una sinergia y dice con quién")
+	await _pulsar(tienda.get_child(3).get_global_rect().get_center())
+	await _esperar(2)
+	_comprobar(_aviso() == "sinergias", "comprarla no basta: hay que ponerla")
+	await _arrastrar_del_banquillo(1, Vector3(3, 0, 1))
+	await _arrastrar_del_banquillo(0, Vector3(-3, 0, 1))
+	_comprobar(_aviso() == "pelear", "con la sinergia activa, pide pelear")
+	_comprobar(not guia.globo.get_global_rect().intersects(_juego.interfaz._panel_inferior.get_global_rect())
+		and _juego.interfaz._lado.get_global_rect().end.y < _juego.interfaz._panel_inferior.get_global_rect().position.y,
+		"el globo y las sinergias no tapan la tienda ni el banquillo")
+	await _pulsar_boton("PELEAR")
+	_comprobar(_aviso() == "" and _juego.fase == _juego.Fase.COMBATE, "al pelear se acaba la guía")
+	await _reabrir()
+	_juego.empezar(5)
+	await _esperar(3)
+	_comprobar(_aviso() == "", "la segunda partida va sin avisos")
+
+	_juego._ir_al_menu()
+	await _esperar(3)
+	await _pulsar_boton("Partida guiada")
+	await _pulsar_boton("¿Abandonar la guardada?")
+	_comprobar(_aviso() == "tienda" and _juego.fase == _juego.Fase.PREPARAR, "se puede repetir desde el menú")
+	for n in 5:
+		await _pulsar_boton("Siguiente")
+	_comprobar(_aviso() == "", "se puede pasar de un aviso a otro sin hacer lo que pide")
+	_juego.interfaz.guia.repetir()
+	await _esperar(3)
+	await _pulsar_boton("Quitar la guía")
+	_comprobar(_aviso() == "", "se puede quitar entera")
+	await _reabrir()
+	await _pulsar_boton("Continuar")
+	_comprobar(_aviso() == "", "y quitada se queda")
+
+	# El progreso de antes de la guía no la tiene apuntada.
+	_limpiar()
+	Guardado.escribir(Guardado.PROGRESO, {"ambar": 3, "desbloqueados": [], "partidas": 2, "victorias": 0})
+	await _reabrir()
+	await _pulsar_boton("Partida nueva")
+	_comprobar(_aviso() == "" and _juego.progreso.ambar == 3, "a quien ya había jugado no se le enseña")
+	_limpiar()
+	await _reabrir()
+	_juego._probar_jefe()
+	await _esperar(3)
+	_comprobar(_aviso() == "" and _juego.interfaz.guia.por_empezar(), "la prueba del jefe va sin avisos y no los gasta")
+
+
+## La clave del aviso a la vista, o "".
+func _aviso() -> String:
+	var guia: Guia = _juego.interfaz.guia
+	return guia._actual.clave if guia.globo.is_visible_in_tree() else ""
+
+
+func _senala_dentro(guia: Guia) -> bool:
+	var contornos: Array = guia._actual.senala.call()
+	return not contornos.is_empty() and contornos.all(func(c: PackedVector2Array) -> bool:
+		return Array(c).all(func(p: Vector2) -> bool: return root.get_visible_rect().grow(Guia.MARGEN).has_point(p)))
+
+
+func _arrastrar_del_banquillo(hueco: int, hasta: Vector3) -> void:
+	var desde: Vector2 = _juego.interfaz._banquillo.get_child(hueco).get_global_rect().get_center()
+	await _mover(desde)
+	await _boton_del_raton(desde, true)
+	var destino: Vector2 = _juego.camara.unproject_position(hasta)
+	await _mover(destino)
+	await _boton_del_raton(destino, false)
+	await _esperar(2)
+
+
 func _esperar(fotogramas: int) -> void:
 	for n in fotogramas:
 		await process_frame
@@ -223,13 +353,17 @@ func _mover(donde: Vector2) -> void:
 func _pulsar(donde: Vector2) -> void:
 	await _mover(donde)
 	for abajo: bool in [true, false]:
-		var e := InputEventMouseButton.new()
-		e.position = donde
-		e.global_position = donde
-		e.button_index = MOUSE_BUTTON_LEFT
-		e.pressed = abajo
-		root.push_input(e, true)
-		await _esperar(1)
+		await _boton_del_raton(donde, abajo)
+
+
+func _boton_del_raton(donde: Vector2, abajo: bool) -> void:
+	var e := InputEventMouseButton.new()
+	e.position = donde
+	e.global_position = donde
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.pressed = abajo
+	root.push_input(e, true)
+	await _esperar(1)
 
 
 func _tecla(cual: Key) -> void:

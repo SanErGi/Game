@@ -5,11 +5,16 @@ extends RefCounted
 ## Los bichos desbloqueados salen en la tienda. De las ventajas solo se lleva una por partida.
 ## Precios y recompensas, en datos/progreso.json.
 
+## Los de la primera ronda. A quien ya había jugado antes de que existiera la guía no se le enseñan.
+const AVISOS_BASICOS: Array[String] = ["tienda", "fusion", "colocacion", "sinergias", "pelear"]
+
 var reglas := DatosJuego.progreso()
 var ambar := 0
 var desbloqueados: Array[String] = []
 var partidas := 0
 var victorias := 0
+## Avisos de la guía que ya han salido (juego/guia.gd).
+var avisos_vistos: Array[String] = []
 
 
 static func cargar() -> Progreso:
@@ -23,12 +28,17 @@ static func cargar() -> Progreso:
 			# Lo que ya no exista en los datos del juego se ignora.
 			if clave is String and p.precio(clave) > 0 and not p.desbloqueados.has(clave):
 				p.desbloqueados.append(clave)
+	if datos.get("avisos_vistos") is Array:
+		p.avisos_vistos.assign(datos.avisos_vistos.filter(func(a: Variant) -> bool: return a is String))
+	elif p.partidas > 0:
+		p.avisos_vistos.assign(AVISOS_BASICOS)
 	return p
 
 
 func guardar() -> bool:
 	return Guardado.escribir(Guardado.PROGRESO, {
-		"ambar": ambar, "desbloqueados": desbloqueados, "partidas": partidas, "victorias": victorias})
+		"ambar": ambar, "desbloqueados": desbloqueados, "partidas": partidas, "victorias": victorias,
+		"avisos_vistos": avisos_vistos})
 
 
 ## 0 si no es algo que se desbloquee.
@@ -64,6 +74,7 @@ func ventajas() -> Array:
 
 func ambar_de(partida: Partida) -> int:
 	return partida.rondas_ganadas * reglas.ambar_por_ronda_ganada \
+		+ partida.dificiles_ganados * reglas.ambar_por_dificil \
 		+ (reglas.ambar_por_jefe if partida.final == Partida.Final.VICTORIA else 0)
 
 

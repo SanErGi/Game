@@ -17,6 +17,8 @@ func _initialize() -> void:
 	_tienda()
 	_tablero()
 	_rondas()
+	_mapa()
+	_paradas()
 	_rivales()
 	_rival_que_mira()
 	_rival_que_elige()
@@ -25,6 +27,7 @@ func _initialize() -> void:
 	_armadura()
 	_habilidades()
 	_habilidades_nuevas()
+	_gestos()
 	_azar_de_los_bandos()
 	_empujones()
 	_agotamiento()
@@ -106,6 +109,93 @@ func _rondas() -> void:
 	p.ronda = p.rondas_totales()
 	p.cerrar_ronda(Combate.AZUL)
 	_comprobar(p.final == Partida.Final.VICTORIA, "ganar al jefe gana la partida")
+
+
+func _mapa() -> void:
+	var reglas := DatosJuego.partida()
+	var bien := true
+	var elige := true
+	var seguidas := false
+	var distintos := {}
+	for semilla in 200:
+		var mapa := Mapa.crear(semilla, reglas)
+		distintos[str(mapa)] = true
+		bien = bien and Mapa.valido(mapa, reglas.rondas) and mapa[0] == ["combate"] and mapa[-1] == ["combate"] and mapa[-2].has("tienda")
+		var todas: Array = mapa.reduce(func(suma: Array, sitios: Array) -> Array: return suma + sitios, [])
+		bien = bien and todas.has("descanso") and todas.has("tienda")
+		for columna in range(1, reglas.rondas - 1):
+			seguidas = seguidas or (_sin_combate(mapa[columna]) and _sin_combate(mapa[columna - 1]))
+			for desde: int in mapa[columna - 1].size():
+				var hay := {}
+				for sitio in Mapa.salidas(mapa, columna, desde):
+					hay[mapa[columna][sitio]] = true
+				elige = elige and hay.size() >= 2
+	_comprobar(bien, "el mapa empieza con un combate, acaba en el jefe y tiene tiendas y descansos")
+	_comprobar(elige, "desde cualquier sitio se puede elegir entre al menos dos cosas distintas")
+	_comprobar(not seguidas, "no se pueden encadenar dos paradas sin combate")
+	_comprobar(distintos.size() > 100 and Mapa.crear(7, reglas) == Mapa.crear(7, reglas), "cada partida tiene su mapa, y la misma semilla el mismo")
+
+
+func _sin_combate(sitios: Array) -> bool:
+	return sitios.any(func(p: String) -> bool: return p in Mapa.SIN_COMBATE)
+
+
+## Una partida en la ronda 5, que acaba de ir a la parada indicada.
+func _en_parada(cual: String) -> Partida:
+	var p := Partida.new(3)
+	for ronda in 4:
+		p.mejoras_ofrecidas.clear()
+		p.cerrar_ronda(Combate.AZUL)
+	p.mapa[4] = ["combate", "combate", "combate"]
+	p.mapa[4][p.salidas()[0]] = cual
+	_comprobar(p.elegir_camino(p.salidas()[0]) == "" and p.parada() == cual, "se puede ir a: %s" % cual)
+	return p
+
+
+func _paradas() -> void:
+	var p := Partida.new(3)
+	_comprobar(not p.toca_elegir and p.salidas().is_empty(), "en la primera ronda no hay nada que elegir")
+	p.cerrar_ronda(Combate.AZUL)
+	p.elegir_camino(0)
+	p.cerrar_ronda(Combate.AZUL)
+	_comprobar(p.salidas() == [0, 1] and p.elegir_camino(2) != "" and p.toca_elegir, "no se salta de un lado del mapa al otro")
+
+	p = _en_parada("descanso")
+	_comprobar(p.vidas == 4 and p.oro == 30 - p.reglas.coste_descanso, "descansar da una vida y cuesta oro")
+	_comprobar(not p.hay_combate() and p.crear_combate().escuadrones.is_empty(), "y no hay rival enfrente")
+	p.pasar_de_ronda()
+	_comprobar(p.ronda == 6 and p.vidas == 4 and p.rondas_ganadas == 4 and p.toca_elegir and p.rival.ronda == 6, "se pasa de ronda sin ganarla ni perderla")
+	p = Partida.new(3)
+	p.cerrar_ronda(Combate.AZUL)
+	p.mapa[1] = ["descanso", "descanso", "descanso"]
+	p.oro = 1
+	_comprobar(p.elegir_camino(0) != "" and p.toca_elegir and p.vidas == 3 and p.oro == 1, "sin oro no se descansa")
+
+	p = _en_parada("tienda")
+	p.oro = 100
+	_comprobar(_con_oferta(p, "mariquita") == "" and p.oro == 98 and p.escuadrones[0].nivel == 2, "la tienda especial vende a nivel 2 por dos copias")
+	p.vender(p.escuadrones[0].id)
+	_comprobar(p.oro == 100, "y revender no da oro")
+	for n in 3:
+		_con_oferta(p, "mantis")
+	_comprobar(p.escuadrones.size() == 1 and p.escuadrones[0].nivel == 3 and p.oro == 82, "tres de nivel 2 se funden en uno de nivel 3")
+	p.vender(p.escuadrones[0].id)
+	_comprobar(p.oro == 100, "que se vende por lo que costó")
+	p.pasar_de_ronda()
+	_comprobar(p.nivel_de_oferta() == 1, "en la ronda siguiente la tienda es la de siempre")
+
+	p = _en_parada("dificil")
+	var normal := p.rival.en_tablero().reduce(func(suma: int, e: Dictionary) -> int: return suma + e.nivel, 0) as int
+	var niveles := p.crear_combate().escuadrones.reduce(func(suma: int, e: Dictionary) -> int: return suma + e.nivel, 0) as int
+	_comprobar(niveles == normal + p.rival.reforzados.size() and p.rival.reforzados.size() >= 1, "en el difícil el rival sube niveles")
+	var gana := p.oro
+	p.cerrar_ronda(Combate.AZUL)
+	_comprobar(p.oro == gana + p.oro_por_ronda() + p.reglas.premio_dificil and p.dificiles_ganados == 1, "ganarlo da el premio")
+	_comprobar(p.rival.reforzados.is_empty(), "y el rival vuelve a lo suyo")
+	p = _en_parada("dificil")
+	gana = p.oro
+	p.cerrar_ronda(Combate.ROJO)
+	_comprobar(p.oro == gana + p.oro_por_ronda() and p.dificiles_ganados == 0 and p.vidas == 2, "perderlo quita una vida y no da premio")
 
 
 ## El rival juega con las reglas del jugador: ni se pisa, ni gasta de más, y su ejército crece.
@@ -276,14 +366,14 @@ func _habilidades_nuevas() -> void:
 	var c := _lanzar_ya("picado", "avispa")
 	var picados := {}
 	for g in c._aplazados:
-		picados[g[2]] = true
+		picados[g.o] = true
 	_comprobar(picados.size() == 3, "picado: cada avispa elige a un enemigo distinto")
-	c = _lanzar_ya("patada", "saltamontes")
+	c = _hasta_el_gesto(_lanzar_ya("patada", "saltamontes"))
 	_comprobar(c.salto_hasta[c.objetivo[0]] > c.paso and c._salto_y[c.objetivo[0]] < 0, "patada: manda lejos al rival")
-	c = _lanzar_ya("blindaje", "milpies")
+	c = _hasta_el_gesto(_lanzar_ya("blindaje", "milpies"))
 	_comprobar(c.escudo[0] > c.vida_maxima[0] * 25 / 100, "blindaje: da el escudo, menos lo que se lleva el primer golpe")
-	c = _lanzar_ya("mordisco_venenoso", "ciempies")
-	_comprobar(c._aplazados.size() == 1 and c.veneno_hasta[c.objetivo[0]] > c.paso, "mordisco: envenena y el golpe llega después")
+	c = _hasta_el_gesto(_lanzar_ya("mordisco_venenoso", "ciempies"))
+	_comprobar(c.veneno_hasta[c.objetivo[0]] > c.paso, "mordisco: envenena")
 	for tambien: bool in [false, true]:
 		var mio := [["milpies", 3, 0]] + ([["ciempies", 5, 0]] if tambien else [])
 		c = Combate.new(DatosJuego.unidades(), mio, [["mariquita", 3, 3]], 1)
@@ -300,9 +390,47 @@ func _lanzar_ya(habilidad: String, tipo: String) -> Combate:
 		c.avanzar()
 		if c.objetivo[0] >= 0 and c._distancia(0, c.objetivo[0]) < 2000:
 			break
+	c.escuadrones[0].habilidad = habilidad
 	c.escuadrones[0].carga = c._habilidades[habilidad].cuanto
-	c.avanzar()
+	while c.escuadrones[0].cargas == 0 and c.paso < 400:
+		c.avanzar()
 	return c
+
+
+func _hasta_el_gesto(c: Combate) -> Combate:
+	for n in c._habilidades[c.escuadrones[0].habilidad].gesto:
+		c.avanzar()
+	return c
+
+
+## Ninguna habilidad hace efecto antes que el gesto, y nadie da un golpe normal mientras lo hace ni la lanza con uno a medias.
+func _gestos() -> void:
+	for habilidad: String in DatosJuego.habilidades():
+		var c := _lanzar_ya(habilidad, "mantis")
+		var h: Dictionary = c._habilidades[habilidad]
+		_comprobar(c.escuadrones[0].cargas == 1, "%s: se lanza" % habilidad)
+		_comprobar(not c._aplazados.is_empty(), "%s: el efecto espera al gesto" % habilidad)
+		var antes: int = c.escuadrones[0].dano_hecho
+		var ataque := c.paso_ataque[0]
+		_comprobar(c.paso - ataque >= Combate.PASOS_DE_GOLPE, "%s: espera a que acabe el golpe normal" % habilidad)
+		if habilidad not in ["embestida", "estampida"]:
+			for n in h.gesto - 1:
+				c.avanzar()
+			_comprobar(c.escuadrones[0].dano_hecho == antes, "%s: hace daño antes que el gesto" % habilidad)
+		while c.paso < c._ocupado_hasta[0] and c.ganador == Combate.EN_CURSO:
+			c.avanzar()
+		_comprobar(c.paso_ataque[0] == ataque, "%s: da un golpe normal durante el gesto" % habilidad)
+	# A quien cae a medio gesto no le sale, y a quien inmovilizan se le retrasa.
+	var c := _lanzar_ya("aguijonazo", "mantis")
+	c.vida[0] = 0
+	c.avanzar()
+	_comprobar(c._aplazados.is_empty(), "un muerto no termina su habilidad")
+	c = _lanzar_ya("aguijonazo", "mantis")
+	var tocaba: int = c._aplazados[0].paso
+	c.estados[Combate.Estado.ATURDIR][0] = c.paso + 6
+	for n in 6:
+		c.avanzar()
+	_comprobar(c._aplazados.size() == 1 and c._aplazados[0].paso == tocaba + 6, "inmovilizado, el gesto se queda a medias")
 
 
 ## El azar de un bando no puede ser el del otro desplazado.

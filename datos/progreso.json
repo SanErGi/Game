@@ -1,5 +1,5 @@
 {
-  "ambar_por_ronda_ganada": 1, "ambar_por_jefe": 5,
+  "ambar_por_ronda_ganada": 1, "ambar_por_dificil": 1, "ambar_por_jefe": 5,
   "bichos": {"saltamontes": 5, "avispa": 8, "milpies": 8, "ciempies": 12},
   "ventajas": {
     "reserva": {"nombre": "Reserva de comida", "precio": 6, "texto": "Empiezas con 3 de oro más."},

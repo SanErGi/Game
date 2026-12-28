@@ -37,6 +37,8 @@ const REACCIONES: Array[String] = ["golpe", "golpe_atras", "golpe_izquierda", "g
 const HABILIDADES: Array[String] = ["habilidad", "tenaza"]
 ## Parte de la animación de habilidad que un ataque no puede cortar.
 const HABILIDAD_ENTERA := 0.6
+## Lo que tarda en verse un golpe normal.
+const SEGUNDOS_DE_GOLPE := float(Combate.PASOS_DE_GOLPE) / Combate.PASOS_POR_SEGUNDO
 ## De qué hueso sale la seda en cada ataque de la araña.
 const HILERAS := {"atacar": "abdomen", "atacar2": "hand.R", "atacar3": "head"}
 const MANOS_DE_LA_RED: Array[String] = ["hand.L", "hand.R", "hand2.L", "hand2.R", "hand3.L", "hand3.R"]
@@ -100,7 +102,9 @@ var _herida_vista := PackedInt32Array()
 var _empujon := PackedVector3Array()  # hacia dónde lo acaban de golpear; cero si nada nuevo
 var _sacudido_en := PackedFloat32Array()
 var _sacudida := PackedVector3Array()  # hacia dónde se ladea, de largo 0 a 1
+var _frena_hasta := PackedFloat32Array()  # tras una embestida, cuándo puede volverse
 var _corre := PackedByteArray()  # 1 si va a avanzar pegado al suelo en vez de saltando
+var _habilidades := DatosJuego.habilidades()
 var _toca_habilidad := PackedByteArray()  # 1 si debe empezar su animación de habilidad
 var _golpes: Array[Dictionary] = []  # ataques cuya arma aún no ha llegado: {en, autor, a, herido}
 var _cae_en := PackedFloat32Array()  # cuándo se ve caer a cada muerto: al tocarlo el arma. INF si está vivo
@@ -154,6 +158,8 @@ func preparar(nuevo: Combate, huesos: bool) -> void:
 	_sacudido_en.fill(-10.0)
 	_corre = PackedByteArray()
 	_corre.resize(n)
+	_frena_hasta.resize(n)
+	_frena_hasta.fill(0.0)
 	_ataque_contado = combate.paso_ataque.duplicate()
 	_caida_contada = PackedByteArray()
 	_caida_contada.resize(n)
@@ -476,7 +482,15 @@ func actualizar(delta: float, entre_pasos: float) -> void:
 		if vivo and combate.objetivo[i] >= 0:
 			var o := combate.objetivo[i]
 			var hacia := Vector3(combate.x[o], 0, combate.y[o]) / 1000.0 - despues
-			_rumbo[i] = lerp_angle(_rumbo[i], atan2(-hacia.x, -hacia.z), minf(1.0, delta * 10.0))
+			var gira := 10.0
+			if _corre[i] and metros > 0.0:
+				# En una embestida mira hacia donde corre, aunque ya haya dejado atrás a su rival.
+				hacia = despues - antes
+				gira = 25.0
+				_frena_hasta[i] = _reloj + 0.2
+			elif _reloj < _frena_hasta[i]:
+				gira = 0.0  # Frena de frente antes de volverse.
+			_rumbo[i] = lerp_angle(_rumbo[i], atan2(-hacia.x, -hacia.z), minf(1.0, delta * gira))
 		var andando := vivo and metros > 0.6 and combate.ganador == Combate.EN_CURSO
 		_anda[i] = move_toward(_anda[i], 1.0 if andando else 0.0, delta * 6.0)
 		_fase[i] += delta * (2.0 + _anda[i] * 5.0 * maxf(metros, 1.0) / _alto[i])
@@ -655,7 +669,7 @@ func _preparar_caida(i: int) -> void:
 	if combate.paso_muerte[i] < combate.paso - 1:
 		return
 	for h in _habilidades_caidas:
-		if absi(combate.paso_muerte[i] - h.paso) > 1 or h.bando == combate.bando[i]:
+		if combate.paso_muerte[i] < h.desde - 1 or combate.paso_muerte[i] > h.paso + 1 or h.bando == combate.bando[i]:
 			continue
 		var cerca := Geometry3D.get_closest_point_to_segment(aqui, h.a, h.hasta)
 		if cerca.distance_to(aqui) > h.radio + combate.radio[i] / 1000.0:
@@ -748,7 +762,7 @@ func _herida_sin_golpe(i: int) -> void:
 			return
 	var aqui := _sitio(i)
 	for h in _habilidades_caidas:
-		if absi(cuando - h.paso) > 1 or h.bando == combate.bando[i]:
+		if cuando < h.desde - 1 or cuando > h.paso + 1 or h.bando == combate.bando[i]:
 			continue
 		if Geometry3D.get_closest_point_to_segment(aqui, h.a, h.hasta).distance_to(aqui) <= h.radio + combate.radio[i] / 1000.0:
 			_empujar(i, aqui - (h.a if h.clase == Golpe.Clase.EXPLOSION else h.de), h.alto / _alto[i])
@@ -800,10 +814,12 @@ func _adornar(nuevo: Dictionary) -> void:
 	if nuevo.que != "habilidad":
 		if nuevo.que == "acido":
 			_habilidades_caidas.append({"clase": Golpe.Clase.EXPLOSION, "bando": quien.bando, "de": donde, "a": donde, "hasta": donde,
-				"radio": nuevo.radio / 1000.0, "alto": 1.0, "paso": nuevo.paso})
+				"radio": nuevo.radio / 1000.0, "alto": 1.0, "paso": nuevo.paso, "desde": nuevo.paso})
 		efectos.suceso(nuevo.que, donde, nuevo.radio / 1000.0, color)
 		return
 	for i: int in combate.miembros(quien):
+		if combate.paso_habilidad[i] != nuevo.paso:
+			continue
 		_toca_habilidad[i] = 1
 		_corre[i] = int(quien.habilidad in ["embestida", "estampida"])
 	var suyos := _sitios_vivos(nuevo.escuadron)
@@ -818,7 +834,9 @@ func _adornar(nuevo: Dictionary) -> void:
 	var rivales: Array[Vector3] = []
 	if rival >= 0:
 		rivales = _sitios_vivos(combate.escuadron[rival])
-	var salta: bool = quien.habilidad in ["marea", "tajo", "pasada", "picado", "tenaza", "estampida"]
+	# Cuándo le llega: con el gesto o al caer del salto. El primero de una embestida, casi al momento.
+	var gesto: int = _habilidades[quien.habilidad].gesto
+	var llega := float(gesto) / Combate.PASOS_POR_SEGUNDO
 	if Golpe.DE_HABILIDAD.has(quien.habilidad):
 		# Las embestidas dan a todo lo que pillan por el camino.
 		var recorre := Vector3.ZERO
@@ -829,19 +847,18 @@ func _adornar(nuevo: Dictionary) -> void:
 		_habilidades_caidas.append({"clase": Golpe.DE_HABILIDAD[quien.habilidad], "bando": quien.bando, "de": suyos[0],
 			"a": suyos[0] if recorre != Vector3.ZERO else donde, "hasta": suyos[0] + recorre if recorre != Vector3.ZERO else donde,
 			"radio": maxf(nuevo.radio / 1000.0, 0.7), "alto": _alto[quien.primero],
-			"paso": nuevo.paso + (Combate.PASOS_SALTO if salta else (Combate.PASOS_HASTA_MORDER if quien.habilidad == "mordisco_venenoso" else 0))})
+			"paso": nuevo.paso + gesto, "desde": nuevo.paso + (1 if recorre != Vector3.ZERO else gesto)})
 	if quien.habilidad == "red" and rival >= 0:
 		var k := 0
 		for o: int in combate.miembros(combate.escuadrones[combate.escuadron[rival]]):
 			if combate.vida[o] > 0:
 				var de: int = combate.miembros(quien).filter(func(i: int) -> bool: return combate.vida[i] > 0)[k % suyos.size()]
-				_tirar_hilo(de, MANOS_DE_LA_RED[k % MANOS_DE_LA_RED.size()], o, 0.1, 0.22 + 0.02 * k)
+				_tirar_hilo(de, MANOS_DE_LA_RED[k % MANOS_DE_LA_RED.size()], o, 0.1, llega - 0.1 + 0.02 * k)
 				k += 1
-	efectos.habilidad(quien.habilidad, suyos[0], donde, nuevo.radio / 1000.0, color, suyos, rivales)
+	efectos.habilidad(quien.habilidad, suyos[0], donde, nuevo.radio / 1000.0, color, suyos, rivales, llega)
 	if rival >= 0 and Efectos.SANGRE_DE_HABILIDAD.has(quien.habilidad):
-		var tarda: bool = quien.habilidad not in ["patada", "aguijonazo", "aguijon"]
 		efectos.sangrar(donde + Vector3(0, _alto[rival] * 0.55, 0), (donde - suyos[0]).normalized(),
-			Efectos.SANGRE_DE_HABILIDAD[quien.habilidad], Efectos.SALTO if tarda else 0.1)
+			Efectos.SANGRE_DE_HABILIDAD[quien.habilidad], llega)
 
 
 ## La segunda mitad del titán: pierde los élitros y se pone al rojo.
@@ -962,7 +979,9 @@ func _animar(i: int, animador: AnimationPlayer) -> void:
 				animador.stop(true)
 			animador.play(cual, 0.05, 1.0)
 			return
-	if _anda[i] > 0.5 and haciendo not in HABILIDADES:
+	# Al llegar andando, el primer golpe tiene que verse entero antes de volver a mover los pies.
+	var golpeando := haciendo in Ataques.NOMBRES and animador.current_animation_position < SEGUNDOS_DE_GOLPE
+	if _anda[i] > 0.5 and haciendo not in HABILIDADES and not golpeando:
 		var metros := Vector2(combate.x[i] - combate.x_antes[i], combate.y[i] - combate.y_antes[i]).length() / 1000.0 * Combate.PASOS_POR_SEGUNDO
 		var natural := Modelos.PASO_POR_SEGUNDO * _alto[i] / Modelos.ALTO_DE_TRABAJO
 		animador.play("andar", 0.12, clampf(metros / natural, 0.6, 3.0))

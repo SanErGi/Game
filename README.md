@@ -1,7 +1,7 @@
 # Auto-battler de insectos
 
 Compras escuadrones de insectos, los colocas y pelean solos contra los de un rival que también compra, funde y
-mejora los suyos. Son 12 rondas, en la última saca a su jefe, y tienes 3 vidas.
+mejora los suyos. Son 12 rondas, en la última saca a su jefe, y tienes 3 vidas. Entre ronda y ronda eliges camino en un mapa.
 
 ## Probarlo en Windows
 
@@ -12,10 +12,19 @@ mejora los suyos. Son 12 rondas, en la última saca a su jefe, y tienes 3 vidas.
 
 ## Cómo se juega
 
+- La primera partida va guiada: cinco avisos dicen qué hacer y dónde (comprar, fundir, colocar, activar una sinergia y
+  pelear). Se pueden pasar o quitar, y se repiten desde el menú con **Partida guiada**.
 - Cada ronda da 6 de oro. Haz clic en una carta para comprarla: va al banquillo.
 - Arrastra los escuadrones del banquillo a tu mitad del tablero (hasta 8). Puedes recolocarlos en cada ronda.
 - Para vender, arrastra un escuadrón encima de la tienda.
 - Tres escuadrones iguales se funden en uno de nivel superior (hasta el 3).
+- Desde la ronda 2 eliges a dónde ir en un **mapa** que ves entero desde el principio: puedes seguir por tu fila o por la
+  de al lado. El botón **Mapa** lo enseña mientras compras. Hay cuatro paradas:
+  - **Combate**: el de siempre.
+  - **Combate difícil**: los mejores escuadrones del rival suben un nivel solo en ese combate. Ganarlo da oro y ámbar de más.
+  - **Tienda especial**: no se pelea. Todo se vende a nivel 2 por lo que cuestan dos copias. Al venderlo recuperas lo que pagaste.
+  - **Descanso**: no se pelea. Recuperas una vida a cambio de oro.
+  En las rondas sin combate el rival también crece, pero no ve tu ejército. Son rondas que no dan ámbar.
 - Tras las rondas 3, 6 y 9 eliges una mejora de tres. Dura toda la partida.
 - Tener unidades distintas de la misma familia o rol activa sinergias (a la izquierda).
 - La armadura se resta de cada golpe: frena mucho los golpes pequeños y poco los grandes. Siempre pasa al menos un
@@ -47,6 +56,8 @@ Aros sobre los bichos: amarillo, inmovilizado; verde, envenenado; morado, pega m
 
 - `datos/`: unidades, habilidades, sinergias, mejoras, rivales y reglas de la partida. Los números se cambian aquí. Distancias en milímetros,
   tiempos en pasos de 1/20 s. Para pasar una habilidad de una unidad a otra, cambia `"habilidad"` en `unidades.json`.
+  En `habilidades.json`, `"gesto"` es cuándo llega el efecto (el momento de la animación en que se ve el golpe) y `"ocupa"`, cuánto
+  tarda en poder dar otro golpe normal.
 - `datos/jefes.json`: los jefes grandes. Mismos campos que una unidad y, en `segunda`, lo que cambia a media vida. Para que un rival
   lo use, pon su clave como `tipo` del jefe en `rivales.json`.
 - `combate/`: las reglas del combate. No sabe nada de gráficos y la misma semilla da siempre el mismo combate.
@@ -56,6 +67,10 @@ Aros sobre los bichos: amarillo, inmovilizado; verde, envenenado; morado, pega m
   lleva el ámbar y los desbloqueos (precios en `datos/progreso.json`). Lo nuevo que cambie durante una partida tiene que
   entrar en `guardar()` y `recuperar()`; `pruebas_guardado.gd` avisa si falta.
   La dificultad se ajusta con `oro_del_rival` en `datos/partida.json`.
+  `mapa.gd` reparte las paradas del camino. En qué rondas las hay sin combate, lo que cuestan, el premio del combate difícil
+  y cuántos escuadrones suben de nivel (`refuerzo`) también están en `datos/partida.json`. Se dibuja en `juego/vista_mapa.gd`.
+  Los avisos de la primera partida están en `juego/guia.gd` (para añadir uno, otro diccionario en `_crear_pasos()`) y las
+  ofertas de su primera ronda, en `tienda_guiada`, también en `datos/partida.json`.
 - `vista/`: dibuja lo que calcula `combate/`. El escenario es `pradera.gd` (plantas y piedras) y `suelo.gdshader` (el
   tablero); sus texturas salen de `vista/texturas/generar.py`.
   Lo que se mueve en ella es `vida_de_fondo.gd` (polen, mariposas y pájaro) y `pisadas.gd` (la hierba que apartan los bichos).

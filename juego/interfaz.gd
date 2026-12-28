@@ -9,6 +9,7 @@ signal comprar(oferta: int)
 signal coger_del_banquillo(id: int)
 signal seguir
 signal elegir_mejora(cual: String)
+signal elegir_camino(sitio: int)
 signal nueva_partida
 signal ir_al_menu
 signal velocidad_cambiada(veces: int)
@@ -45,6 +46,7 @@ var habilidades := DatosJuego.habilidades()
 
 var barras := Barras.new()
 var menu := Menu.new(self)
+var guia := Guia.new(self)
 var color_mio := ColorPickerButton.new()
 var color_rival := ColorPickerButton.new()
 var marca := OptionButton.new()
@@ -70,6 +72,8 @@ var _texto_vender := Label.new()
 var _boton_ofertas: Button
 var _boton_pelear: Button
 var _boton_ultimo: Button
+var _boton_mapa: Button
+var _eligiendo := false  # lo que hay en la ventana es el mapa, para elegir
 var _colores_del_ultimo: Array[Color] = []
 var _ficha := PanelContainer.new()
 var _texto_ficha := RichTextLabel.new()
@@ -100,6 +104,7 @@ func _ready() -> void:
 	_crear_aviso()
 	_crear_opciones()
 	_crear_ventana()
+	_raiz.add_child(guia)
 	_raiz.add_child(menu)
 	_arrastrado.size = Vector2(84, 84)
 	_arrastrado.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -190,6 +195,7 @@ func _crear_marcador() -> void:
 		if _panel_inferior.visible:
 			mostrar_unidad(partida.rival.jefe.tipo, partida.rival.jefe.get("nivel", partida.reglas.nivel_del_jefe)))
 	_marcador.mouse_exited.connect(ocultar_ficha)
+	_lado.add_child(guia.globo)
 	_sinergias.add_theme_constant_override("separation", 3)
 	_lado.add_child(_sinergias)
 
@@ -234,6 +240,7 @@ func _crear_inferior() -> void:
 	_boton_pelear.add_theme_stylebox_override("hover", _caja(Color("99491f"), Color("ffa256"), 9, 2))
 	_boton_ofertas = _boton(acciones, "", func() -> void: cambiar_ofertas.emit())
 	_boton_ofertas.custom_minimum_size.y = 62
+	_boton_mapa = _boton(acciones, "Mapa", _consultar_mapa)
 	_boton_ultimo = _boton(acciones, "Último combate", _mostrar_ultimo_combate)
 
 
@@ -397,6 +404,16 @@ func mostrar_preparacion() -> void:
 	refrescar()
 
 
+## Se está comprando y colocando, sin ninguna ventana delante.
+func preparando() -> bool:
+	return _panel_inferior.visible and not _ventana.visible
+
+
+## Tiene delante el mapa y le toca decidir.
+func eligiendo_camino() -> bool:
+	return _eligiendo and _ventana.visible and not menu.visible
+
+
 func mostrar_combate(veces: int) -> void:
 	_con_partida(true)
 	menu.visible = false
@@ -420,6 +437,9 @@ func refrescar() -> void:
 		_tono(ORO, "[font_size=24]%d de oro[/font_size]" % p.oro),
 		_tono(MAL if p.vidas == 1 else TEXTO, "%d %s" % [p.vidas, "vida" if p.vidas == 1 else "vidas"]),
 		_tono(TEXTO_SUAVE, "Escuadrones: %d de %d" % [p.en_tablero().size(), p.maximo_en_tablero()])]
+	if not p.toca_elegir and p.parada() != "combate":
+		_marcador.text += "\n" + _tono(VistaMapa.COLORES[p.parada()], VistaMapa.NOMBRES[p.parada()]) \
+			+ "[font_size=14]\n%s[/font_size]" % _tono(TEXTO_SUAVE, VistaMapa.texto(p.parada(), p.reglas))
 	_pintar_sinergias()
 	_pintar_banquillo()
 	_pintar_tienda()
@@ -427,7 +447,8 @@ func refrescar() -> void:
 	_boton_ofertas.text = "Cambiar ofertas\n" + ("%d de oro" % cambio if cambio > 0 else "Gratis")
 	_boton_ofertas.disabled = p.oro < cambio
 	_boton_ultimo.visible = ultimo_combate != null
-	_boton_pelear.disabled = p.en_tablero().is_empty()
+	_boton_pelear.text = "PELEAR" if p.hay_combate() else "SEGUIR"
+	_boton_pelear.disabled = p.hay_combate() and p.en_tablero().is_empty()
 
 
 ## Quién es, qué sinergias tiene activas y qué mejoras ha elegido.
@@ -536,9 +557,11 @@ func _pintar_tienda() -> void:
 			continue
 		var u: Dictionary = partida.unidades[tipo]
 		var color := POR_PRECIO[u.precio - 1]
+		var nivel := partida.nivel_de_oferta()
+		var precio := partida.precio_de_oferta(tipo)
 		carta.add_theme_stylebox_override("normal", _caja(FONDO_CLARO, color, 8, 2))
 		carta.add_theme_stylebox_override("hover", _caja(Color("3a372f"), color.lightened(0.3), 8, 2))
-		if partida.oro < u.precio:
+		if partida.oro < precio:
 			carta.modulate = Color(1, 1, 1, 0.45)
 		var foto := TextureRect.new()
 		foto.texture = retratos.de(tipo)
@@ -548,19 +571,21 @@ func _pintar_tienda() -> void:
 		foto.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		carta.add_child(foto)
 		_etiqueta(carta, u.nombre, 15).position = Vector2(10, 5)
-		_etiqueta(carta, str(u.precio), 24, ORO).position = Vector2(ANCHO_CARTA - 26, 0)
+		_etiqueta(carta, str(precio), 24, ORO).position = Vector2(ANCHO_CARTA - 26, 0)
 		_etiqueta(carta, _clases(u), 12, TEXTO_SUAVE).position = Vector2(10, 25)
+		if nivel > 1:
+			_etiqueta(carta, "Nivel %d" % nivel, 13, ORO).position = Vector2(8, 41)
 		var y := 45
-		for dato: Array in _estadisticas(u, 1):
+		for dato: Array in _estadisticas(u, nivel):
 			_etiqueta(carta, dato[0], 13, TEXTO_SUAVE).position = Vector2(88, y)
 			_etiqueta(carta, dato[1], 13).position = Vector2(156, y)
 			y += 17
 		_etiqueta(carta, habilidades[u.habilidad].nombre, 14, ORO).position = Vector2(88, y + 2)
-		var iguales := partida.copias(tipo, 1)
+		var iguales := partida.copias(tipo, nivel)
 		if iguales > 0:
 			_etiqueta(carta, "Tienes %d de 3" % iguales, 12, BIEN if iguales == 2 else ORO).position = Vector2(8, y + 4)
 		carta.pressed.connect(func() -> void: comprar.emit(n))
-		carta.mouse_entered.connect(mostrar_unidad.bind(tipo, 1))
+		carta.mouse_entered.connect(mostrar_unidad.bind(tipo, nivel))
 		carta.mouse_exited.connect(ocultar_ficha)
 
 
@@ -680,6 +705,7 @@ func hueco_en(raton: Vector2) -> int:
 # --- Mejoras ---
 
 func mostrar_mejoras() -> void:
+	_eligiendo = false
 	_con_partida(true)
 	menu.visible = false
 	_vaciar(_ventana)
@@ -712,11 +738,67 @@ func mostrar_mejoras() -> void:
 	_ventana.reset_size()
 
 
+# --- Mapa ---------------------------------------------------------------------------------------
+
+## Para elegir por dónde se sigue, o solo para mirarlo.
+func mostrar_mapa() -> void:
+	var elige := partida.toca_elegir
+	_eligiendo = elige
+	_con_partida(true)
+	menu.visible = false
+	_controles_combate.visible = false
+	_ficha.visible = false
+	if elige:
+		_panel_inferior.visible = false
+	_vaciar(_ventana)
+	var columna := VBoxContainer.new()
+	columna.add_theme_constant_override("separation", 14)
+	_ventana.add_child(columna)
+	_etiqueta(columna, "Ronda %d: elige por dónde sigues" % partida.ronda if elige else "Tu camino hasta el jefe", 30) \
+		.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var mapa := VistaMapa.new(self, partida)
+	mapa.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	mapa.elegido.connect(elegir_camino.emit)
+	columna.add_child(mapa)
+	var leyenda := HBoxContainer.new()
+	leyenda.add_theme_constant_override("separation", 12)
+	columna.add_child(leyenda)
+	for cual: String in ["combate", "dificil", "tienda", "descanso"]:
+		var fila := HBoxContainer.new()
+		fila.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		leyenda.add_child(fila)
+		var dibujo := Control.new()
+		dibujo.custom_minimum_size = Vector2(34, 34)
+		dibujo.draw.connect(func() -> void: VistaMapa.dibujar(dibujo, cual, Vector2(15, 15), 11))
+		fila.add_child(dibujo)
+		var textos := VBoxContainer.new()
+		textos.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		textos.add_theme_constant_override("separation", 2)
+		fila.add_child(textos)
+		_etiqueta(textos, VistaMapa.NOMBRES[cual], 16, VistaMapa.COLORES[cual])
+		var texto := _etiqueta(textos, VistaMapa.texto(cual, partida.reglas), 14, TEXTO_SUAVE)
+		texto.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		texto.custom_minimum_size.x = 180
+	if not elige:
+		_boton(columna, "Volver", func() -> void: _ventana.visible = false).custom_minimum_size.y = 46
+	_ventana.visible = true
+	_ventana.reset_size()
+
+
+func _consultar_mapa() -> void:
+	if _ventana.visible:
+		_ventana.visible = false
+	else:
+		mostrar_mapa()
+
+
 # --- Resumen ------------------------------------------------------------------------------------
 
 ## ambar: el ganado con la partida, si ha terminado.
 ## ronda: la de ese combate; la partida ya puede ir por la siguiente.
-func mostrar_resumen(combate: Combate, colores: Array[Color], ronda: int, ambar := 0) -> void:
+## dificil: si era un combate difícil.
+func mostrar_resumen(combate: Combate, colores: Array[Color], ronda: int, ambar := 0, dificil := false) -> void:
+	_eligiendo = false
 	_vaciar(_ventana)
 	_controles_combate.visible = false
 	var columna := VBoxContainer.new()
@@ -725,10 +807,14 @@ func mostrar_resumen(combate: Combate, colores: Array[Color], ronda: int, ambar 
 	var titulo := ""
 	var color := TEXTO
 	var debajo := ""
+	var premio := ""
 	match combate.ganador:
 		Combate.AZUL:
 			titulo = "Ganas el combate"
 			color = BIEN
+			if dificil:
+				titulo = "Ganas el combate difícil"
+				premio = "Premio: %d de oro y %d de ámbar más." % [partida.reglas.premio_dificil, menu.progreso.reglas.ambar_por_dificil]
 		Combate.ROJO:
 			titulo = "Pierdes el combate"
 			color = MAL
@@ -749,6 +835,8 @@ func mostrar_resumen(combate: Combate, colores: Array[Color], ronda: int, ambar 
 	_etiqueta(columna, titulo, 32, color).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if debajo != "":
 		_etiqueta(columna, debajo, 18, TEXTO_SUAVE).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if premio != "":
+		_etiqueta(columna, premio, 18, ORO).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_analisis(columna, combate, colores)
 	ultimo_combate = combate
 	ultima_ronda = ronda
@@ -766,6 +854,7 @@ func mostrar_resumen(combate: Combate, colores: Array[Color], ronda: int, ambar 
 
 ## El mismo análisis, mientras se compra.
 func _mostrar_ultimo_combate() -> void:
+	_eligiendo = false
 	if _ventana.visible:
 		_ventana.visible = false
 		return
