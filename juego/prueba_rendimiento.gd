@@ -47,6 +47,7 @@ func _crear_mundo() -> void:
 	_colocar_camara()
 	vista.unidades = unidades
 	add_child(vista)
+	pradera.vida.vista = vista
 
 
 func _colocar_camara() -> void:
@@ -203,9 +204,10 @@ func _cambiar_separacion() -> void:
 
 
 ## La usa el medidor: 128 bichos que pelean sin morir.
-func preparar_medicion(huesos: bool, vida: VistaCombate.Vida, plantas: bool, efectos: bool) -> void:
+func preparar_medicion(huesos: bool, vida: VistaCombate.Vida, plantas: bool, efectos: bool, fondo: bool) -> void:
 	vista.efectos.completos = efectos
 	pradera.mostrar_plantas(plantas)
+	pradera.mostrar_vida(fondo)
 	_cambiar_barras(vida)
 	escenario = "maximo"
 	con_huesos = huesos
@@ -224,6 +226,7 @@ func _volver() -> void:
 func _al_terminar_medicion() -> void:
 	_botones.visible = true
 	pradera.mostrar_plantas(true)
+	pradera.mostrar_vida(true)
 	vista.efectos.completos = true
 	_cambiar_barras(VistaCombate.Vida.AL_HERIR)
 	con_huesos = true

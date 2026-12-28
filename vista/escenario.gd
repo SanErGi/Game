@@ -2,6 +2,8 @@ class_name Escenario
 extends RefCounted
 ## Suelo, luz y ambiente, iguales en el juego y en la prueba de rendimiento.
 
+const GIRO_SOL := Vector3(-55, -35, 0)
+
 
 static func montar(padre: Node3D) -> Pradera:
 	var pradera := Pradera.new()
@@ -15,12 +17,16 @@ static func montar(padre: Node3D) -> Pradera:
 
 static func sol() -> DirectionalLight3D:
 	var luz := DirectionalLight3D.new()
-	luz.rotation_degrees = Vector3(-55, -35, 0)
+	luz.rotation_degrees = GIRO_SOL
 	luz.light_energy = 1.5
 	luz.light_color = Color("fff1dc")
 	luz.shadow_enabled = true
 	luz.directional_shadow_max_distance = 45.0
 	return luz
+
+
+static func hacia_donde_da_el_sol() -> Vector3:
+	return Basis.from_euler(GIRO_SOL * PI / 180.0) * Vector3.FORWARD
 
 
 static func ambiente() -> Environment:

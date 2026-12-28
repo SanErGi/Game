@@ -2,9 +2,9 @@ shader_type spatial;
 // Pradera. El tablero (8 x 8 casillas de 2 m) es hierba corta segada a cuadros: la mitad cercana tira a
 // azul y la lejana a rojo. Fuera, la hierba es más oscura porque la tapan las plantas de pradera.gd.
 
-uniform sampler2D hierba_color : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+#include "res://vista/tablero.gdshaderinc"
+
 uniform sampler2D hierba_normal : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
-uniform sampler2D manchas : repeat_enable, filter_linear_mipmap;
 
 varying vec3 mundo;
 
@@ -25,13 +25,7 @@ void fragment() {
 	float borde = fuera + (fina.b - 0.5) * 0.35;
 	float dentro = 1.0 - smoothstep(-0.02, 0.1, borde);
 
-	vec2 casilla = floor(p / 2.0);
-	float ajedrez = mod(casilla.x + casilla.y, 2.0);
-	// Dentro, la hierba va suavizada y apagada: los bichos son lo que tiene que destacar.
-	vec3 lisa = texture(hierba_color, p / 4.3, 4.5).rgb * mix(0.94, 1.06, mancha.r);
-	vec3 tablero = mix(lisa, hierba, 0.3);
-	tablero = mix(vec3(dot(tablero, vec3(0.3, 0.5, 0.2))), tablero, 0.7) * mix(0.66, 1.0, ajedrez);
-	tablero *= p.y > 0.0 ? vec3(0.84, 0.96, 1.12) : vec3(1.2, 0.92, 0.8);
+	vec3 tablero = color_tablero(p, hierba, texture(hierba_color, p / 4.3, 4.5).rgb, mancha.r);
 	// Línea fina entre casillas y senda de tierra clara en el centro.
 	vec2 a_linea = abs(fract(p / 2.0 + 0.5) - 0.5) * 2.0;
 	tablero *= 1.0 - 0.3 * smoothstep(0.045, 0.015, min(a_linea.x, a_linea.y));
