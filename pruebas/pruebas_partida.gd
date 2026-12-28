@@ -27,6 +27,7 @@ func _initialize() -> void:
 	_armadura()
 	_habilidades()
 	_habilidades_nuevas()
+	_gestos()
 	_azar_de_los_bandos()
 	_empujones()
 	_agotamiento()
@@ -365,14 +366,14 @@ func _habilidades_nuevas() -> void:
 	var c := _lanzar_ya("picado", "avispa")
 	var picados := {}
 	for g in c._aplazados:
-		picados[g[2]] = true
+		picados[g.o] = true
 	_comprobar(picados.size() == 3, "picado: cada avispa elige a un enemigo distinto")
-	c = _lanzar_ya("patada", "saltamontes")
+	c = _hasta_el_gesto(_lanzar_ya("patada", "saltamontes"))
 	_comprobar(c.salto_hasta[c.objetivo[0]] > c.paso and c._salto_y[c.objetivo[0]] < 0, "patada: manda lejos al rival")
-	c = _lanzar_ya("blindaje", "milpies")
+	c = _hasta_el_gesto(_lanzar_ya("blindaje", "milpies"))
 	_comprobar(c.escudo[0] > c.vida_maxima[0] * 25 / 100, "blindaje: da el escudo, menos lo que se lleva el primer golpe")
-	c = _lanzar_ya("mordisco_venenoso", "ciempies")
-	_comprobar(c._aplazados.size() == 1 and c.veneno_hasta[c.objetivo[0]] > c.paso, "mordisco: envenena y el golpe llega después")
+	c = _hasta_el_gesto(_lanzar_ya("mordisco_venenoso", "ciempies"))
+	_comprobar(c.veneno_hasta[c.objetivo[0]] > c.paso, "mordisco: envenena")
 	for tambien: bool in [false, true]:
 		var mio := [["milpies", 3, 0]] + ([["ciempies", 5, 0]] if tambien else [])
 		c = Combate.new(DatosJuego.unidades(), mio, [["mariquita", 3, 3]], 1)
@@ -389,9 +390,47 @@ func _lanzar_ya(habilidad: String, tipo: String) -> Combate:
 		c.avanzar()
 		if c.objetivo[0] >= 0 and c._distancia(0, c.objetivo[0]) < 2000:
 			break
+	c.escuadrones[0].habilidad = habilidad
 	c.escuadrones[0].carga = c._habilidades[habilidad].cuanto
-	c.avanzar()
+	while c.escuadrones[0].cargas == 0 and c.paso < 400:
+		c.avanzar()
 	return c
+
+
+func _hasta_el_gesto(c: Combate) -> Combate:
+	for n in c._habilidades[c.escuadrones[0].habilidad].gesto:
+		c.avanzar()
+	return c
+
+
+## Ninguna habilidad hace efecto antes que el gesto, y nadie da un golpe normal mientras lo hace ni la lanza con uno a medias.
+func _gestos() -> void:
+	for habilidad: String in DatosJuego.habilidades():
+		var c := _lanzar_ya(habilidad, "mantis")
+		var h: Dictionary = c._habilidades[habilidad]
+		_comprobar(c.escuadrones[0].cargas == 1, "%s: se lanza" % habilidad)
+		_comprobar(not c._aplazados.is_empty(), "%s: el efecto espera al gesto" % habilidad)
+		var antes: int = c.escuadrones[0].dano_hecho
+		var ataque := c.paso_ataque[0]
+		_comprobar(c.paso - ataque >= Combate.PASOS_DE_GOLPE, "%s: espera a que acabe el golpe normal" % habilidad)
+		if habilidad not in ["embestida", "estampida"]:
+			for n in h.gesto - 1:
+				c.avanzar()
+			_comprobar(c.escuadrones[0].dano_hecho == antes, "%s: hace daño antes que el gesto" % habilidad)
+		while c.paso < c._ocupado_hasta[0] and c.ganador == Combate.EN_CURSO:
+			c.avanzar()
+		_comprobar(c.paso_ataque[0] == ataque, "%s: da un golpe normal durante el gesto" % habilidad)
+	# A quien cae a medio gesto no le sale, y a quien inmovilizan se le retrasa.
+	var c := _lanzar_ya("aguijonazo", "mantis")
+	c.vida[0] = 0
+	c.avanzar()
+	_comprobar(c._aplazados.is_empty(), "un muerto no termina su habilidad")
+	c = _lanzar_ya("aguijonazo", "mantis")
+	var tocaba: int = c._aplazados[0].paso
+	c.estados[Combate.Estado.ATURDIR][0] = c.paso + 6
+	for n in 6:
+		c.avanzar()
+	_comprobar(c._aplazados.size() == 1 and c._aplazados[0].paso == tocaba + 6, "inmovilizado, el gesto se queda a medias")
 
 
 ## El azar de un bando no puede ser el del otro desplazado.
