@@ -103,6 +103,11 @@ func cerrar_ronda(ganador: int) -> void:
 			rival.empezar_ronda(ronda, visto, mejoras_vistas)
 
 
+## Las ofertas de la primera ronda guiada: dan justo para fundir tres iguales y activar una sinergia.
+func poner_tienda_guiada() -> void:
+	tienda.assign(reglas.tienda_guiada)
+
+
 func oro_por_ronda() -> int:
 	return reglas.oro_por_ronda + oro_de_mejoras()
 

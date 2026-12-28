@@ -12,6 +12,8 @@ mejora los suyos. Son 12 rondas, en la última saca a su jefe, y tienes 3 vidas.
 
 ## Cómo se juega
 
+- La primera partida va guiada: cinco avisos dicen qué hacer y dónde (comprar, fundir, colocar, activar una sinergia y
+  pelear). Se pueden pasar o quitar, y se repiten desde el menú con **Partida guiada**.
 - Cada ronda da 6 de oro. Haz clic en una carta para comprarla: va al banquillo.
 - Arrastra los escuadrones del banquillo a tu mitad del tablero (hasta 8). Puedes recolocarlos en cada ronda.
 - Para vender, arrastra un escuadrón encima de la tienda.
@@ -67,7 +69,8 @@ Aros sobre los bichos: amarillo, inmovilizado; verde, envenenado; morado, pega m
   animaciones). Esperar, andar y recibir un golpe salen de `movimientos.py`, que se usa igual. Hasta dónde dobla cada
   articulación, qué parte del cuerpo arranca antes y cuáles van sueltas está en `articulaciones.py`, y vale para todos. Los de las figuras provisionales están en `vista/animaciones.gd`. `vista/ataques.gd` los alterna en combate, y
   en `otros_ataques` de `datos/efectos.json` se dice cuáles suenan distinto que el de `ataques`.
-- `juego/`: la pantalla de juego y la prueba de rendimiento.
+- `juego/`: la pantalla de juego y la prueba de rendimiento. Los avisos de la primera partida son `guia.gd`: para añadir uno, otro
+  diccionario en `_crear_pasos()`. Las ofertas de esa primera ronda son `tienda_guiada`, en `datos/partida.json`.
 - `modelos/`: los modelos definitivos. Con dejar aquí `<tipo de unidad>.glb`, el juego lo usa (requisitos en `vista/modelos.gd`).
 - `pruebas/`: combate, partida, guardado, sonido, muertes en pedazos e interfaz (`pruebas_*.gd`). Se lanzan sin ventana, por ejemplo `godot --headless --path . --script res://pruebas/pruebas_partida.gd`.
   `simulador.gd` juega partidas solo y dice qué unidades y rondas están descompensadas.
