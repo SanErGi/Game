@@ -158,16 +158,86 @@ const HABILIDADES := {
 	],
 }
 
+## Lo que hace mientras espera y al ganar: los modelos los sacan de modelos/fuente/gestos.py.
+const GESTOS := {
+	# Se queda mirando a un lado y a otro y se frota las manos.
+	"mariquita": [
+		[[12, "suave", {"vuelta": 14, "cuello": Vector3(6, 0, 0), "cabeza": Vector3(4, 34, 0), "brazo_x": Vector3(30, 0, 8)}],
+		[24, "suave", {"vuelta": 14, "cuello": Vector3(6, 0, 0), "cabeza": Vector3(4, 34, 0), "brazo_x": Vector3(30, 0, 8)}],
+		[36, "suave", {"vuelta": -14, "cuello": Vector3(6, 0, 0), "cabeza": Vector3(4, -34, 0), "brazo_x": Vector3(30, 0, 8)}],
+		[48, "suave", {"vuelta": -14, "cuello": Vector3(6, 0, 0), "cabeza": Vector3(4, -34, 0), "brazo_x": Vector3(30, 0, 8)}],
+		[56, "suave", {"baja": 0.04, "pecho": Vector3(-10, 0, 0), "brazo_i": Vector3(64, 0, -18), "brazo_d": Vector3(44, 0, 18), "antebrazo_x": Vector3(50, 0, 0)}],
+		[61, "suave", {"baja": 0.04, "pecho": Vector3(-10, 0, 0), "brazo_i": Vector3(44, 0, -18), "brazo_d": Vector3(64, 0, 18), "antebrazo_x": Vector3(50, 0, 0)}],
+		[66, "suave", {"baja": 0.04, "pecho": Vector3(-10, 0, 0), "brazo_i": Vector3(64, 0, -18), "brazo_d": Vector3(44, 0, 18), "antebrazo_x": Vector3(50, 0, 0)}],
+		[82, "suave", {}]],
+		[[8, "suave", {"baja": 0.18, "pecho": Vector3(-12, 0, 0), "brazo_x": Vector3(-24, 0, 14)}],
+		[14, "freno", {"baja": -0.05, "pecho": Vector3(10, 0, 0), "cuello": Vector3(10, 0, 0), "brazo_x": Vector3(150, 0, 24), "antebrazo_x": Vector3(20, 0, 0)}],
+		[22, "suave", {"baja": 0.18, "pecho": Vector3(-6, 0, 0), "brazo_x": Vector3(110, 0, 40), "antebrazo_x": Vector3(40, 0, 0)}],
+		[28, "freno", {"baja": -0.05, "vuelta": 14, "pecho": Vector3(10, 0, 0), "cuello": Vector3(10, 0, 0), "brazo_x": Vector3(150, 0, 24), "antebrazo_x": Vector3(20, 0, 0)}],
+		[36, "suave", {"baja": 0.18, "pecho": Vector3(-6, 0, 0), "brazo_x": Vector3(110, 0, 40), "antebrazo_x": Vector3(40, 0, 0)}],
+		[42, "freno", {"baja": -0.05, "vuelta": -14, "pecho": Vector3(10, 0, 0), "cuello": Vector3(10, 0, 0), "brazo_x": Vector3(150, 0, 24), "antebrazo_x": Vector3(20, 0, 0)}],
+		[66, "suave", {}]],
+	],
+	# Pasa el peso de una pierna a otra y se da dos golpes en el escudo.
+	"hormiga_soldado": [
+		[[14, "suave", {"lado": 0.07, "baja": 0.04, "cuello": Vector3(8, 0, 0), "cabeza": Vector3(0, 20, 0)}],
+		[30, "suave", {"lado": -0.07, "baja": 0.04, "cuello": Vector3(8, 0, 0), "cabeza": Vector3(0, -20, 0)}],
+		[42, "suave", {"baja": 0.05, "brazo_x": Vector3(50, -20, 40), "antebrazo_x": Vector3(20, 0, 0)}],
+		[46, "golpe", {"baja": 0.07, "pecho": Vector3(-6, 0, 0), "brazo_x": Vector3(72, 24, -14), "antebrazo_x": Vector3(10, 0, 0)}],
+		[53, "suave", {"baja": 0.05, "brazo_x": Vector3(50, -20, 40), "antebrazo_x": Vector3(20, 0, 0)}],
+		[57, "golpe", {"baja": 0.07, "pecho": Vector3(-6, 0, 0), "brazo_x": Vector3(72, 24, -14), "antebrazo_x": Vector3(10, 0, 0)}],
+		[78, "suave", {}]],
+		[[8, "suave", {"baja": 0.14, "pecho": Vector3(-14, 0, 0), "brazo_x": Vector3(50, 0, 30), "antebrazo_x": Vector3(30, 0, 0)}],
+		[14, "golpe", {"baja": -0.02, "pecho": Vector3(12, 0, 0), "cuello": Vector3(16, 0, 0), "brazo_d": Vector3(158, 0, 10), "brazo_i": Vector3(60, 0, 40), "antebrazo_x": Vector3(14, 0, 0)}],
+		[24, "suave", {"baja": 0.1, "pecho": Vector3(-6, 0, 0), "brazo_d": Vector3(120, 0, 24), "brazo_i": Vector3(90, 0, 30), "antebrazo_x": Vector3(34, 0, 0)}],
+		[30, "golpe", {"baja": -0.02, "pecho": Vector3(12, 0, 0), "cuello": Vector3(16, 0, 0), "brazo_x": Vector3(158, 0, 10), "antebrazo_x": Vector3(14, 0, 0)}],
+		[48, "suave", {"baja": 0.0, "pecho": Vector3(12, 0, 0), "cuello": Vector3(16, 0, 0), "brazo_x": Vector3(152, 0, 16), "antebrazo_x": Vector3(18, 0, 0)}],
+		[70, "suave", {}]],
+	],
+	# Estira la espalda, mete el abdomen por debajo y prueba el aguijón.
+	"hormiga_bala": [
+		[[14, "suave", {"baja": -0.02, "pecho": Vector3(18, 0, 0), "cuello": Vector3(14, 0, 0), "brazo_x": Vector3(-30, 0, 30), "abdomen": Vector3(-24, 0, 0)}],
+		[26, "suave", {"baja": -0.02, "pecho": Vector3(18, 0, 0), "cuello": Vector3(14, 0, 0), "brazo_x": Vector3(-34, 0, 34), "abdomen": Vector3(-28, 0, 0)}],
+		[40, "suave", {"baja": 0.09, "abre": 14, "pecho": Vector3(-12, 0, 0), "cuello": Vector3(-20, 0, 0), "abdomen": Vector3(52, 0, 0), "abdomen2": Vector3(30, 0, 0)}],
+		[46, "suave", {"baja": 0.09, "abre": 14, "pecho": Vector3(-12, 0, 0), "cuello": Vector3(-20, 0, 0), "abdomen": Vector3(40, 0, 0), "abdomen2": Vector3(50, 0, 0)}],
+		[52, "suave", {"baja": 0.09, "abre": 14, "pecho": Vector3(-12, 0, 0), "cuello": Vector3(-20, 0, 0), "abdomen": Vector3(52, 0, 0), "abdomen2": Vector3(30, 0, 0)}],
+		[58, "suave", {"baja": 0.09, "abre": 14, "pecho": Vector3(-12, 0, 0), "cuello": Vector3(-20, 0, 0), "abdomen": Vector3(40, 0, 0), "abdomen2": Vector3(50, 0, 0)}],
+		[80, "suave", {}]],
+		[[8, "suave", {"baja": 0.14, "pecho": Vector3(-20, 0, 0), "brazo_x": Vector3(40, 0, 20), "antebrazo_x": Vector3(80, 0, 0)}],
+		[14, "golpe", {"baja": 0.0, "pecho": Vector3(16, 0, 0), "cuello": Vector3(22, 0, 0), "brazo_x": Vector3(60, 0, 74), "antebrazo_x": Vector3(76, 0, 0), "abdomen": Vector3(-30, 0, 0)}],
+		[24, "suave", {"baja": 0.05, "vuelta": 16, "pecho": Vector3(12, 0, 0), "cuello": Vector3(20, 0, 0), "brazo_x": Vector3(60, 0, 66), "antebrazo_x": Vector3(90, 0, 0), "abdomen": Vector3(-14, 0, 0)}],
+		[34, "suave", {"baja": 0.05, "vuelta": -16, "pecho": Vector3(12, 0, 0), "cuello": Vector3(20, 0, 0), "brazo_x": Vector3(60, 0, 66), "antebrazo_x": Vector3(90, 0, 0), "abdomen": Vector3(-14, 0, 0)}],
+		[42, "golpe", {"baja": 0.0, "pecho": Vector3(18, 0, 0), "cuello": Vector3(24, 0, 0), "brazo_x": Vector3(60, 0, 78), "antebrazo_x": Vector3(70, 0, 0), "abdomen": Vector3(-34, 0, 0)}],
+		[68, "suave", {}]],
+	],
+	# Sopesa el cañón, se lo acerca a la cara para mirarlo y le da unas palmadas.
+	"escarabajo_bombardero": [
+		[[14, "suave", {"baja": 0.03, "cuello": Vector3(-20, 0, 0), "cabeza": Vector3(0, -18, 0), "brazo_d": Vector3(30, 0, 0), "antebrazo_d": Vector3(40, 0, 0)}],
+		[30, "suave", {"baja": 0.03, "cuello": Vector3(-20, 0, 0), "cabeza": Vector3(0, -18, 0), "brazo_d": Vector3(38, 0, 0), "antebrazo_d": Vector3(44, 0, 0)}],
+		[38, "suave", {"baja": 0.03, "vuelta": -10, "cuello": Vector3(-18, 0, 0), "brazo_d": Vector3(38, 0, 0), "antebrazo_d": Vector3(44, 0, 0), "brazo_i": Vector3(84, 0, 10), "antebrazo_i": Vector3(20, 0, 0)}],
+		[42, "golpe", {"baja": 0.05, "vuelta": -14, "cuello": Vector3(-18, 0, 0), "brazo_d": Vector3(34, 0, 0), "antebrazo_d": Vector3(44, 0, 0), "brazo_i": Vector3(56, 0, -26), "antebrazo_i": Vector3(40, 0, 0)}],
+		[49, "suave", {"baja": 0.03, "vuelta": -10, "cuello": Vector3(-18, 0, 0), "brazo_d": Vector3(38, 0, 0), "antebrazo_d": Vector3(44, 0, 0), "brazo_i": Vector3(84, 0, 10), "antebrazo_i": Vector3(20, 0, 0)}],
+		[53, "golpe", {"baja": 0.05, "vuelta": -14, "cuello": Vector3(-18, 0, 0), "brazo_d": Vector3(34, 0, 0), "antebrazo_d": Vector3(44, 0, 0), "brazo_i": Vector3(56, 0, -26), "antebrazo_i": Vector3(40, 0, 0)}],
+		[78, "suave", {}]],
+		[[8, "suave", {"baja": 0.14, "pecho": Vector3(-12, 0, 0), "brazo_x": Vector3(30, 0, 10)}],
+		[16, "golpe", {"baja": -0.02, "pecho": Vector3(14, 0, 0), "cuello": Vector3(14, 0, 0), "brazo_d": Vector3(146, 0, 14), "antebrazo_d": Vector3(16, 0, 0), "brazo_i": Vector3(30, 0, 60), "antebrazo_i": Vector3(80, 0, 0)}],
+		[26, "suave", {"baja": 0.08, "pecho": Vector3(2, 0, 0), "brazo_d": Vector3(118, 0, 20), "antebrazo_d": Vector3(40, 0, 0), "brazo_i": Vector3(30, 0, 50), "antebrazo_i": Vector3(80, 0, 0)}],
+		[32, "golpe", {"baja": -0.02, "pecho": Vector3(14, 0, 0), "cuello": Vector3(14, 0, 0), "brazo_d": Vector3(150, 0, 14), "antebrazo_d": Vector3(12, 0, 0), "brazo_i": Vector3(30, 0, 60), "antebrazo_i": Vector3(80, 0, 0)}],
+		[48, "suave", {"baja": 0.0, "pecho": Vector3(12, 0, 0), "cuello": Vector3(12, 0, 0), "brazo_d": Vector3(146, 0, 16), "antebrazo_d": Vector3(16, 0, 0), "brazo_i": Vector3(30, 0, 56), "antebrazo_i": Vector3(84, 0, 0)}],
+		[70, "suave", {}]],
+	],
+}
+
 
 ## Una biblioteca por tipo de figura.
 static func crear() -> Dictionary:
 	var bibliotecas := {}
 	for tipo: String in ATAQUES:
-		bibliotecas[tipo] = _biblioteca(ATAQUES[tipo], HABILIDADES[tipo])
+		bibliotecas[tipo] = _biblioteca(ATAQUES[tipo], HABILIDADES[tipo], GESTOS[tipo])
 	return bibliotecas
 
 
-static func _biblioteca(ataques: Array, habilidad: Array) -> AnimationLibrary:
+static func _biblioteca(ataques: Array, habilidad: Array, gestos: Array) -> AnimationLibrary:
 	var biblioteca := AnimationLibrary.new()
 	biblioteca.add_animation("esperar", _bucle(3.2, 32, _esperar))
 	biblioteca.add_animation("andar", _bucle(PASEO, 18, _andar))
@@ -178,6 +248,8 @@ static func _biblioteca(ataques: Array, habilidad: Array) -> AnimationLibrary:
 	for n in ataques.size():
 		biblioteca.add_animation(Ataques.NOMBRES[n], _con_claves(ataques[n]))
 	biblioteca.add_animation("habilidad", _con_claves(habilidad))
+	biblioteca.add_animation("gesto", _con_claves(gestos[0]))
+	biblioteca.add_animation("victoria", _con_claves(gestos[1]))
 	return biblioteca
 
 

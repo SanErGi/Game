@@ -14,6 +14,8 @@ const ENTRADA_CAE := 1.5
 ## La última muerte se ve a cámara lenta y de cerca, desde que el arma va de camino. Segundos de reloj real.
 const SEGUNDOS_LENTOS := 2.6
 const VELOCIDAD_LENTA := 0.22
+## Lo que se ve celebrar a los que ganan antes de que salga el resumen.
+const SEGUNDOS_CELEBRANDO := 2.0
 ## A dónde mira la cámara.
 const CENTRO := Vector3(0, 0, 0.7)
 const COLOR_CABE := Color(0.55, 0.9, 0.4, 0.4)
@@ -402,7 +404,7 @@ func _process(delta: float) -> void:
 	if fase == Fase.COMBATE and vista.combate.ganador != Combate.EN_CURSO:
 		if _lento <= 0.0:
 			_espera_final += delta
-		if _espera_final > 1.0:
+		if _espera_final > SEGUNDOS_CELEBRANDO:
 			fase = Fase.RESUMEN
 			var ronda := partida.ronda
 			var dificil := partida.parada() == "dificil"

@@ -39,6 +39,11 @@ const HABILIDADES: Array[String] = ["habilidad", "tenaza"]
 const HABILIDAD_ENTERA := 0.6
 ## Lo que tarda en verse un golpe normal.
 const SEGUNDOS_DE_GOLPE := float(Combate.PASOS_DE_GOLPE) / Combate.PASOS_POR_SEGUNDO
+## Mientras espera a que empiece el combate, segundos entre un gesto y el siguiente de cada bicho.
+const ENTRE_GESTOS := Vector2(6.0, 18.0)
+## Al ganar no empiezan todos a la vez, y lo repiten mientras se mira el resumen.
+const TARDA_EN_CELEBRAR := 0.45
+const ENTRE_CELEBRACIONES := Vector2(1.5, 5.0)
 ## De qué hueso sale la seda en cada ataque de la araña.
 const HILERAS := {"atacar": "abdomen", "atacar2": "hand.R", "atacar3": "head"}
 const MANOS_DE_LA_RED: Array[String] = ["hand.L", "hand.R", "hand2.L", "hand2.R", "hand3.L", "hand3.R"]
@@ -100,6 +105,8 @@ var _herida_vista := PackedInt32Array()
 var _empujon := PackedVector3Array()  # hacia dónde lo acaban de golpear; cero si nada nuevo
 var _sacudido_en := PackedFloat32Array()
 var _sacudida := PackedVector3Array()  # hacia dónde se ladea, de largo 0 a 1
+var _gesto_en := PackedFloat32Array()  # cuándo le toca el próximo gesto o la próxima celebración
+var _celebra := PackedByteArray()  # 1 si ya sabe que ha ganado
 var _frena_hasta := PackedFloat32Array()  # tras una embestida, cuándo puede volverse
 var _corre := PackedByteArray()  # 1 si va a avanzar pegado al suelo en vez de saltando
 var _habilidades := DatosJuego.habilidades()
@@ -156,6 +163,11 @@ func preparar(nuevo: Combate, huesos: bool) -> void:
 	_sacudido_en.fill(-10.0)
 	_corre = PackedByteArray()
 	_corre.resize(n)
+	_celebra = PackedByteArray()
+	_celebra.resize(n)
+	_gesto_en.resize(n)
+	for i in n:
+		_gesto_en[i] = _reloj + randf_range(1.0, ENTRE_GESTOS.y)
 	_frena_hasta.resize(n)
 	_frena_hasta.fill(0.0)
 	_ataque_contado = combate.paso_ataque.duplicate()
@@ -942,7 +954,7 @@ func _animar(i: int, animador: AnimationPlayer) -> void:
 		animador.active = true
 		animador.play("esperar")
 	var haciendo := animador.current_animation
-	animador.speed_scale = 0.0 if combate.tiene(i, Combate.Estado.ATURDIR) else 1.0
+	animador.speed_scale = 0.0 if combate.tiene(i, Combate.Estado.ATURDIR) and combate.ganador == Combate.EN_CURSO else 1.0
 	var ocupado := haciendo in Ataques.NOMBRES or haciendo in HABILIDADES
 	if _toca_habilidad[i]:
 		_toca_habilidad[i] = 0
@@ -983,6 +995,23 @@ func _animar(i: int, animador: AnimationPlayer) -> void:
 		var natural := Modelos.PASO_POR_SEGUNDO * _alto[i] / Modelos.ALTO_DE_TRABAJO
 		animador.play("andar", 0.12, clampf(metros / natural, 0.6, 3.0))
 	elif not ocupado and haciendo not in REACCIONES:
+		_descansar(i, animador, haciendo)
+
+
+## Cuando no pelea: gestos propios antes de empezar y celebración si su bando ha ganado.
+func _descansar(i: int, animador: AnimationPlayer, haciendo: String) -> void:
+	var gana := combate.ganador == combate.bando[i]
+	if gana and not _celebra[i]:
+		_celebra[i] = 1
+		_gesto_en[i] = _reloj + randf_range(0.0, TARDA_EN_CELEBRAR)
+	var suyo := "victoria" if gana else "gesto"
+	if haciendo == suyo and (gana or combate.paso == 0):
+		return
+	if (gana or combate.paso == 0) and _reloj >= _gesto_en[i] and combate.escuadron[i] != arrastrado and animador.has_animation(suyo):
+		var cada := ENTRE_CELEBRACIONES if gana else ENTRE_GESTOS
+		_gesto_en[i] = _reloj + animador.get_animation(suyo).length + randf_range(cada.x, cada.y)
+		animador.play(suyo, 0.15, 1.0)
+	else:
 		animador.play("esperar", 0.15, 1.0)
 
 
