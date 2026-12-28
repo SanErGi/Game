@@ -18,6 +18,10 @@ const MANCHAS := preload("res://vista/texturas/manchas.png")
 var _azar := RandomNumberGenerator.new()
 var _relieve := FastNoiseLite.new()
 var _plantas := Node3D.new()
+var _cesped: MultiMeshInstance3D
+var _que_se_apartan: Array[ShaderMaterial] = []
+var _flores: Array[Vector3] = []  # lo alto de cada flor
+var vida: VidaDeFondo
 
 
 func _init() -> void:
@@ -34,19 +38,34 @@ func _init() -> void:
 	_sembrar(_mata(9, 1.6, 0.1), hoja, 2300, 0.5, 0.45, 0.95, false)
 	_sembrar(_mata(8, 3.4, 0.19), hoja, 1300, 1.5, 0.6, 1.3, false)
 	_sembrar(_trebol(), flor, 380, 0.3, 0.6, 1.3, false)
-	_sembrar(_margarita(), flor, 95, 1.0, 0.7, 1.35, true)
-	_sembrar(_boton_de_oro(), flor, 110, 0.7, 0.6, 1.2, true)
+	_apuntar_flores(_sembrar(_margarita(), flor, 95, 1.0, 0.7, 1.35, true), 2.2)
+	_apuntar_flores(_sembrar(_boton_de_oro(), flor, 110, 0.7, 0.6, 1.2, true), 1.65)
 	_sembrar(_flor_de_trebol(), flor, 80, 0.8, 0.6, 1.2, true)
 	var piedra := ShaderMaterial.new()
 	piedra.shader = preload("res://vista/piedra.gdshader")
 	piedra.set_shader_parameter("manchas", MANCHAS)
 	_sembrar(_piedra(), piedra, 60, 0.75, 0.2, 0.65, true)
 	_sembrar(_piedra(), piedra, 14, 3.0, 1.2, 2.4, true)
+	_plantar_cesped()
+	vida = VidaDeFondo.new(_flores)
+	add_child(vida)
+	for material: ShaderMaterial in [hoja, flor, _cesped.material_override]:
+		material.set_shader_parameter("pisadas", vida.pisadas.get_texture())
+		_que_se_apartan.append(material)
+	mostrar_vida(true)
 
 
 ## Se puede quitar la vegetación en ordenadores justos; el suelo se queda.
 func mostrar_plantas(si: bool) -> void:
 	_plantas.visible = si
+
+
+## La hierba del tablero, la que se aparta, el polen, las mariposas y los pájaros.
+func mostrar_vida(si: bool) -> void:
+	vida.encender(si)
+	_cesped.visible = si
+	for material in _que_se_apartan:
+		material.set_shader_parameter("hay_pisadas", 1.0 if si else 0.0)
 
 
 func triangulos() -> int:
@@ -105,7 +124,7 @@ func _material_planta(viento: float) -> ShaderMaterial:
 	return material
 
 
-func _sembrar(malla: Mesh, material: Material, cuantas: int, margen: float, menor: float, mayor: float, sombra: bool, reparto := 1.0) -> void:
+func _sembrar(malla: Mesh, material: Material, cuantas: int, margen: float, menor: float, mayor: float, sombra: bool, reparto := 1.0) -> Array[Transform3D]:
 	var caja := malla.get_aabb()
 	var alto := caja.end.y
 	var ancho := maxf(-caja.position.x, caja.end.x)
@@ -143,6 +162,40 @@ func _sembrar(malla: Mesh, material: Material, cuantas: int, margen: float, meno
 	nodo.material_override = material
 	nodo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if sombra else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_plantas.add_child(nodo)
+	return puestas
+
+
+func _apuntar_flores(puestas: Array[Transform3D], alto: float) -> void:
+	for sitio in puestas:
+		_flores.append(sitio * Vector3(0, alto, 0))
+
+
+## Hierba corta en el tablero, una mata por hueco de una cuadrícula movida al azar. Sin sombra propia y del color
+## del suelo, para que los cuadros y los bichos se sigan viendo.
+func _plantar_cesped() -> void:
+	const POR_LADO := 56
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	mm.mesh = _mata_corta()
+	mm.instance_count = POR_LADO * POR_LADO
+	var hueco := MEDIO_TABLERO * 2.0 / POR_LADO
+	for i in mm.instance_count:
+		var x := (i % POR_LADO + _azar.randf()) * hueco - MEDIO_TABLERO
+		var z := (i / POR_LADO + _azar.randf()) * hueco - MEDIO_TABLERO
+		# En la senda del centro casi no crece.
+		var escala := _azar.randf_range(0.7, 1.15) * (0.35 if absf(z) < 0.25 else 1.0)
+		mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, _azar.randf() * TAU).scaled(Vector3.ONE * escala), Vector3(x, 0, z)))
+		mm.set_instance_custom_data(i, Color(_azar.randf(), 0, 0, 0))
+	_cesped = MultiMeshInstance3D.new()
+	_cesped.multimesh = mm
+	var material := ShaderMaterial.new()
+	material.shader = preload("res://vista/cesped.gdshader")
+	material.set_shader_parameter("hierba_color", preload("res://vista/texturas/hierba_color.jpg"))
+	material.set_shader_parameter("manchas", MANCHAS)
+	_cesped.material_override = material
+	_cesped.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_plantas.add_child(_cesped)
 
 
 # --- Mallas -------------------------------------------------------------------------------------
@@ -194,6 +247,26 @@ func _mata(briznas: int, alto: float, ancho: float) -> Mesh:
 				pie + hacia * vuelo * 0.5 + Vector3(0, h * 0.8, 0), pie + hacia * vuelo + Vector3(0, h * 0.97, 0)],
 			[ancho * 0.8, ancho, ancho * 0.7, 0.0],
 			[Color(VERDE_RAIZ, 0.0), Color(VERDE, 0.25), Color(medio, 0.7), Color(punta, 1.0)], lado)
+	st.index()
+	return st.commit()
+
+
+func _mata_corta() -> Mesh:
+	var st := _empezar()
+	for n in 6:
+		var angulo := TAU * n / 6 + _azar.randf_range(-0.5, 0.5)
+		var hacia := Vector3(cos(angulo), 0, sin(angulo))
+		var lado := hacia.cross(Vector3.UP).rotated(Vector3.UP, _azar.randf_range(-0.7, 0.7)) * 0.024
+		var pie := hacia * _azar.randf_range(0.02, 0.17)
+		var h := _azar.randf_range(0.16, 0.34)
+		var medio := pie + hacia * h * 0.18 + Vector3(0, h * 0.55, 0)
+		var punta := pie + hacia * h * 0.55 + Vector3(0, h, 0)
+		st.set_uv(Vector2(pie.x, pie.z))
+		for v: Array in [[pie - lado, 0.0], [pie + lado, 0.0], [medio - lado, 0.55], [medio - lado, 0.55], [pie + lado, 0.0],
+				[medio + lado, 0.55], [medio - lado, 0.55], [medio + lado, 0.55], [punta, 1.0]]:
+			st.set_uv2(Vector2(v[1], 0))
+			st.set_normal(Vector3.UP)
+			st.add_vertex(v[0])
 	st.index()
 	return st.commit()
 

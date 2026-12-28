@@ -2,6 +2,8 @@ shader_type spatial;
 render_mode cull_disabled;
 // Hierba, hojas y flores. El color viene de la malla; el alfa del vértice dice cuánto lo mueve el viento.
 
+#include "res://vista/pisadas.gdshaderinc"
+
 uniform float viento = 0.16;
 varying float tono;
 
@@ -10,6 +12,9 @@ void vertex() {
 	float t = TIME * 1.3 + sitio.x * 0.35 + sitio.z * 0.22;
 	float racha = 0.6 * sin(t) + 0.4 * sin(t * 2.3 + INSTANCE_CUSTOM.x * 6.3);
 	vec3 empuje = vec3(1.0, 0.0, 0.45) * (0.35 + racha) * viento * COLOR.a;
+	// Las del borde se apartan cuando un bicho las roza.
+	vec3 hollada = pisada((MODEL_MATRIX * vec4(VERTEX, 1.0)).xz);
+	empuje += vec3(hollada.r, -0.35 * hollada.b, hollada.g) * 0.7 * COLOR.a;
 	VERTEX += (inverse(mat3(MODEL_MATRIX)) * empuje) * length(MODEL_MATRIX[1].xyz);
 	tono = INSTANCE_CUSTOM.y;
 }

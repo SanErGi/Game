@@ -60,6 +60,8 @@ var barras := Vida.AL_HERIR
 var unidades := {}
 var colores: Array[Color] = [Color("2f8dff"), Color("ff3b30")]
 var triangulos_totales := 0
+## Dónde se ha dibujado cada bicho en el último fotograma.
+var sitios: Array[Transform3D] = []
 var efectos := Efectos.new()
 var hilos := Hilos.new()
 ## Mientras se arrastra un escuadrón, cuánto se aparta de su sitio. -1 = ninguno.
@@ -513,6 +515,7 @@ func actualizar(delta: float, entre_pasos: float) -> void:
 		_senalar(i, sitio, vivo)
 		_disparar(i, sitio, ahora)
 
+	sitios = transformadas
 	efectos.avanzar(delta)
 	hilos.avanzar(delta)
 	ataques.elegir(_animadores)

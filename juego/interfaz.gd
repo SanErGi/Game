@@ -51,6 +51,7 @@ var marca := OptionButton.new()
 var vida := OptionButton.new()
 var detallados := CheckButton.new()
 var plantas := CheckButton.new()
+var fondo_vivo := CheckButton.new()
 var destellos := CheckButton.new()
 var sangre := OptionButton.new()
 var volumen_musica := HSlider.new()
@@ -327,6 +328,8 @@ func _crear_opciones() -> void:
 	rejilla.add_child(detallados)
 	_etiqueta(rejilla, "Hierba y flores")
 	rejilla.add_child(plantas)
+	_etiqueta(rejilla, "Vida en la pradera")
+	rejilla.add_child(fondo_vivo)
 	_etiqueta(rejilla, "Chispas, polvo y temblor")
 	rejilla.add_child(destellos)
 	_etiqueta(rejilla, "Sangre")
@@ -343,7 +346,7 @@ func _crear_opciones() -> void:
 		barra.value_changed.connect(func(_v: float) -> void: opcion_cambiada.emit())
 		rejilla.add_child(barra)
 	# Sin foco: si no, tras tocar una opción, el espacio la cambiaría en vez de pausar.
-	for control: Control in [color_mio, color_rival, marca, vida, detallados, plantas, destellos, sangre]:
+	for control: Control in [color_mio, color_rival, marca, vida, detallados, plantas, fondo_vivo, destellos, sangre]:
 		control.focus_mode = Control.FOCUS_NONE
 	volumen_efectos.drag_ended.connect(func(_cambia: bool) -> void: pulsado.emit())
 	marca.item_selected.connect(func(_n: int) -> void: opcion_cambiada.emit())
@@ -351,6 +354,7 @@ func _crear_opciones() -> void:
 	sangre.item_selected.connect(func(_n: int) -> void: opcion_cambiada.emit())
 	detallados.toggled.connect(func(_si: bool) -> void: opcion_cambiada.emit())
 	plantas.toggled.connect(func(_si: bool) -> void: opcion_cambiada.emit())
+	fondo_vivo.toggled.connect(func(_si: bool) -> void: opcion_cambiada.emit())
 	destellos.toggled.connect(func(_si: bool) -> void: opcion_cambiada.emit())
 	_boton(rejilla, "Medir mi PC", func() -> void: medir.emit())
 	_boton_reiniciar = _boton(rejilla, REINICIAR, func() -> void:

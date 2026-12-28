@@ -53,6 +53,7 @@ func _ready() -> void:
 	add_child(camara)
 	_crear_huella()
 	add_child(vista)
+	pradera.vida.vista = vista
 	add_child(interfaz)
 	add_child(sonido)
 	sonido.seguir(vista)
@@ -212,6 +213,7 @@ func _leer_opciones() -> void:
 	interfaz.vida.selected = archivo.get_value("bando", "vida", VistaCombate.Vida.AL_HERIR)
 	interfaz.detallados.set_pressed_no_signal(archivo.get_value("bando", "detallados", true))
 	interfaz.plantas.set_pressed_no_signal(archivo.get_value("grafica", "plantas", true))
+	interfaz.fondo_vivo.set_pressed_no_signal(archivo.get_value("grafica", "vida", true))
 	interfaz.destellos.set_pressed_no_signal(archivo.get_value("grafica", "destellos", true))
 	interfaz.sangre.selected = archivo.get_value("grafica", "sangre", Efectos.Sangre.ROJA)
 	interfaz.volumen_musica.set_value_no_signal(archivo.get_value("sonido", "musica", 60))
@@ -226,6 +228,7 @@ func _pasar_opciones() -> void:
 	vista.marca = interfaz.marca.selected as VistaCombate.Marca
 	vista.barras = interfaz.vida.selected as VistaCombate.Vida
 	pradera.mostrar_plantas(interfaz.plantas.button_pressed)
+	pradera.mostrar_vida(interfaz.fondo_vivo.button_pressed)
 	vista.efectos.completos = interfaz.destellos.button_pressed
 	if vista.efectos.sangre != interfaz.sangre.selected:
 		vista.cambiar_sangre(interfaz.sangre.selected as Efectos.Sangre)
@@ -245,6 +248,7 @@ func _aplicar_opciones() -> void:
 	archivo.set_value("bando", "vida", interfaz.vida.selected)
 	archivo.set_value("bando", "detallados", interfaz.detallados.button_pressed)
 	archivo.set_value("grafica", "plantas", interfaz.plantas.button_pressed)
+	archivo.set_value("grafica", "vida", interfaz.fondo_vivo.button_pressed)
 	archivo.set_value("grafica", "destellos", interfaz.destellos.button_pressed)
 	archivo.set_value("grafica", "sangre", interfaz.sangre.selected)
 	archivo.set_value("sonido", "musica", interfaz.volumen_musica.value)
