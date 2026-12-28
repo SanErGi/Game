@@ -506,8 +506,9 @@ func _animar(i: int, animador: AnimationPlayer) -> void:
 			return
 	if combate.paso_ataque[i] != _ataque_visto[i]:
 		_ataque_visto[i] = combate.paso_ataque[i]
-		animador.stop(true)
-		animador.play(ataques.animacion(i), 0.08, 1.0)
+		if haciendo == ataques.animacion(i):
+			animador.stop(true)
+		animador.play(ataques.animacion(i), 0.1, 1.0)
 		return
 	if combate.paso_herida[i] != _herida_vista[i]:
 		_herida_vista[i] = combate.paso_herida[i]

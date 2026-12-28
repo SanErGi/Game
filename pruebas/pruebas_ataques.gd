@@ -1,11 +1,13 @@
 extends SceneTree
-## Pruebas de las animaciones de ataque, sin ventana:
+## Pruebas de las animaciones, sin ventana:
 ##   godot --headless --path . --script res://pruebas/pruebas_ataques.gd
 
 ## Grados que puede moverse un hueso entre el principio y el final: si no vuelve a la guardia, se ve un tirón.
 const TIRON := 2.0
 ## Grados que tiene que separarse algún hueso de dos ataques para darlos por distintos.
 const DISTINTOS := 25.0
+## Grados que un codo o una rodilla puede salirse de su bisagra.
+const TORCIDO := 10.0
 
 var _fallos := 0
 
@@ -40,7 +42,9 @@ func _probar() -> void:
 			suyos[nombre] = animacion
 			if not con_modelo:
 				provisionales[nombre] = animacion
+		_bucles(tipo, Modelos.animador_de(modelo) if con_modelo else figuras[tipo])
 		if modelo != null:
+			_bisagras(tipo, modelo)
 			modelo.free()
 	_alternancia(unidades)
 	print("TODO BIEN" if _fallos == 0 else "%d FALLOS" % _fallos)
@@ -53,6 +57,41 @@ func _sin_repetir(nombre: String, animacion: Animation, otras: Dictionary) -> vo
 		for k in 11:
 			mayor = maxf(mayor, _separacion(animacion, k / 30.0, otras[otro], k / 30.0))
 		_comprobar(mayor > DISTINTOS, "%s y %s son iguales" % [nombre, otro])
+
+
+## Esperar y andar se repiten: el final tiene que ser igual que el principio.
+func _bucles(tipo: String, animaciones: Variant) -> void:
+	for nombre in ["esperar", "andar"]:
+		var a: Animation = animaciones.get_animation(nombre)
+		_comprobar(_separacion(a, 0.0, a, a.length) < TIRON, "%s, %s: da un tirón al repetirse" % [tipo, nombre])
+
+
+## Codos y rodillas doblan en un solo plano, el que marcan en la guardia, en todos los movimientos.
+func _bisagras(tipo: String, modelo: Node) -> void:
+	var esqueleto: Skeleton3D = modelo.find_children("*", "Skeleton3D", true, false)[0]
+	var animador := Modelos.animador_de(modelo)
+	for doblez in [["forearm", ["hand", "blade"]], ["shin", ["tarsus", "foot"]]]:
+		for lado in [".L", ".R"]:
+			var hueso := esqueleto.find_bone(doblez[0] + lado)
+			var punta := esqueleto.find_bone(doblez[1][0] + lado)
+			if punta < 0:
+				punta = esqueleto.find_bone(doblez[1][1] + lado)
+			var arriba := esqueleto.get_bone_rest(hueso).origin
+			var abajo := esqueleto.get_bone_rest(punta).origin.normalized()
+			var eje := arriba.cross(_giro_de(animador, "atacar", hueso, esqueleto, 0.0) * abajo).normalized()
+			for nombre in ["andar", "golpe"] + Ataques.NOMBRES:
+				var peor := 0.0
+				for f in int(animador.get_animation(nombre).length * 30.0) + 1:
+					peor = maxf(peor, absf(rad_to_deg(asin(clampf(eje.dot(_giro_de(animador, nombre, hueso, esqueleto, f / 30.0) * abajo), -1.0, 1.0)))))
+				_comprobar(peor < TORCIDO, "%s, %s: %s se tuerce %d grados" % [tipo, nombre, doblez[0] + lado, peor])
+
+
+func _giro_de(animador: AnimationPlayer, nombre: String, hueso: int, esqueleto: Skeleton3D, t: float) -> Quaternion:
+	var a := animador.get_animation(nombre)
+	for pista in a.get_track_count():
+		if a.track_get_type(pista) == Animation.TYPE_ROTATION_3D and String(a.track_get_path(pista)).ends_with(":" + esqueleto.get_bone_name(hueso)):
+			return a.rotation_track_interpolate(pista, t)
+	return esqueleto.get_bone_rest(hueso).basis.get_rotation_quaternion()
 
 
 ## En un combate, cada bicho usa todos sus ataques y no repite el último; y el estilo de cada uno tiene su sonido.

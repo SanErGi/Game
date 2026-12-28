@@ -1,12 +1,23 @@
 class_name Animaciones
 extends RefCounted
-## Movimientos de las figuras provisionales: los mismos para esperar y andar, y tres ataques propios para cada cuerpo.
+## Movimientos de las figuras provisionales: los mismos para esperar, andar y recibir golpes, y tres ataques propios para cada cuerpo.
 ##
-## Los de los modelos definitivos van dentro de su .glb; sus ataques salen de modelos/fuente/ataques.py.
+## Los de los modelos definitivos van dentro de su .glb y salen de modelos/fuente/. Aquí se aplican las mismas reglas: codos
+## y rodillas doblan en un solo plano, el impulso sale de la cadera y acaba en la mano, y los pies pisan donde deben.
 
 const FOTOGRAMAS := 30.0
 ## Largo del muslo más la pierna, para doblar las rodillas lo justo cuando baja la cadera.
 const PIERNA := 0.43
+## Fotogramas que se adelanta cada parte al resto del cuerpo; en negativo, se retrasa.
+const CADENA := {"cadera": 1.0, "pecho": 0.6, "cuello": 0.4, "antebrazo": -0.4, "mano": -0.7, "abdomen2": -1.0}
+## Lo que dura una vuelta completa al andar, en segundos.
+const PASEO := 0.6
+## Al recibir un golpe: el pecho cede, la cabeza y los brazos dan el latigazo y un pie retrocede.
+const GOLPE := [
+	[3, "golpe", {"baja": 0.03, "avanza": -0.06, "cadera": Vector3(6, -7, 0), "pecho": Vector3(20, -12, 0), "cuello": Vector3(-16, 0, 0), "brazo_x": Vector3(26, 0, 14), "antebrazo_x": Vector3(18, 0, 0), "abdomen": Vector3(-14, 0, 0)}],
+	[7, "suave", {"baja": 0.07, "avanza": -0.09, "pasos": 0.1, "cadera": Vector3(-3, -3, 0), "pecho": Vector3(-9, -4, 0), "cuello": Vector3(12, 0, 0), "brazo_x": Vector3(-14, 0, 8), "antebrazo_x": Vector3(8, 0, 0), "abdomen": Vector3(9, 0, 0)}],
+	[14, "suave", {}],
+]
 
 ## Los de cada figura, en el orden de Ataques.NOMBRES. Cada uno es una lista de [fotograma, ritmo, pose]. Una pose dice lo que cambia respecto al reposo, en grados:
 ## +x echa hacia atrás lo que está arriba y levanta hacia delante lo que cuelga. "_x" es lo mismo a los dos lados, reflejado.
@@ -103,22 +114,19 @@ static func crear() -> Dictionary:
 
 static func _biblioteca(ataques: Array) -> AnimationLibrary:
 	var biblioteca := AnimationLibrary.new()
-	biblioteca.add_animation("esperar", _animacion(1.6, func(h: String, t: float) -> Vector3:
-		return _reposo(h) + Vector3(sin(t * TAU + h.length()) * 0.05, 0, 0)))
-	biblioteca.add_animation("andar", _animacion(0.6, _andar))
+	biblioteca.add_animation("esperar", _bucle(3.2, 32, _esperar))
+	biblioteca.add_animation("andar", _bucle(PASEO, 18, _andar))
+	biblioteca.add_animation("golpe", _con_claves(GOLPE))
 	for n in ataques.size():
-		biblioteca.add_animation(Ataques.NOMBRES[n], _ataque(ataques[n]))
+		biblioteca.add_animation(Ataques.NOMBRES[n], _con_claves(ataques[n]))
 	return biblioteca
 
 
-static func _animacion(duracion: float, pose: Callable) -> Animation:
+static func _bucle(duracion: float, partes: int, pose: Callable) -> Animation:
 	var a := _vacia(duracion)
 	a.loop_mode = Animation.LOOP_LINEAR
-	for n in Figuras.HUESOS.size():
-		var hueso: String = Figuras.HUESOS[n][0]
-		for k in 9:
-			var t := k / 8.0
-			a.rotation_track_insert_key(n, t * duracion, Quaternion.from_euler(pose.call(hueso, t)))
+	for k in partes + 1:
+		_escribir(a, duracion * k / partes, pose.call(TAU * k / partes))
 	return a
 
 
@@ -128,56 +136,93 @@ static func _vacia(duracion: float) -> Animation:
 	a.length = duracion
 	for h in Figuras.HUESOS:
 		a.track_set_path(a.add_track(Animation.TYPE_ROTATION_3D), NodePath("Esqueleto:" + h[0]))
-	var cadera := a.add_track(Animation.TYPE_POSITION_3D)
-	a.track_set_path(cadera, NodePath("Esqueleto:cadera"))
-	a.position_track_insert_key(cadera, 0.0, Figuras.posicion_hueso("cadera"))
+	a.track_set_path(a.add_track(Animation.TYPE_POSITION_3D), NodePath("Esqueleto:cadera"))
 	return a
 
 
-static func _ataque(claves: Array) -> Animation:
+## Pasa por todas las posturas sin pararse en las de camino.
+static func _con_claves(claves: Array) -> Animation:
+	var todas := [[0, "", {}]] + claves
 	var fin: int = claves[-1][0]
 	var a := _vacia(fin / FOTOGRAMAS)
+	var canales := {}
+	for h in Figuras.HUESOS:
+		canales[h[0]] = todas.map(func(c: Array) -> Vector3: return _giro(c[2], h[0]))
+	for que in ["baja", "avanza", "pasos", "abre", "vuelta"]:
+		canales[que] = todas.map(func(c: Array) -> Vector3: return Vector3(c[2].get(que, 0.0), 0, 0))
 	for f in fin + 1:
-		var desde := {}
-		var empieza := 0
-		for clave: Array in claves:
-			if f <= clave[0]:
-				_colocar(a, f / FOTOGRAMAS, desde, clave[2], _ritmo(clave[1], float(f - empieza) / (clave[0] - empieza)))
-				break
-			desde = clave[2]
-			empieza = clave[0]
+		var pose := {}
+		var borde := minf(1.0, minf(f / 3.0, (fin - f) / 4.0))
+		for canal: String in canales:
+			var antes: float = CADENA.get(canal.trim_suffix("_i").trim_suffix("_d"), 0.0)
+			var valor := _curva(todas, canales[canal], f + antes * borde)
+			pose[canal] = valor if Figuras.indice_hueso(canal) >= 0 else valor.x
+		pose["antena_i"] = _latigazo(todas, canales, f) * minf(1.0, (fin - f) / 5.0)
+		pose["antena_d"] = pose["antena_i"]
+		_escribir(a, f / FOTOGRAMAS, pose)
 	return a
 
 
-static func _ritmo(cual: String, t: float) -> float:
-	match cual:
-		"golpe":
-			return pow(t, 2.2)
-		"freno":
-			return 1.0 - pow(1.0 - t, 2.2)
-		"suave":
-			return smoothstep(0.0, 1.0, t)
-	return t
+## Las antenas van por detrás de la cabeza.
+static func _latigazo(claves: Array, canales: Dictionary, f: float) -> Vector3:
+	var ahora := 0.0
+	var hace_poco := 0.0
+	for h in ["cadera", "pecho", "cuello", "cabeza"]:
+		ahora += _curva(claves, canales[h], f).x
+		hace_poco += _curva(claves, canales[h], maxf(0.0, f - 2.0)).x
+	return Vector3(clampf((hace_poco - ahora) * 0.7, -40.0, 40.0), 0, 0)
 
 
-## Escribe en la animación la pose que hay entre otras dos.
-static func _colocar(a: Animation, cuando: float, una: Dictionary, otra: Dictionary, t: float) -> void:
-	var numero := func(que: String) -> float: return lerpf(una.get(que, 0.0), otra.get(que, 0.0), t)
-	var baja: float = numero.call("baja")
-	var pasos: float = numero.call("pasos")
-	var avanza: float = numero.call("avanza")
-	var vuelta: float = numero.call("vuelta")
-	var cadera := _giro(una, "cadera").lerp(_giro(otra, "cadera"), t)
+## Donde el valor da la vuelta se detiene. Un tramo "golpe" llega con toda su velocidad y se pasa un poco.
+static func _curva(claves: Array, valores: Array, f: float) -> Vector3:
+	var n := 0
+	while n < claves.size() - 2 and f >= claves[n + 1][0]:
+		n += 1
+	var dura := float(claves[n + 1][0] - claves[n][0])
+	var t := clampf((f - claves[n][0]) / dura, 0.0, 1.0)
+	return _hermite(valores[n], valores[n + 1], _pendiente(claves, valores, n, false) * dura, _pendiente(claves, valores, n + 1, true) * dura, t)
+
+
+static func _hermite(a: Vector3, b: Vector3, sale: Vector3, entra: Vector3, t: float) -> Vector3:
+	var u := 1.0 - t
+	return a * (1.0 + 2.0 * t) * u * u + sale * t * u * u + b * t * t * (3.0 - 2.0 * t) - entra * t * t * u
+
+
+## Velocidad al pasar por una clave, al llegar o al salir de ella.
+static func _pendiente(claves: Array, valores: Array, n: int, al_llegar: bool) -> Vector3:
+	if n == 0 or n == claves.size() - 1:
+		return Vector3.ZERO
+	var antes: Vector3 = (valores[n] - valores[n - 1]) / (claves[n][0] - claves[n - 1][0])
+	var luego: Vector3 = (valores[n + 1] - valores[n]) / (claves[n + 1][0] - claves[n][0])
+	var golpea: bool = claves[n][1] == "golpe"
+	if golpea and al_llegar:
+		return antes * 1.8
+	var v := Vector3.ZERO
+	for eje in 3:
+		if antes[eje] * luego[eje] > 0.0:
+			v[eje] = 2.0 * antes[eje] * luego[eje] / (antes[eje] + luego[eje])
+		elif golpea:
+			v[eje] = 0.45 * antes[eje]
+	return v
+
+
+## Escribe una postura en la animación. "pisa_i" y "pisa_d" pueden decir dónde pisa cada pie: (adelante, arriba), en metros.
+static func _escribir(a: Animation, cuando: float, pose: Dictionary) -> void:
+	var baja: float = pose.get("baja", 0.0)
+	var avanza: float = pose.get("avanza", 0.0)
+	var cadera: Vector3 = _giro(pose, "cadera")
 	for n in Figuras.HUESOS.size():
 		var hueso: String = Figuras.HUESOS[n][0]
-		var giro := _giro(una, hueso).lerp(_giro(otra, hueso), t)
+		var giro := _giro(pose, hueso)
 		if hueso.begins_with("muslo") or hueso.begins_with("pierna") or hueso.begins_with("pie_"):
-			giro += _pierna(hueso, baja, avanza, pasos, numero.call("abre")) - (cadera if hueso.begins_with("muslo") else Vector3.ZERO)
+			var lado := -1.0 if hueso.ends_with("i") else 1.0
+			var pisa: Vector2 = pose.get("pisa" + hueso.right(2), Vector2(-0.5 * lado * pose.get("pasos", 0.0), 0.0))
+			giro += _pierna(hueso, pisa.x - avanza, PIERNA - baja - pisa.y, pose.get("abre", 0.0) * lado) - (cadera if hueso.begins_with("muslo") else Vector3.ZERO)
 		var final := Quaternion.from_euler(_reposo(hueso) + giro * (PI / 180.0))
 		if hueso == "cadera":
-			final = Quaternion(Vector3.UP, deg_to_rad(vuelta)) * final
+			final = Quaternion(Vector3.UP, deg_to_rad(pose.get("vuelta", 0.0))) * final
 		a.rotation_track_insert_key(n, cuando, final)
-	a.position_track_insert_key(Figuras.HUESOS.size(), cuando, Figuras.posicion_hueso("cadera") + Vector3(0, -baja, -avanza))
+	a.position_track_insert_key(Figuras.HUESOS.size(), cuando, Figuras.posicion_hueso("cadera") + Vector3(pose.get("lado", 0.0), -baja, -avanza))
 
 
 static func _giro(pose: Dictionary, hueso: String) -> Vector3:
@@ -189,18 +234,15 @@ static func _giro(pose: Dictionary, hueso: String) -> Vector3:
 	return Vector3.ZERO
 
 
-## Dobla cadera, rodilla y tobillo para que el pie siga en el suelo aunque la cadera baje o se mueva.
-static func _pierna(hueso: String, baja: float, avanza: float, pasos: float, abre: float) -> Vector3:
-	var lado := -1.0 if hueso.ends_with("i") else 1.0
-	var delante := (0.5 if lado < 0.0 else -0.5) * pasos - avanza  # del pie, visto desde la cadera
-	var alto := PIERNA - baja
+## Dobla cadera, rodilla y tobillo para que el pie llegue a donde pisa, visto desde la cadera.
+static func _pierna(hueso: String, delante: float, alto: float, abre: float) -> Vector3:
 	var dobla := rad_to_deg(acos(clampf(Vector2(alto, delante).length() / PIERNA, 0.0, 1.0)))
 	var inclina := rad_to_deg(atan2(delante, alto))
 	if hueso.begins_with("muslo"):
-		return Vector3(inclina + dobla, 0, abre * lado)
+		return Vector3(inclina + dobla, 0, abre)
 	if hueso.begins_with("pierna"):
 		return Vector3(-2.0 * dobla, 0, 0)
-	return Vector3(dobla - inclina, 0, -abre * lado)
+	return Vector3(dobla - inclina, 0, -abre)
 
 
 static func _reposo(h: String) -> Vector3:
@@ -209,14 +251,34 @@ static func _reposo(h: String) -> Vector3:
 	return Vector3.ZERO
 
 
-static func _andar(h: String, t: float) -> Vector3:
-	var s := sin(t * TAU) * (1.0 if h.ends_with("i") else -1.0)
-	if h.begins_with("muslo"):
-		return Vector3(s * 0.7, 0, 0)
-	if h.begins_with("pierna"):
-		return Vector3(-0.4 - s * 0.35, 0, 0)
-	if h.begins_with("brazo"):
-		return Vector3(-s * 0.5, 0, 0)
-	if h == "pecho":
-		return Vector3(-0.12, sin(t * TAU) * 0.12, 0)
-	return _reposo(h) + Vector3(sin(t * TAU * 2.0) * 0.08, 0, 0)
+## Respira y pasa el peso de una pierna a otra.
+static func _esperar(t: float) -> Dictionary:
+	var peso := sin(t)
+	var aire := sin(2.0 * t - 0.6)
+	return {
+		"baja": 0.012 + 0.006 * cos(2.0 * t), "lado": 0.012 * peso,
+		"cadera": Vector3(0, 3.0 * sin(t - 0.3), 0), "pecho": Vector3(2.0 * aire, -4.0 * sin(t - 0.6), 1.5 * peso), "cuello": Vector3(-1.5 * aire, 0, -peso),
+		"cabeza": Vector3(0, 7.0 * sin(t - 1.2), 0), "brazo_x": Vector3(3.0 * sin(2.0 * t - 1.2), 0, 1.5 * aire), "antebrazo_x": Vector3(4.0 * sin(2.0 * t - 1.9), 0, 0),
+		"abdomen": Vector3(3.0 * sin(2.0 * t - 1.6), -3.0 * sin(t - 0.9), 0), "abdomen2": Vector3(3.0 * sin(2.0 * t - 2.4), 0, 0), "antena_x": Vector3(6.0 * sin(3.0 * t), 0, 4.0 * sin(2.0 * t)),
+	}
+
+
+## t: 0 cuando el pie izquierdo pisa más adelante. Cada pie va media vuelta en el suelo, a la velocidad a la que avanza el cuerpo, y media en el aire.
+static func _andar(t: float) -> Dictionary:
+	var paso := cos(t)
+	var zancada := Modelos.PASO_POR_SEGUNDO / Modelos.ALTO_DE_TRABAJO * PASEO * 0.5
+	return {
+		"baja": 0.055 + 0.014 * cos(2.0 * t), "lado": -0.012 * sin(t),
+		"pisa_i": _pisada(t, zancada), "pisa_d": _pisada(t + PI, zancada),
+		"cadera": Vector3(-3.0, -8.0 * paso, 0), "pecho": Vector3(-6.0 + 1.5 * cos(2.0 * t - 0.6), 17.0 * cos(t - 0.25), 0), "cuello": Vector3(7.0 - 1.5 * cos(2.0 * t - 0.6), -8.0 * cos(t - 0.25), 0),
+		"brazo_i": Vector3(-24.0 * cos(t - 0.3), 0, -3), "brazo_d": Vector3(24.0 * cos(t - 0.3), 0, 3),
+		"antebrazo_i": Vector3(8.0 - 16.0 * cos(t - 0.85), 0, 0), "antebrazo_d": Vector3(8.0 + 16.0 * cos(t - 0.85), 0, 0),
+		"abdomen": Vector3(4.0 * cos(2.0 * t - 1.3), 9.0 * cos(t - 1.0), 0), "abdomen2": Vector3(4.0 * cos(2.0 * t - 2.1), 7.0 * cos(t - 1.6), 0), "antena_x": Vector3(7.0 * cos(2.0 * t - 1.8), 0, 0),
+	}
+
+
+static func _pisada(t: float, zancada: float) -> Vector2:
+	var vuelta := fposmod(t, TAU) / PI
+	if vuelta <= 1.0:
+		return Vector2(zancada * (0.5 - vuelta), 0.0)
+	return Vector2(zancada * (smoothstep(1.0, 2.0, vuelta) - 0.5), 0.09 * sin(PI * (vuelta - 1.0)))

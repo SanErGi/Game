@@ -51,7 +51,8 @@ Aros sobre los bichos: amarillo, inmovilizado; verde, envenenado; morado, pega m
   sustituir un sonido, pon otro `.wav` con el mismo nombre. Origen y licencias, en `sonido/LICENCIAS.md`.
 - `modelos/fuente/`: los tres ataques de cada criatura, distintos según su cuerpo, salen de `ataques.py`: se cambian allí sus
   poses y se regeneran con `python3 modelos/fuente/ataques.py mantis` (solo necesita numpy; no toca la malla ni las otras
-  animaciones). Los de las figuras provisionales están en `vista/animaciones.gd`. `vista/ataques.gd` los alterna en combate, y
+  animaciones). Esperar, andar y recibir un golpe salen de `movimientos.py`, que se usa igual. Hasta dónde dobla cada
+  articulación, qué parte del cuerpo arranca antes y cuáles van sueltas está en `articulaciones.py`, y vale para todos. Los de las figuras provisionales están en `vista/animaciones.gd`. `vista/ataques.gd` los alterna en combate, y
   en `otros_ataques` de `datos/efectos.json` se dice cuáles suenan distinto que el de `ataques`.
 - `juego/`: la pantalla de juego y la prueba de rendimiento.
 - `modelos/`: los modelos definitivos. Con dejar aquí `<tipo de unidad>.glb`, el juego lo usa (requisitos en `vista/modelos.gd`).

@@ -264,7 +264,7 @@ def ciempies_2():
     """Se alza, cae con la cabeza por delante y cierra las forcípulas, los colmillos del veneno, abrazándolo con todas las patas."""
     patas = lambda g: {f'pata{i}a_L': (0, 0, g) for i in range(1, 4)}
     alza = lados(mov=(0, .18, .06), pelvis=(-10, 0, 0), spine=(-14, 0, 0), chest=(-18, 0, 0), neck1=(-14, 0, 0), neck2=(-10, 0, 0), head=(22, 0, 0), arm_L=hacia(1, .20, .35), forearm_L=hacia(.55, -.45, .8), hand_L=hacia(.2, -.7, .8), forcipula_L=(0, 0, 34), ant1_L=(-24, 0, 0), tail01=(10, 0, 0), **patas(34))
-    muerde = lados(mov=(0, -.34, -.16), pelvis=(26, 0, 0), spine=(20, 0, 0), chest=(20, 0, 0), neck1=(18, 0, 0), neck2=(6, 0, 0), head=(-44, 0, 0), arm_L=hacia(.55, -.95, -.10), forearm_L=hacia(-.35, -1, .05), hand_L=hacia(-.8, -.6, 0), forcipula_L=(0, 0, 30), ant1_L=(34, 0, 0), tail01=(-22, 0, 0), pieL=(0, 0, 0, 14), **patas(-34))
+    muerde = lados(mov=(0, -.34, -.16), pelvis=(26, 0, 0), spine=(20, 0, 0), chest=(20, 0, 0), neck1=(18, 0, 0), neck2=(6, 0, 0), head=(-44, 0, 0), arm_L=hacia(.55, -.95, -.10), forearm_L=hacia(-.35, -1, .05), hand_L=hacia(-.8, -.6, 0), forcipula_L=(0, 0, 30), ant1_L=(34, 0, 0), tail01=(-10, 0, 0), pieL=(0, 0, 0, 14), **patas(-34))
     cierra = con(muerde, mov=(0, -.38, -.20), head=(-30, 0, 0), forcipula_L=(0, 0, -22), pieL=(0, 0, 0, 16))
     sacude = lambda x: {**cierra, 'neck1': (18, 0, 16 * x), 'neck2': (6, 0, 14 * x), 'head': (-30, 14 * x, 0)}
     return dict(claves=[(0, {}, ''), (5, alza, 'freno'), (8, muerde, 'golpe'), (10, cierra, 'golpe'), (13, sacude(1), 'suave'), (16, sacude(-1), 'suave'), (24, {}, 'suave')],
@@ -425,11 +425,12 @@ def escribe(tipo):
         datos = ataque()
         sobran = {k for _, p, _ in datos['claves'] for k in p} - set(glb.num) - {'mov', 'pieL', 'pieR', 'aire', 'suelta'}
         assert not sobran, f'{ataque.__name__}: huesos que no existen: {sorted(sobran)}'
-        cuerpo.falta = 0.
+        cuerpo.falta, cuerpo.desvio = 0., {}
         giros, cadera, puestas = cuerpo.anima(**datos)
         suelo = cuerpo.suelo(puestas)
-        glb.pon_ataque(nombre, giros, cadera)
-        print(f'{ataque.__name__}: {len(cadera) - 1} fotogramas; bajo el suelo {min(suelo)}; al pie le falta {max(0, cuerpo.falta):.2f}')
+        glb.pon_animacion(nombre, giros, cadera)
+        forzadas = {h: round(v) for h, v in cuerpo.desvio.items() if v > 20}
+        print(f'{ataque.__name__}: {len(cadera) - 1} fotogramas; bajo el suelo {min(suelo)}; al pie le falta {max(0, cuerpo.falta):.2f}; no llegan (grados) {forzadas}')
     glb.guarda(ruta)
 
 
