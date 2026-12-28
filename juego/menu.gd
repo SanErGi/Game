@@ -5,6 +5,7 @@ extends PanelContainer
 
 signal continuar
 signal nueva(ventaja: String)
+signal guiada
 signal desbloquear(clave: String)
 signal desbloquear_todo
 signal probar_jefe
@@ -13,6 +14,7 @@ signal salir
 
 const AMBAR := Color("ffab3d")
 const ANCHO_BICHO := 218
+const GUIADA := "Partida guiada: aprende a jugar"
 
 var progreso: Progreso
 ## La partida a medias, o null si no hay.
@@ -88,8 +90,10 @@ func mostrar_principal() -> void:
 		var ganado := progreso.ambar_de(guardada)
 		_boton_con_aviso(_columna, "Partida nueva",
 			"¿Abandonar la guardada%s? Pulsa otra vez" % (" y cobrar %d de ámbar" % ganado if ganado > 0 else ""), mostrar_ventajas)
+		_boton_con_aviso(_columna, GUIADA, "¿Abandonar la guardada? Pulsa otra vez", guiada.emit)
 	else:
 		_boton(_columna, "Partida nueva", mostrar_ventajas).add_theme_font_size_override("font_size", 20)
+		_boton(_columna, GUIADA, guiada.emit)
 	var asequible: bool = (progreso.reglas.bichos.keys() + progreso.reglas.ventajas.keys()).any(func(c: String) -> bool:
 		return not progreso.desbloqueados.has(c) and progreso.ambar >= progreso.precio(c))
 	var coleccion := _boton(_columna, "Colección · %d de ámbar" % progreso.ambar, mostrar_coleccion)

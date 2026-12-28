@@ -12,6 +12,8 @@ mejora los suyos. Son 12 rondas, en la última saca a su jefe, y tienes 3 vidas.
 
 ## Cómo se juega
 
+- La primera partida va guiada: cinco avisos dicen qué hacer y dónde (comprar, fundir, colocar, activar una sinergia y
+  pelear). Se pueden pasar o quitar, y se repiten desde el menú con **Partida guiada**.
 - Cada ronda da 6 de oro. Haz clic en una carta para comprarla: va al banquillo.
 - Arrastra los escuadrones del banquillo a tu mitad del tablero (hasta 8). Puedes recolocarlos en cada ronda.
 - Para vender, arrastra un escuadrón encima de la tienda.
@@ -55,6 +57,8 @@ Aros sobre los bichos: amarillo, inmovilizado; verde, envenenado; morado, pega m
   lleva el ámbar y los desbloqueos (precios en `datos/progreso.json`). Lo nuevo que cambie durante una partida tiene que
   entrar en `guardar()` y `recuperar()`; `pruebas_guardado.gd` avisa si falta.
   La dificultad se ajusta con `oro_del_rival` en `datos/partida.json`.
+  Los avisos de la primera partida están en `juego/guia.gd` (para añadir uno, otro diccionario en `_crear_pasos()`) y las
+  ofertas de su primera ronda, en `tienda_guiada`, también en `datos/partida.json`.
 - `vista/`: dibuja lo que calcula `combate/`. El escenario es `pradera.gd` (plantas y piedras) y `suelo.gdshader` (el
   tablero); sus texturas salen de `vista/texturas/generar.py`.
   Los efectos de golpes y habilidades son `efectos.gd` y `efectos.gdshader`.
