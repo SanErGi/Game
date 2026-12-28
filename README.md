@@ -57,6 +57,8 @@ Aros sobre los bichos: amarillo, inmovilizado; verde, envenenado; morado, pega m
   lleva el ámbar y los desbloqueos (precios en `datos/progreso.json`). Lo nuevo que cambie durante una partida tiene que
   entrar en `guardar()` y `recuperar()`; `pruebas_guardado.gd` avisa si falta.
   La dificultad se ajusta con `oro_del_rival` en `datos/partida.json`.
+  Los avisos de la primera partida están en `juego/guia.gd` (para añadir uno, otro diccionario en `_crear_pasos()`) y las
+  ofertas de su primera ronda, en `tienda_guiada`, también en `datos/partida.json`.
 - `vista/`: dibuja lo que calcula `combate/`. El escenario es `pradera.gd` (plantas y piedras) y `suelo.gdshader` (el
   tablero); sus texturas salen de `vista/texturas/generar.py`.
   Los efectos de golpes y habilidades son `efectos.gd` y `efectos.gdshader`.
@@ -69,8 +71,7 @@ Aros sobre los bichos: amarillo, inmovilizado; verde, envenenado; morado, pega m
   animaciones). Esperar, andar y recibir un golpe salen de `movimientos.py`, que se usa igual. Hasta dónde dobla cada
   articulación, qué parte del cuerpo arranca antes y cuáles van sueltas está en `articulaciones.py`, y vale para todos. Los de las figuras provisionales están en `vista/animaciones.gd`. `vista/ataques.gd` los alterna en combate, y
   en `otros_ataques` de `datos/efectos.json` se dice cuáles suenan distinto que el de `ataques`.
-- `juego/`: la pantalla de juego y la prueba de rendimiento. Los avisos de la primera partida son `guia.gd`: para añadir uno, otro
-  diccionario en `_crear_pasos()`. Las ofertas de esa primera ronda son `tienda_guiada`, en `datos/partida.json`.
+- `juego/`: la pantalla de juego y la prueba de rendimiento.
 - `modelos/`: los modelos definitivos. Con dejar aquí `<tipo de unidad>.glb`, el juego lo usa (requisitos en `vista/modelos.gd`).
 - `pruebas/`: combate, partida, guardado, sonido, muertes en pedazos e interfaz (`pruebas_*.gd`). Se lanzan sin ventana, por ejemplo `godot --headless --path . --script res://pruebas/pruebas_partida.gd`.
   `simulador.gd` juega partidas solo y dice qué unidades y rondas están descompensadas.
