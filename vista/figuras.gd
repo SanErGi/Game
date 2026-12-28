@@ -39,6 +39,7 @@ const ALTURAS := {
 	"hormiga_obrera": 0.9, "hormiga_soldado": 1.5, "hormiga_bala": 1.45, "arana_tejedora": 1.45,
 	"escorpion": 2.3, "mariquita": 1.25, "escarabajo_bombardero": 1.4, "escarabajo_rinoceronte": 2.9,
 	"mantis": 2.4, "libelula": 1.5, "saltamontes": 1.6, "avispa": 1.5, "milpies": 2.4, "ciempies": 2.4,
+	"titan_hercules": 4.9,
 }
 
 ## Qué gira en la versión ligera: 0 nada, 1 y 2 piernas, 3 y 4 brazos, 5 cabeza, 6 patas de la espalda.
@@ -103,7 +104,7 @@ static func _piezas(tipo: String) -> Array[Array]:
 			return _mariquita()
 		"escarabajo_bombardero":
 			return _bombardero()
-		"escarabajo_rinoceronte":
+		"escarabajo_rinoceronte", "titan_hercules":
 			return _rinoceronte()
 		"mantis":
 			return _mantis()

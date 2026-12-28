@@ -365,6 +365,14 @@ func llegada(sitio: Vector3, ancho: float) -> void:
 	_polvareda(sitio, ancho, 10)
 
 
+## El jefe cae de su salto de presentación.
+func llegada_de_jefe(sitio: Vector3) -> void:
+	_onda(sitio, ORO, 4.5, 0.8)
+	_polvareda(sitio, 3.6, 24)
+	_esquirlas(sitio + ARRIBA * 0.2, Color("6f5a3c"), 24, 6.0, 0.16)
+	_temblar(1.0)
+
+
 func subida_de_nivel(sitio: Vector3) -> void:
 	_onda(sitio, ORO, 1.5, 0.7)
 	_destello(sitio + ARRIBA, ORO, 1.6, 0.35)
@@ -384,7 +392,7 @@ func _ascuas(sitio: Vector3, color: Color, cuantas: int, radio: float, durante: 
 ## de quien la lanza y del escuadrón que la recibe.
 func habilidad(cual: String, de: Vector3, a: Vector3, radio: float, color: Color, suyos: Array[Vector3], rivales: Array[Vector3]) -> void:
 	var hacia := Vector3(a.x - de.x, 0, a.z - de.z).normalized()
-	var salta := cual in ["marea", "tajo", "pasada", "picado"]
+	var salta := cual in ["marea", "tajo", "pasada", "picado", "tenaza", "estampida"]
 	_onda(a, color, radio, 0.55, SALTO if salta else 0.0)
 	match cual:
 		"marea":
@@ -433,16 +441,17 @@ func habilidad(cual: String, de: Vector3, a: Vector3, radio: float, color: Color
 			_humo(a + ARRIBA * 0.5, Color("f3ece0"), 8, radio * 0.7, 0.45, 1.5, {"en": 0.35, "opaco": 0.2})
 			_chispas(a + ARRIBA * 0.4, FUEGO, 18, 5.0, Vector3.ZERO, 0.12)
 			_temblar(0.35, 0.12)
-		"embestida":
+		"embestida", "estampida":
+			var tramo := de.distance_to(a) if cual == "estampida" else 4.5
 			for n in 14:
 				var parte := n / 13.0
-				var paso := de + hacia * 4.5 * parte + ARRIBA * 0.15
+				var paso := de + hacia * tramo * parte + ARRIBA * 0.15
 				_humo(paso, POLVO, 2, 0.6, 0.45, 0.9, {"en": parte * SALTO, "opaco": 0.55})
 				_esquirlas(paso, Color("5d6b32"), 1, 3.0, 0.12, parte * SALTO)
 			for s in rivales:
 				_destello(s + ARRIBA * 0.6, BLANCO, 0.9, 0.18, 0.08)
-			_onda(de + hacia * 4.5, color, 1.5, 0.5, SALTO)
-			_polvareda(de + hacia * 4.5, 1.5, 12, SALTO)
+			_onda(de + hacia * tramo, color, 1.5, 0.5, SALTO)
+			_polvareda(de + hacia * tramo, 1.5, 12, SALTO)
 			_temblar(0.45)
 			_temblar(0.8, SALTO)
 			_frenar(0.08, 0.1)
@@ -482,6 +491,13 @@ func habilidad(cual: String, de: Vector3, a: Vector3, radio: float, color: Color
 				_destello(s + ARRIBA * 0.7, ORO, 0.9, 0.2, SALTO)
 				_esquirlas(s + ARRIBA * 0.6, VENENO, 4, 2.4, 0.08, SALTO)
 				_humo(s + ARRIBA * 0.4, VENENO, 2, 0.3, 0.28, 0.8, {"en": SALTO, "opaco": 0.5})
+		"tenaza":
+			_destello(de + hacia * 1.6 + ARRIBA * 1.2, ORO, 1.8, 0.25)
+			_onda(a, ORO, radio, 0.5, SALTO)
+			_polvareda(a, radio, 14, SALTO)
+			_esquirlas(a + ARRIBA * 0.4, Color("6f5a3c"), 14, 4.5, 0.14, SALTO)
+			_destello(a + ARRIBA * 0.6, BLANCO, 1.8, 0.22, SALTO)
+			_temblar(0.7, SALTO)
 		"blindaje":
 			_onda(de, ORO, 1.4, 0.6)
 			_polvareda(de, 1.2, 9)
@@ -519,6 +535,14 @@ func suceso(que: String, sitio: Vector3, radio: float, color: Color) -> void:
 			_destello(sitio + ARRIBA * 0.8, Color("bfeaff"), 1.6, 0.25)
 			_chispas(sitio + ARRIBA * 0.8, Color("bfeaff"), 10, 4.0)
 			_temblar(0.25)
+		"cambio":
+			_destello(sitio + ARRIBA * 2.2, FUEGO, 5.0, 0.5)
+			for n in 3:
+				_esquirlas(sitio + ARRIBA * 2.6, Color("8f7a2e"), 16, 5.0 + n * 1.5, 0.34, n * 0.12)
+			_polvareda(sitio, radio * 0.8, 20)
+			_ascuas(sitio, FURIA, 60, 1.4, 2.2, 0.3)
+			_temblar(1.0)
+			_temblar(0.7, 0.35)
 		"vuelve":
 			_ascuas(sitio, ORO, 12, 0.35, 0.4)
 			_destello(sitio + ARRIBA * 0.5, ORO, 0.8, 0.3)

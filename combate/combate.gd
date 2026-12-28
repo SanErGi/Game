@@ -21,6 +21,8 @@ const LIMITE_Y := FILAS * CASILLA
 const PASOS_ENTRE_BUSQUEDAS := 8
 # Mayor que la distancia máxima a la que dos cuerpos se apartan (dos rinocerontes con hueco amplio).
 const CELDA := 2200
+# Con un jefe en el tablero, que es más ancho.
+const CELDA_CON_JEFE := 2700
 const CELDAS_X := 8
 const CELDAS_Y := 8
 
@@ -50,6 +52,13 @@ const PASOS_MORDISCO := 24
 const PASOS_HASTA_MORDER := 10
 ## Sinergia de miriápodos: tanto por ciento de su vida que recuperan cada segundo.
 const REGENERACION := 3
+
+## Lo que tarda un jefe en pasar a su segunda mitad. Mientras, ni pelea ni se le puede herir.
+const PASOS_CAMBIO := 50
+## A los que tiene cerca los aparta al cambiar.
+const ONDA_CAMBIO := 3600
+## Las inmovilizaciones le duran este tanto por ciento.
+const ATURDIR_JEFE := 40
 
 enum Estado { ATURDIR, FRENAR, DEBILITAR, ACELERAR }
 
@@ -121,6 +130,10 @@ var _unidades: Dictionary
 var _habilidades: Dictionary
 var _golpes := PackedInt64Array()
 var _danos_veneno := PackedInt64Array()
+## El bicho que es el jefe, o -1. Sus datos están en datos/jefes.json.
+var jefe := -1
+var _cambio_hasta := -1
+var _celda_lado := CELDA
 ## Para el resumen: lo que la armadura ha parado a cada bicho en este paso, y quién le ha pegado: {bicho: [[escuadrón, daño, es veneno]]}.
 var _frenados := PackedInt64Array()
 var _autores := {}
@@ -176,7 +189,7 @@ func separar_mas() -> void:
 func _desplegar(lado: int, tipo: String, columna: int, fila: int, nivel: int, semilla: int) -> void:
 	var u: Dictionary = _unidades[tipo]
 	var centro_x: int = columna * CASILLA + u.ancho * CASILLA / 2 - LIMITE_X
-	var centro_y := fila * CASILLA + CASILLA / 2
+	var centro_y: int = fila * CASILLA + u.get("fondo", 1) * CASILLA / 2
 	var por_fila: int = u.por_fila
 	var bichos: int = u.bichos
 	if u.escuadron == "enjambre" and tiene_mejora(lado, "nido_lleno"):
@@ -184,7 +197,7 @@ func _desplegar(lado: int, tipo: String, columna: int, fila: int, nivel: int, se
 		por_fila += 1
 	var filas: int = (bichos + por_fila - 1) / por_fila
 	var vida_bicho: int = u.vida * POR_NIVEL[nivel - 1] / 100
-	var escudo_bicho: int = vida_bicho * 20 * nivel_sinergia(lado, "escarabajos") / 100 if u.familia == "escarabajos" else 0
+	var escudo_bicho: int = vida_bicho * 20 * nivel_sinergia(lado, "escarabajos") / 100 if u.familia == "escarabajos" and not u.has("segunda") else 0
 	var armadura_extra: int = [0, ARMADURA_ACORAZADO, ARMADURA_COMPLETA][nivel_sinergia(lado, "acorazado")] if u.rol == "acorazado" else 0
 	var dano_bicho: int = u.dano * POR_NIVEL[nivel - 1] / 100
 	if u.familia == "alados" and nivel_sinergia(lado, "alados") > 1:
@@ -198,6 +211,10 @@ func _desplegar(lado: int, tipo: String, columna: int, fila: int, nivel: int, se
 		"primero": cantidad, "bichos": bichos, "vida_total": bichos * vida_bicho,
 		"habilidad": u.habilidad, "carga": 0, "cargas": 0, "dano_recibido": 0, "dano_hecho": 0, "aguantado": 0,
 	})
+	if u.has("segunda"):
+		jefe = cantidad
+		_celda_lado = CELDA_CON_JEFE
+		escuadrones[-1].segunda_mitad = false
 	for n: int in bichos:
 		var en_esta_fila := mini(por_fila, bichos - (n / por_fila) * por_fila)
 		var px: int = centro_x + ((n % por_fila) * 2 - (en_esta_fila - 1)) * u.separacion / 2
@@ -252,7 +269,7 @@ func _mejorar_ejercitos() -> void:
 		var solitarios := 0
 		for e: Dictionary in suyos:
 			familias[_unidades[e.tipo].familia] = true
-			solitarios += int(_unidades[e.tipo].escuadron == "solitario")
+			solitarios += int(_unidades[e.tipo].escuadron == "solitario" and not _es_jefe(e))
 		var extra := familias.size() * COLONIA_MIXTA if tiene_mejora(lado, "colonia_mixta") else 0
 		for e: Dictionary in suyos:
 			var u: Dictionary = _unidades[e.tipo]
@@ -268,9 +285,9 @@ func _mejorar_ejercitos() -> void:
 				vida[i] = vida[i] * (100 + mas_vida) / 100
 				vida_maxima[i] = vida[i]
 				_dano[i] = _dano[i] * (100 + mas_dano) / 100
-				if e.fila == 0 and tiene_mejora(lado, "primera_linea"):
+				if e.fila == 0 and tiene_mejora(lado, "primera_linea") and not _es_jefe(e):
 					escudo[i] += vida[i] / 4
-				if u.escuadron == "solitario" and solitarios == 1 and tiene_mejora(lado, "lobo_solitario"):
+				if u.escuadron == "solitario" and not _es_jefe(e) and solitarios == 1 and tiene_mejora(lado, "lobo_solitario"):
 					_espera[i] /= 2
 			e.vida_total = e.bichos * vida[e.primero]
 
@@ -293,6 +310,15 @@ func _proteger_a_los_de_detras() -> void:
 
 func miembros(e: Dictionary) -> Array:
 	return range(e.primero, e.primero + e.bichos)
+
+
+func _es_jefe(e: Dictionary) -> bool:
+	return e.primero == jefe
+
+
+## Si el jefe está pasando a su segunda mitad.
+func cambiando() -> bool:
+	return paso <= _cambio_hasta
 
 
 ## De 0 a 1, la parte de su vida inicial que conserva un bando.
@@ -364,7 +390,7 @@ func _mover_y_atacar() -> void:
 		if o < 0:
 			continue
 		var velocidad := _velocidad[i]
-		if tiene(i, Estado.ATURDIR):
+		if tiene(i, Estado.ATURDIR) or (i == jefe and cambiando()):
 			velocidad = 0
 		elif tiene(i, Estado.FRENAR):
 			velocidad = velocidad * 60 / 100
@@ -378,7 +404,7 @@ func _mover_y_atacar() -> void:
 			var avance := mini(velocidad, hueco)
 			mx = dx * avance / distancia
 			my = dy * avance / distancia
-		elif paso >= _listo_en[i] and not tiene(i, Estado.ATURDIR):
+		elif paso >= _listo_en[i] and not tiene(i, Estado.ATURDIR) and not (i == jefe and cambiando()):
 			_atacar(i, o)
 
 		var avance_x := mx
@@ -477,6 +503,8 @@ func _golpear_zona(autor: int, cx: int, cy: int, dano: int, zona: int, menos: in
 
 
 func _anotar_golpe(autor: int, o: int, dano: int) -> void:
+	if o == jefe and cambiando():
+		return
 	if tiene(autor, Estado.DEBILITAR):
 		dano = dano * 60 / 100
 	if tiene(o, Estado.ATURDIR) and tiene_mejora(bando[autor], "a_por_ellos"):
@@ -553,6 +581,10 @@ func _aplicar_golpes() -> void:
 		escuadrones[e].aguantado += quitado + _frenados[i]
 		if golpe == 0:
 			continue
+		if i == jefe and not escuadrones[escuadron[i]].segunda_mitad and vida[i] - golpe <= vida_maxima[i] / 2:
+			# Por fuerte que sea el golpe, la segunda mitad se juega siempre entera.
+			golpe = vida[i] - vida_maxima[i] / 2
+			_cambiar_jefe()
 		vida[i] = maxi(0, vida[i] - golpe)
 		paso_herida[i] = paso
 		# Se divide el total acumulado: con cada golpe por separado, los pequeños se perderían al redondear.
@@ -571,6 +603,27 @@ func _aplicar_golpes() -> void:
 						vida[j] = mini(vida_maxima[j], vida[j] + vida_maxima[j] * 35 / 100)
 			if _veneno_salta[i] and paso <= veneno_hasta[i]:
 				_saltar_veneno(i)
+
+
+## A media vida, el jefe pasa a los números y la habilidad de "segunda", en datos/jefes.json.
+func _cambiar_jefe() -> void:
+	var e := escuadrones[escuadron[jefe]]
+	var nuevo: Dictionary = _unidades[e.tipo].segunda
+	e.segunda_mitad = true
+	e.habilidad = nuevo.habilidad
+	e.carga = 0
+	armadura[jefe] = nuevo.armadura
+	_velocidad[jefe] = nuevo.velocidad
+	_espera[jefe] = nuevo.espera
+	_cambio_hasta = paso + PASOS_CAMBIO
+	veneno_hasta[jefe] = -1
+	for estado in estados:
+		estado[jefe] = -1
+	_evento("cambio", escuadron[jefe], x[jefe], y[jefe], ONDA_CAMBIO)
+	for j in cantidad:
+		if vida[j] > 0 and bando[j] != bando[jefe] and _dentro(j, x[jefe], y[jefe], ONDA_CAMBIO):
+			_lanzar_por_los_aires(j, x[jefe], y[jefe], 1800)
+	_aplicar_saltos()
 
 
 ## Escarabajos, nivel 2.
@@ -620,10 +673,17 @@ func _volver_hormigas() -> void:
 # Se apuntan durante el paso y se aplican al final.
 
 func _poner_estado(estado: Estado, i: int, pasos: int) -> void:
+	if i == jefe:
+		if cambiando():
+			return
+		if estado == Estado.ATURDIR:
+			pasos = pasos * ATURDIR_JEFE / 100
 	_estados_nuevos.append(PackedInt32Array([estado, i, paso + pasos]))
 
 
 func _envenenar(autor: int, o: int, dano: int, pasos: int, salta: bool) -> void:
+	if o == jefe and cambiando():
+		return
 	if tiene_mejora(bando[autor], "veneno_lento"):
 		pasos *= 2
 	_venenos_nuevos.append(PackedInt64Array([autor, o, dano, paso + pasos, int(salta)]))
@@ -635,6 +695,8 @@ func _saltar_a(i: int, destino_x: int, destino_y: int) -> void:
 
 
 func _lanzar_por_los_aires(j: int, desde_x: int, desde_y: int, lejos: int) -> void:
+	if j == jefe:
+		return
 	var dx := x[j] - desde_x
 	var dy := y[j] - desde_y
 	var d := maxi(1, int(sqrt(float(dx * dx + dy * dy))))
@@ -707,7 +769,7 @@ func _lanzar_habilidades() -> void:
 		_cargar(e, "tiempo", 1)
 		if escuadrones[e].carga < _habilidades[escuadrones[e].habilidad].cuanto:
 			continue
-		if _capaces(e).size() > 0:
+		if _capaces(e).size() > 0 and not (_es_jefe(escuadrones[e]) and cambiando()):
 			listos.append(e)
 	for e in listos:
 		if _lanzar(e, _capaces(e)):
@@ -824,6 +886,29 @@ func _lanzar(e: int, capaces: Array[int]) -> bool:
 			ex = x[lider]
 			ey = y[lider]
 			zona = 900
+		"tenaza":
+			if _distancia(lider, o) - radio[lider] - radio[o] > 1500:
+				return false
+			# Lo estampa contra el compañero que tenga más cerca; si está solo, contra el suelo.
+			var blanco := -1
+			for j in cantidad:
+				if j != o and vida[j] > 0 and bando[j] == bando[o] and (blanco < 0 or _distancia(o, j) < _distancia(o, blanco)):
+					blanco = j
+			if blanco >= 0:
+				ex = x[blanco]
+				ey = y[blanco]
+				_empujones_nuevos.append(PackedInt64Array([o, (ex - x[o]) / PASOS_SALTO, (ey - y[o]) / PASOS_SALTO]))
+			_poner_estado(Estado.ATURDIR, o, datos.pasos)
+			_aplazar(lider, o, _dano[lider] * datos.dano / 100, zona)
+			_listo_en[lider] = maxi(_listo_en[lider], paso + 16)
+		"estampida":
+			# Hacia el más lejano, para que cruce el tablero.
+			for j in cantidad:
+				if vida[j] > 0 and bando[j] != bando[lider] and _distancia(lider, j) > _distancia(lider, o):
+					o = j
+			var fin := _embestir(lider, o, datos)
+			ex = fin.x
+			ey = fin.y
 		"mordisco_venenoso":
 			for i in capaces:
 				_listo_en[i] = maxi(_listo_en[i], paso + PASOS_MORDISCO)
@@ -861,8 +946,9 @@ func _saltar_junto_a(i: int, o: int, a_un_lado := 0) -> void:
 	_saltar_a(i, x[o] + (dx * cerca - dy * a_un_lado) / d, y[o] + (dy * cerca + dx * a_un_lado) / d)
 
 
-func _embestir(i: int, o: int, datos: Dictionary) -> void:
-	var lejos := 4500
+## Devuelve dónde acaba.
+func _embestir(i: int, o: int, datos: Dictionary) -> Vector2i:
+	var lejos: int = datos.get("lejos", 4500)
 	var dx := x[o] - x[i]
 	var dy := y[o] - y[i]
 	var d := maxi(1, int(sqrt(float(dx * dx + dy * dy))))
@@ -877,7 +963,10 @@ func _embestir(i: int, o: int, datos: Dictionary) -> void:
 			_anotar_golpe(i, j, _dano[i] * datos.dano / 100)
 			_poner_estado(Estado.ATURDIR, j, datos.pasos)
 			_lanzar_por_los_aires(j, x[i], y[i], 1500)
-	_saltar_a(i, x[i] + dx * lejos / d, y[i] + dy * lejos / d)
+	var fin := Vector2i(x[i] + dx * lejos / d, y[i] + dy * lejos / d)
+	_saltar_a(i, fin.x, fin.y)
+	var tope := Vector2i(LIMITE_X - radio[i], LIMITE_Y - radio[i])
+	return fin.clamp(-tope, tope)
 
 
 func _evento(que: String, e: int, ex: int, ey: int, zona: int) -> void:
@@ -932,7 +1021,7 @@ func _buscar_objetivo(i: int) -> int:
 
 
 func _celda(valor: int, total: int) -> int:
-	return clampi((valor + LIMITE_X) / CELDA, 0, total - 1)
+	return clampi((valor + LIMITE_X) / _celda_lado, 0, total - 1)
 
 
 func _repartir_en_celdas() -> Array[PackedInt32Array]:
@@ -953,7 +1042,7 @@ func vida_escuadron(e: int) -> int:
 
 ## Resumen del estado: si dos combates dan la misma huella en cada paso, son idénticos.
 func huella() -> int:
-	return hash([paso, x, y, vida, escudo, objetivo, estados, veneno_hasta, salto_hasta, _listo_en, _aplazados, _acidos, _azar])
+	return hash([paso, x, y, vida, escudo, objetivo, estados, veneno_hasta, salto_hasta, _listo_en, _aplazados, _acidos, _azar, _cambio_hasta])
 
 
 ## Generador congruencial (constantes de "minimal standard"): idéntico en cualquier versión de Godot.

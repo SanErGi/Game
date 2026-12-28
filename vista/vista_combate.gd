@@ -28,6 +28,12 @@ const SEGUNDOS_SUELTA := 0.2
 const SEGUNDOS_PROYECTIL := 0.42
 const ALTO_SALTO := 1.4
 const SEGUNDOS_ENTRE_BURBUJAS := 0.35
+## El jefe salta al presentarse; luego, sus carreras van casi a ras de suelo.
+const SALTO_DE_ENTRADA := 2.6
+const SALTO_DEL_JEFE := 0.35
+const BARNIZ_JEFE := Color("8f7a2e")
+const BARNIZ_JEFE_ROTO := Color("6b2415")
+const RABIA_JEFE := Color("ff3a12")
 
 ## Color de la señal que flota sobre un bicho afectado.
 const COLOR_ATURDIDO := Color("ffd84a")
@@ -45,6 +51,8 @@ var efectos := Efectos.new()
 ## Mientras se arrastra un escuadrón, cuánto se aparta de su sitio. -1 = ninguno.
 var arrastrado := -1
 var desplazamiento := Vector3.ZERO
+## De 0 a 1, por dónde va el salto con el que se presenta el jefe.
+var salto_de_entrada := 0.0
 
 var _materiales: Array[Dictionary] = []  # {material, bando}, para cambiar el color sin reiniciar
 var _alto := PackedFloat32Array()
@@ -86,6 +94,9 @@ var _roturas: Array[Rotura] = []
 var _materiales_rotos: Array[Array] = []  # por bicho, uno por superficie
 
 
+var _piel_del_jefe: Array[ShaderMaterial] = []
+
+
 func preparar(nuevo: Combate, huesos: bool) -> void:
 	for hijo in get_children():
 		if hijo != efectos:
@@ -96,6 +107,8 @@ func preparar(nuevo: Combate, huesos: bool) -> void:
 	efectos.vaciar()
 	_materiales.clear()
 	_rotos.clear()
+	_piel_del_jefe.clear()
+	salto_de_entrada = 0.0
 	_grupos.clear()
 	_anillos.clear()
 	_barras.clear()
@@ -202,7 +215,7 @@ func _material_de_color() -> StandardMaterial3D:
 
 
 func _barra_visible(i: int) -> bool:
-	if combate.vida[i] <= 0 or barras == Vida.ESCUADRON:
+	if combate.vida[i] <= 0 or barras == Vida.ESCUADRON or i == combate.jefe:  # La del jefe va arriba, en Barras.
 		return false
 	return barras == Vida.SIEMPRE or combate.vida[i] < combate.vida_maxima[i] \
 		or _tamano_barra[i] == BARRAS.solitario
@@ -294,7 +307,7 @@ func _crear_modelo(i: int, tipo: String, materiales: Dictionary) -> void:
 		var rotos: Array[Material] = []
 		for s in malla.mesh.get_surface_count():
 			var original: BaseMaterial3D = malla.mesh.surface_get_material(s)
-			var clave := [original, combate.bando[i]]
+			var clave := [original, combate.bando[i], i == combate.jefe]
 			var es_ala := original.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED
 			if not materiales.has(clave):
 				var material := _material_cuerpo(combate.bando[i],
@@ -309,6 +322,16 @@ func _crear_modelo(i: int, tipo: String, materiales: Dictionary) -> void:
 				material.set_shader_parameter("textura_normal", original.normal_texture)
 				material.set_shader_parameter("textura_rugosidad", original.roughness_texture)
 				materiales[clave] = material
+				if i == combate.jefe and not es_ala and Modelos.es_prestado(tipo):
+					material.set_shader_parameter("barniz", BARNIZ_JEFE)
+					material.set_shader_parameter("barnizado", 0.6)
+					_piel_del_jefe.append(material)
+					var cuerno := StandardMaterial3D.new()
+					cuerno.albedo_color = Color("3a3018")
+					cuerno.roughness = 0.35
+					if material.next_pass != null:
+						cuerno.next_pass = material.next_pass
+					Modelos.poner_cuerno(modelo, cuerno)
 				var roto := material
 				if not es_ala:
 					roto = _nuevo_material(combate.bando[i], preload("res://vista/bicho_roto.gdshader"))
@@ -411,7 +434,11 @@ func actualizar(delta: float, entre_pasos: float) -> void:
 			sitio += desplazamiento
 		var falta_salto := combate.salto_hasta[i] - ahora
 		if vivo and falta_salto > 0.0 and falta_salto <= Combate.PASOS_SALTO:
-			sitio.y = sin(falta_salto / Combate.PASOS_SALTO * PI) * ALTO_SALTO
+			sitio.y = sin(falta_salto / Combate.PASOS_SALTO * PI) * (SALTO_DEL_JEFE if i == combate.jefe else ALTO_SALTO)
+		if i == combate.jefe:
+			sitio.y += sin(salto_de_entrada * PI) * SALTO_DE_ENTRADA
+			if combate.cambiando():
+				sitio.x += sin(ahora * 9.0) * 0.06  # Tiembla mientras se le rompe el caparazón.
 		var metros := antes.distance_to(despues) * Combate.PASOS_POR_SEGUNDO
 
 		if vivo and combate.objetivo[i] >= 0:
@@ -665,6 +692,8 @@ func _adornar(nuevo: Dictionary) -> void:
 	var quien := combate.escuadrones[nuevo.escuadron]
 	var donde := Vector3(nuevo.x, 0, nuevo.y) / 1000.0
 	var color := colores[quien.bando].lightened(0.35)
+	if nuevo.que == "cambio":
+		_romper_caparazon()
 	if nuevo.que != "habilidad":
 		if nuevo.que == "acido":
 			_habilidades_caidas.append({"clase": Golpe.Clase.EXPLOSION, "bando": quien.bando, "de": donde, "a": donde, "hasta": donde,
@@ -702,6 +731,23 @@ func _adornar(nuevo: Dictionary) -> void:
 		var tarda: bool = quien.habilidad not in ["patada", "aguijonazo", "aguijon"]
 		efectos.sangrar(donde + Vector3(0, _alto[rival] * 0.55, 0), (donde - suyos[0]).normalized(),
 			Efectos.SANGRE_DE_HABILIDAD[quien.habilidad], Efectos.SALTO if tarda else 0.1)
+
+
+## La segunda mitad del titán: pierde los élitros y se pone al rojo.
+func _romper_caparazon() -> void:
+	for material in _piel_del_jefe:
+		material.set_shader_parameter("barniz", BARNIZ_JEFE_ROTO)
+		material.set_shader_parameter("rabia", RABIA_JEFE)
+	if not con_huesos:
+		return
+	var esqueletos := _figuras[combate.jefe].find_children("*", "Skeleton3D", true, false)
+	var esqueleto: Skeleton3D = esqueletos[0]
+	# La animación vuelve a poner cada hueso en su sitio, así que se encogen justo después de ella.
+	_animadores[combate.jefe].mixer_applied.connect(func() -> void:
+		for hueso: String in ["elytron.L", "elytron.R"]:
+			var n := esqueleto.find_bone(hueso)
+			if n >= 0:
+				esqueleto.set_bone_pose_scale(n, Vector3.ONE * 0.001))
 
 
 func _sitios_vivos(e: int) -> Array[Vector3]:
@@ -776,6 +822,10 @@ func _animar(i: int, animador: AnimationPlayer) -> void:
 		_toca_habilidad[i] = 0
 		if animador.has_animation("habilidad"):
 			animador.play("habilidad", 0.08, 1.0)
+			return
+		if i == combate.jefe:
+			animador.stop(true)
+			animador.play("atacar", 0.08, 0.8)
 			return
 	if combate.paso_ataque[i] != _ataque_visto[i]:
 		_ataque_visto[i] = combate.paso_ataque[i]

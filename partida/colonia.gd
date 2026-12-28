@@ -10,12 +10,13 @@ const COPIAS_PARA_SUBIR := 3
 ## Lo que cambia durante la partida y hay que guardar, además del azar.
 const CAMPOS_GUARDADOS: Array[String] = ["ronda", "oro", "tienda", "escuadrones", "mis_mejoras", "mejoras_ofrecidas", "_siguiente_id"]
 
-var unidades := DatosJuego.unidades()
+## También los jefes, que no salen en la tienda.
+var unidades := DatosJuego.unidades_y_jefes()
 var sinergias := DatosJuego.sinergias()
 var reglas := DatosJuego.partida()
 var mejoras := DatosJuego.mejoras()
 ## Los tipos que pueden salir en su tienda. Tiene que haber alguno de cada precio.
-var disponibles: Array = unidades.keys()
+var disponibles: Array = DatosJuego.unidades().keys()
 var ronda := 1
 var oro := 0
 var tienda: Array[String] = []  # "" = ya vendida
@@ -180,7 +181,7 @@ func hueco_libre() -> int:
 ## Escuadrones del tablero que ocupan alguna de esas casillas, sin contar los ids indicados.
 func ocupantes(columna: int, fila: int, ancho: int, sin_contar: Array = []) -> Array[Dictionary]:
 	return en_tablero().filter(func(e: Dictionary) -> bool:
-		return not sin_contar.has(e.id) and e.fila == fila \
+		return not sin_contar.has(e.id) and fila >= e.fila and fila < e.fila + unidades[e.tipo].get("fondo", 1) \
 			and e.columna < columna + ancho and columna < e.columna + unidades[e.tipo].ancho)
 
 

@@ -7,6 +7,16 @@ static func unidades() -> Dictionary:
 	return _leer("res://datos/unidades.json")
 
 
+## Los jefes tienen los mismos campos que una unidad y, en "segunda", lo que cambia a media vida. No se pueden comprar.
+static func jefes() -> Dictionary:
+	return _leer("res://datos/jefes.json")
+
+
+## Todo lo que puede salir a pelear.
+static func unidades_y_jefes() -> Dictionary:
+	return unidades().merged(jefes())
+
+
 static func habilidades() -> Dictionary:
 	return _leer("res://datos/habilidades.json")
 
@@ -34,6 +44,11 @@ static func partida() -> Dictionary:
 ## Lo que se desbloquea entre partidas y lo que cuesta.
 static func progreso() -> Dictionary:
 	return _leer("res://datos/progreso.json")
+
+
+## Una partida guardada justo antes del jefe, para verlo sin jugar once rondas.
+static func prueba_del_jefe() -> Dictionary:
+	return _leer("res://datos/prueba_del_jefe.json")
 
 
 ## Qué sonido y qué destello le toca a cada ataque; no afecta al combate.

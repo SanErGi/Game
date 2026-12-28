@@ -54,5 +54,13 @@
   "mordisco_venenoso": {
     "nombre": "Mordisco venenoso", "carga": "atacar", "cuanto": 5000, "pasos": 100, "dano": 250, "veneno": 30, "radio": 0,
     "texto": "Un gran mordisco que envenena durante 5 segundos."
+  },
+  "tenaza": {
+    "nombre": "Tenaza", "carga": "tiempo", "cuanto": 110, "pasos": 30, "dano": 220, "radio": 1400,
+    "texto": "Levanta a un enemigo con los cuernos y lo estampa contra otro."
+  },
+  "estampida": {
+    "nombre": "Estampida", "carga": "tiempo", "cuanto": 80, "pasos": 16, "dano": 170, "radio": 900, "lejos": 7000,
+    "texto": "Cruza el tablero hacia el enemigo más lejano y arrolla lo que pilla."
   }
 }
