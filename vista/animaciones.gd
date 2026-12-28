@@ -1,6 +1,6 @@
 class_name Animaciones
 extends RefCounted
-## Movimientos de las figuras provisionales: los mismos para esperar y andar, y un ataque propio para cada cuerpo.
+## Movimientos de las figuras provisionales: los mismos para esperar y andar, y tres ataques propios para cada cuerpo.
 ##
 ## Los de los modelos definitivos van dentro de su .glb; sus ataques salen de modelos/fuente/ataques.py.
 
@@ -8,41 +8,88 @@ const FOTOGRAMAS := 30.0
 ## Largo del muslo más la pierna, para doblar las rodillas lo justo cuando baja la cadera.
 const PIERNA := 0.43
 
-## Cada ataque es una lista de [fotograma, ritmo, pose]. Una pose dice lo que cambia respecto al reposo, en grados:
+## Los de cada figura, en el orden de Ataques.NOMBRES. Cada uno es una lista de [fotograma, ritmo, pose]. Una pose dice lo que cambia respecto al reposo, en grados:
 ## +x echa hacia atrás lo que está arriba y levanta hacia delante lo que cuelga. "_x" es lo mismo a los dos lados, reflejado.
 ## "baja" y "avanza": metros que se mueve la cadera. "pasos": metros que se separan los pies, el izquierdo hacia delante.
 const ATAQUES := {
-	# Mete la cabeza y las patas y gira como una peonza: pega con la cúpula del caparazón.
 	"mariquita": [
-		[4, "freno", {"baja": 0.07, "vuelta": 50, "pecho": Vector3(-10, 0, 0), "cuello": Vector3(-25, 0, 0), "brazo_x": Vector3(30, 0, 25), "antebrazo_x": Vector3(60, 0, 0)}],
-		[8, "golpe", {"baja": 0.05, "avanza": 0.24, "vuelta": -180, "pecho": Vector3(24, 0, 0), "cuello": Vector3(-45, 0, 0), "brazo_x": Vector3(50, 0, 20), "antebrazo_x": Vector3(80, 0, 0)}],
-		[13, "freno", {"baja": 0.08, "avanza": 0.08, "vuelta": -360, "pecho": Vector3(-12, 0, 0), "cuello": Vector3(-20, 0, 0), "brazo_x": Vector3(20, 0, -30)}],
-		[22, "suave", {"vuelta": -360}]],
-	# Junta los dos escudos, embiste como un muro y los abre de golpe para meter las mandíbulas.
+		# Mete la cabeza y las patas y gira como una peonza: pega con la cúpula del caparazón.
+		[[4, "freno", {"baja": 0.07, "vuelta": 50, "pecho": Vector3(-10, 0, 0), "cuello": Vector3(-25, 0, 0), "brazo_x": Vector3(30, 0, 25), "antebrazo_x": Vector3(60, 0, 0)}],
+			[8, "golpe", {"baja": 0.05, "avanza": 0.24, "vuelta": -180, "pecho": Vector3(24, 0, 0), "cuello": Vector3(-45, 0, 0), "brazo_x": Vector3(50, 0, 20), "antebrazo_x": Vector3(80, 0, 0)}],
+			[13, "freno", {"baja": 0.08, "avanza": 0.08, "vuelta": -360, "pecho": Vector3(-12, 0, 0), "cuello": Vector3(-20, 0, 0), "brazo_x": Vector3(20, 0, -30)}],
+			[22, "suave", {"vuelta": -360}]],
+		# Se encoge y salta de cabeza, con todo el peso del caparazón detrás.
+		[[5, "freno", {"baja": 0.14, "avanza": -0.09, "pasos": 0.12, "pecho": Vector3(-24, 0, 0), "cuello": Vector3(20, 0, 0), "brazo_x": Vector3(-35, 0, 25)}],
+			[8, "golpe", {"baja": -0.05, "avanza": 0.28, "pasos": 0.16, "cadera": Vector3(-26, 0, 0), "pecho": Vector3(-46, 0, 0), "cuello": Vector3(-14, 0, 0), "brazo_x": Vector3(-60, 0, 30)}],
+			[12, "freno", {"baja": 0.06, "avanza": 0.12, "pasos": 0.16, "pecho": Vector3(-8, 0, 0), "cuello": Vector3(16, 0, 0), "brazo_x": Vector3(10, 0, 30)}],
+			[22, "suave", {}]],
+		# Dos puñetazos seguidos, cada uno con el caparazón girando detrás.
+		[[3, "freno", {"baja": 0.04, "avanza": -0.05, "pasos": 0.14, "vuelta": -34, "pecho": Vector3(6, 0, 0), "brazo_d": Vector3(20, 0, 20), "antebrazo_d": Vector3(45, 0, 0), "brazo_i": Vector3(50, 0, 0)}],
+			[6, "golpe", {"baja": 0.05, "avanza": 0.18, "pasos": 0.2, "vuelta": 44, "pecho": Vector3(-14, 0, 0), "brazo_d": Vector3(86, 0, -10), "antebrazo_d": Vector3(-72, 0, 0), "brazo_i": Vector3(0, 0, -25), "antebrazo_i": Vector3(60, 0, 0)}],
+			[8, "suave", {"baja": 0.05, "avanza": 0.16, "pasos": 0.2, "vuelta": 38, "pecho": Vector3(-12, 0, 0), "brazo_d": Vector3(74, 0, -8), "antebrazo_d": Vector3(-56, 0, 0), "brazo_i": Vector3(0, 0, -25), "antebrazo_i": Vector3(60, 0, 0)}],
+			[11, "golpe", {"baja": 0.05, "avanza": 0.24, "pasos": 0.2, "vuelta": -44, "pecho": Vector3(-16, 0, 0), "brazo_i": Vector3(86, 0, 10), "antebrazo_i": Vector3(-72, 0, 0), "brazo_d": Vector3(0, 0, 25), "antebrazo_d": Vector3(60, 0, 0)}],
+			[22, "suave", {}]],
+	],
 	"hormiga_soldado": [
-		[3, "freno", {"baja": 0.08, "avanza": -0.07, "pasos": 0.1, "pecho": Vector3(-12, 0, 0), "cuello": Vector3(-20, 0, 0), "brazo_x": Vector3(20, 12, -10), "antebrazo_x": Vector3(-8, 0, 0), "abdomen": Vector3(20, 0, 0)}],
-		[6, "golpe", {"baja": 0.06, "avanza": 0.2, "pasos": 0.22, "pecho": Vector3(-30, 0, 0), "cuello": Vector3(10, 0, 0), "brazo_x": Vector3(66, 14, -10), "antebrazo_x": Vector3(-42, 0, 0), "abdomen": Vector3(-25, 0, 0)}],
-		[10, "golpe", {"baja": 0.07, "avanza": 0.24, "pasos": 0.22, "pecho": Vector3(-38, 0, 0), "cuello": Vector3(-14, 0, 0), "cabeza": Vector3(-12, 0, 0), "brazo_x": Vector3(50, -70, 25), "antebrazo_x": Vector3(-20, 0, 0), "abdomen": Vector3(-35, 0, 0)}],
-		[12, "suave", {"baja": 0.07, "avanza": 0.22, "pasos": 0.22, "pecho": Vector3(-34, 0, 0), "cuello": Vector3(6, 0, 0), "cabeza": Vector3(14, 0, 0), "brazo_x": Vector3(50, -70, 25), "antebrazo_x": Vector3(-20, 0, 0), "abdomen": Vector3(-30, 0, 0)}],
-		[21, "suave", {}]],
-	# Se agarra con los dos brazos, dobla el abdomen entre las piernas y deja el aguijón dentro mientras tiembla.
+		# Junta los dos escudos, embiste como un muro y los abre de golpe para meter las mandíbulas.
+		[[3, "freno", {"baja": 0.08, "avanza": -0.07, "pasos": 0.1, "pecho": Vector3(-12, 0, 0), "cuello": Vector3(-20, 0, 0), "brazo_x": Vector3(20, 12, -10), "antebrazo_x": Vector3(-8, 0, 0), "abdomen": Vector3(20, 0, 0)}],
+			[6, "golpe", {"baja": 0.06, "avanza": 0.2, "pasos": 0.22, "pecho": Vector3(-30, 0, 0), "cuello": Vector3(10, 0, 0), "brazo_x": Vector3(66, 14, -10), "antebrazo_x": Vector3(-42, 0, 0), "abdomen": Vector3(-25, 0, 0)}],
+			[10, "golpe", {"baja": 0.07, "avanza": 0.24, "pasos": 0.22, "pecho": Vector3(-38, 0, 0), "cuello": Vector3(-14, 0, 0), "cabeza": Vector3(-12, 0, 0), "brazo_x": Vector3(50, -70, 25), "antebrazo_x": Vector3(-20, 0, 0), "abdomen": Vector3(-35, 0, 0)}],
+			[12, "suave", {"baja": 0.07, "avanza": 0.22, "pasos": 0.22, "pecho": Vector3(-34, 0, 0), "cuello": Vector3(6, 0, 0), "cabeza": Vector3(14, 0, 0), "brazo_x": Vector3(50, -70, 25), "antebrazo_x": Vector3(-20, 0, 0), "abdomen": Vector3(-30, 0, 0)}],
+			[21, "suave", {}]],
+		# Esconde el cuerpo detrás de un escudo y da un golpe de revés con él.
+		[[4, "freno", {"baja": 0.05, "avanza": -0.04, "pasos": 0.14, "vuelta": 52, "pecho": Vector3(-6, 0, 0), "cuello": Vector3(0, -40, 0), "brazo_i": Vector3(40, 0, -10), "brazo_d": Vector3(56, 50, 0), "antebrazo_d": Vector3(-20, 0, 0)}],
+			[8, "golpe", {"baja": 0.06, "avanza": 0.24, "pasos": 0.22, "vuelta": -46, "pecho": Vector3(-14, 0, 0), "cuello": Vector3(0, 36, 0), "brazo_i": Vector3(10, 0, -30), "brazo_d": Vector3(80, 10, 34), "antebrazo_d": Vector3(-40, 0, 0)}],
+			[11, "suave", {"baja": 0.06, "avanza": 0.22, "pasos": 0.22, "vuelta": -56, "pecho": Vector3(-12, 0, 0), "cuello": Vector3(0, 44, 0), "brazo_i": Vector3(10, 0, -30), "brazo_d": Vector3(74, 0, 50), "antebrazo_d": Vector3(-34, 0, 0)}],
+			[22, "suave", {}]],
+		# Echa la cabezota atrás y la deja caer como un martillo, con los escudos abiertos para hacer sitio.
+		[[5, "freno", {"baja": 0.0, "avanza": -0.08, "pasos": 0.1, "pecho": Vector3(24, 0, 0), "cuello": Vector3(28, 0, 0), "cabeza": Vector3(16, 0, 0), "brazo_x": Vector3(30, -50, 45), "abdomen": Vector3(30, 0, 0)}],
+			[8, "golpe", {"baja": 0.13, "avanza": 0.24, "pasos": 0.26, "cadera": Vector3(-14, 0, 0), "pecho": Vector3(-46, 0, 0), "cuello": Vector3(-26, 0, 0), "cabeza": Vector3(-18, 0, 0), "brazo_x": Vector3(-20, -40, 60), "abdomen": Vector3(-40, 0, 0)}],
+			[12, "suave", {"baja": 0.12, "avanza": 0.22, "pasos": 0.26, "cadera": Vector3(-14, 0, 0), "pecho": Vector3(-42, 0, 0), "cuello": Vector3(-20, 0, 0), "cabeza": Vector3(4, 0, 0), "brazo_x": Vector3(-16, -40, 56), "abdomen": Vector3(-36, 0, 0)}],
+			[22, "suave", {}]],
+	],
 	"hormiga_bala": [
-		[5, "freno", {"baja": 0.03, "avanza": -0.08, "pasos": 0.08, "pecho": Vector3(14, 0, 0), "brazo_x": Vector3(75, 0, 30), "antebrazo_x": Vector3(20, 0, 0), "abdomen": Vector3(-20, 0, 0)}],
-		[8, "golpe", {"baja": 0.09, "avanza": 0.14, "abre": 24, "pecho": Vector3(-34, 0, 0), "cuello": Vector3(30, 0, 0), "brazo_x": Vector3(72, 0, -8), "antebrazo_x": Vector3(-48, 0, 0), "abdomen": Vector3(65, 0, 0), "abdomen2": Vector3(35, 0, 0)}],
-		[11, "golpe", {"baja": 0.04, "avanza": 0.22, "abre": 24, "cadera": Vector3(18, 0, 0), "pecho": Vector3(-46, 0, 0), "cuello": Vector3(30, 0, 0), "brazo_x": Vector3(62, 0, -14), "antebrazo_x": Vector3(-40, 0, 0), "abdomen": Vector3(100, 0, 0), "abdomen2": Vector3(48, 0, 0)}],
-		[13, "recta", {"baja": 0.05, "avanza": 0.21, "abre": 24, "cadera": Vector3(18, 0, 5), "pecho": Vector3(-44, 0, 0), "cuello": Vector3(28, 0, 0), "brazo_x": Vector3(60, 0, -14), "antebrazo_x": Vector3(-36, 0, 0), "abdomen": Vector3(94, 0, 5), "abdomen2": Vector3(50, 0, 0)}],
-		[15, "recta", {"baja": 0.04, "avanza": 0.22, "abre": 24, "cadera": Vector3(18, 0, -5), "pecho": Vector3(-46, 0, 0), "cuello": Vector3(30, 0, 0), "brazo_x": Vector3(62, 0, -14), "antebrazo_x": Vector3(-40, 0, 0), "abdomen": Vector3(100, 0, -5), "abdomen2": Vector3(46, 0, 0)}],
-		[17, "recta", {"baja": 0.05, "avanza": 0.21, "abre": 24, "cadera": Vector3(18, 0, 4), "pecho": Vector3(-44, 0, 0), "cuello": Vector3(28, 0, 0), "brazo_x": Vector3(60, 0, -14), "antebrazo_x": Vector3(-36, 0, 0), "abdomen": Vector3(95, 0, 4), "abdomen2": Vector3(50, 0, 0)}],
-		[30, "suave", {}]],
-	# Planta los pies, apunta el depósito y suelta el chorro a pulsos: cada uno le empuja el cuerpo hacia atrás.
+		# Se agarra con los dos brazos, dobla el abdomen entre las piernas y deja el aguijón dentro mientras tiembla.
+		[[5, "freno", {"baja": 0.03, "avanza": -0.08, "pasos": 0.08, "pecho": Vector3(14, 0, 0), "brazo_x": Vector3(75, 0, 30), "antebrazo_x": Vector3(20, 0, 0), "abdomen": Vector3(-20, 0, 0)}],
+			[8, "golpe", {"baja": 0.09, "avanza": 0.14, "abre": 24, "pecho": Vector3(-34, 0, 0), "cuello": Vector3(30, 0, 0), "brazo_x": Vector3(72, 0, -8), "antebrazo_x": Vector3(-48, 0, 0), "abdomen": Vector3(65, 0, 0), "abdomen2": Vector3(35, 0, 0)}],
+			[11, "golpe", {"baja": 0.04, "avanza": 0.22, "abre": 24, "cadera": Vector3(18, 0, 0), "pecho": Vector3(-46, 0, 0), "cuello": Vector3(30, 0, 0), "brazo_x": Vector3(62, 0, -14), "antebrazo_x": Vector3(-40, 0, 0), "abdomen": Vector3(100, 0, 0), "abdomen2": Vector3(48, 0, 0)}],
+			[13, "recta", {"baja": 0.05, "avanza": 0.21, "abre": 24, "cadera": Vector3(18, 0, 5), "pecho": Vector3(-44, 0, 0), "cuello": Vector3(28, 0, 0), "brazo_x": Vector3(60, 0, -14), "antebrazo_x": Vector3(-36, 0, 0), "abdomen": Vector3(94, 0, 5), "abdomen2": Vector3(50, 0, 0)}],
+			[15, "recta", {"baja": 0.04, "avanza": 0.22, "abre": 24, "cadera": Vector3(18, 0, -5), "pecho": Vector3(-46, 0, 0), "cuello": Vector3(30, 0, 0), "brazo_x": Vector3(62, 0, -14), "antebrazo_x": Vector3(-40, 0, 0), "abdomen": Vector3(100, 0, -5), "abdomen2": Vector3(46, 0, 0)}],
+			[17, "recta", {"baja": 0.05, "avanza": 0.21, "abre": 24, "cadera": Vector3(18, 0, 4), "pecho": Vector3(-44, 0, 0), "cuello": Vector3(28, 0, 0), "brazo_x": Vector3(60, 0, -14), "antebrazo_x": Vector3(-36, 0, 0), "abdomen": Vector3(95, 0, 4), "abdomen2": Vector3(50, 0, 0)}],
+			[30, "suave", {}]],
+		# Lo engancha con los brazos, muerde y sacude la cabeza a los lados para desgarrar.
+		[[4, "freno", {"baja": 0.05, "avanza": -0.06, "pasos": 0.12, "pecho": Vector3(10, 0, 0), "cuello": Vector3(20, 0, 0), "brazo_x": Vector3(80, -50, 40)}],
+			[8, "golpe", {"baja": 0.08, "avanza": 0.24, "pasos": 0.24, "pecho": Vector3(-38, 0, 0), "cuello": Vector3(4, 0, 0), "brazo_x": Vector3(96, 26, 0), "antebrazo_x": Vector3(-30, 0, 0), "abdomen": Vector3(-30, 0, 0)}],
+			[12, "suave", {"baja": 0.08, "avanza": 0.2, "pasos": 0.24, "pecho": Vector3(-30, 16, 0), "cuello": Vector3(4, 28, 16), "brazo_x": Vector3(90, 26, 0), "antebrazo_x": Vector3(-26, 0, 0), "abdomen": Vector3(-24, -14, 0)}],
+			[16, "suave", {"baja": 0.08, "avanza": 0.2, "pasos": 0.24, "pecho": Vector3(-30, -16, 0), "cuello": Vector3(4, -28, -16), "brazo_x": Vector3(90, 26, 0), "antebrazo_x": Vector3(-26, 0, 0), "abdomen": Vector3(-24, 14, 0)}],
+			[30, "suave", {}]],
+		# Salta con el abdomen recogido y le clava el aguijón de un solo golpe, cayendo sentada sobre él.
+		[[5, "freno", {"baja": 0.16, "avanza": -0.1, "pecho": Vector3(-26, 0, 0), "cuello": Vector3(16, 0, 0), "brazo_x": Vector3(-40, 0, 20), "abdomen": Vector3(-10, 0, 0)}],
+			[8, "suave", {"baja": -0.24, "avanza": 0.1, "abre": 30, "pecho": Vector3(-6, 0, 0), "brazo_x": Vector3(140, 0, 30), "abdomen": Vector3(50, 0, 0), "abdomen2": Vector3(30, 0, 0)}],
+			[11, "golpe", {"baja": 0.0, "avanza": 0.26, "abre": 34, "cadera": Vector3(34, 0, 0), "pecho": Vector3(-40, 0, 0), "cuello": Vector3(10, 0, 0), "brazo_x": Vector3(100, 0, 44), "abdomen": Vector3(92, 0, 0), "abdomen2": Vector3(52, 0, 0)}],
+			[16, "suave", {"baja": 0.03, "avanza": 0.24, "abre": 34, "cadera": Vector3(30, 0, 0), "pecho": Vector3(-36, 0, 0), "cuello": Vector3(8, 0, 0), "brazo_x": Vector3(90, 0, 40), "abdomen": Vector3(96, 0, 0), "abdomen2": Vector3(48, 0, 0)}],
+			[32, "suave", {}]],
+	],
 	"escarabajo_bombardero": [
-		[4, "freno", {"baja": 0.08, "avanza": 0.03, "pasos": 0.16, "abre": 12, "pecho": Vector3(-20, 8, 0), "cuello": Vector3(14, 0, 0), "brazo_d": Vector3(60, 0, 20), "antebrazo_d": Vector3(50, 0, 0), "brazo_i": Vector3(35, 0, -30)}],
-		[7, "golpe", {"baja": 0.10, "avanza": -0.09, "pasos": 0.16, "abre": 12, "pecho": Vector3(20, -14, 0), "cuello": Vector3(-20, 0, 0), "brazo_d": Vector3(40, 0, 30), "antebrazo_d": Vector3(50, 0, 0), "brazo_i": Vector3(20, 0, -60)}],
-		[9, "suave", {"baja": 0.09, "avanza": -0.04, "pasos": 0.16, "abre": 12, "pecho": Vector3(2, 0, 0), "cuello": Vector3(-4, 0, 0), "brazo_d": Vector3(50, 0, 25), "antebrazo_d": Vector3(50, 0, 0), "brazo_i": Vector3(28, 0, -45)}],
-		[11, "golpe", {"baja": 0.10, "avanza": -0.09, "pasos": 0.16, "abre": 12, "pecho": Vector3(14, -10, 0), "cuello": Vector3(-14, 0, 0), "brazo_d": Vector3(40, 0, 30), "antebrazo_d": Vector3(50, 0, 0), "brazo_i": Vector3(20, 0, -55)}],
-		[13, "suave", {"baja": 0.09, "avanza": -0.05, "pasos": 0.16, "abre": 12, "pecho": Vector3(0, 0, 0), "brazo_d": Vector3(50, 0, 25), "antebrazo_d": Vector3(50, 0, 0), "brazo_i": Vector3(28, 0, -40)}],
-		[15, "golpe", {"baja": 0.09, "avanza": -0.08, "pasos": 0.16, "abre": 12, "pecho": Vector3(9, -6, 0), "cuello": Vector3(-9, 0, 0), "brazo_d": Vector3(42, 0, 28), "antebrazo_d": Vector3(50, 0, 0), "brazo_i": Vector3(22, 0, -45)}],
-		[28, "suave", {}]],
+		# Planta los pies, apunta el depósito y suelta el chorro a pulsos: cada uno le empuja el cuerpo hacia atrás.
+		[[4, "freno", {"baja": 0.08, "avanza": 0.03, "pasos": 0.16, "abre": 12, "pecho": Vector3(-20, 8, 0), "cuello": Vector3(14, 0, 0), "brazo_d": Vector3(60, 0, 20), "antebrazo_d": Vector3(50, 0, 0), "brazo_i": Vector3(35, 0, -30)}],
+			[7, "golpe", {"baja": 0.10, "avanza": -0.09, "pasos": 0.16, "abre": 12, "pecho": Vector3(20, -14, 0), "cuello": Vector3(-20, 0, 0), "brazo_d": Vector3(40, 0, 30), "antebrazo_d": Vector3(50, 0, 0), "brazo_i": Vector3(20, 0, -60)}],
+			[9, "suave", {"baja": 0.09, "avanza": -0.04, "pasos": 0.16, "abre": 12, "pecho": Vector3(2, 0, 0), "cuello": Vector3(-4, 0, 0), "brazo_d": Vector3(50, 0, 25), "antebrazo_d": Vector3(50, 0, 0), "brazo_i": Vector3(28, 0, -45)}],
+			[11, "golpe", {"baja": 0.10, "avanza": -0.09, "pasos": 0.16, "abre": 12, "pecho": Vector3(14, -10, 0), "cuello": Vector3(-14, 0, 0), "brazo_d": Vector3(40, 0, 30), "antebrazo_d": Vector3(50, 0, 0), "brazo_i": Vector3(20, 0, -55)}],
+			[13, "suave", {"baja": 0.09, "avanza": -0.05, "pasos": 0.16, "abre": 12, "pecho": Vector3(0, 0, 0), "brazo_d": Vector3(50, 0, 25), "antebrazo_d": Vector3(50, 0, 0), "brazo_i": Vector3(28, 0, -40)}],
+			[15, "golpe", {"baja": 0.09, "avanza": -0.08, "pasos": 0.16, "abre": 12, "pecho": Vector3(9, -6, 0), "cuello": Vector3(-9, 0, 0), "brazo_d": Vector3(42, 0, 28), "antebrazo_d": Vector3(50, 0, 0), "brazo_i": Vector3(22, 0, -45)}],
+			[28, "suave", {}]],
+		# Barre: gira la cintura de un lado a otro mientras suelta el chorro, como quien riega.
+		[[4, "freno", {"baja": 0.08, "pasos": 0.12, "abre": 14, "vuelta": 40, "pecho": Vector3(-8, 0, 0), "cuello": Vector3(0, -30, 0), "brazo_d": Vector3(55, 0, 20), "antebrazo_d": Vector3(50, 0, 0), "brazo_i": Vector3(50, 0, -10)}],
+			[8, "recta", {"baja": 0.1, "avanza": -0.05, "pasos": 0.12, "abre": 14, "vuelta": 0, "pecho": Vector3(8, 0, 0), "brazo_d": Vector3(50, 0, 25), "antebrazo_d": Vector3(50, 0, 0), "brazo_i": Vector3(40, 0, -30)}],
+			[14, "recta", {"baja": 0.1, "avanza": -0.07, "pasos": 0.12, "abre": 14, "vuelta": -44, "pecho": Vector3(10, 0, 0), "cuello": Vector3(0, 32, 0), "brazo_d": Vector3(46, 0, 28), "antebrazo_d": Vector3(50, 0, 0), "brazo_i": Vector3(20, 0, -50)}],
+			[28, "suave", {}]],
+		# Hinca la rodilla, apunta alto y suelta un solo cañonazo que lo levanta del suelo.
+		[[4, "freno", {"baja": 0.19, "avanza": 0.04, "pasos": 0.26, "pecho": Vector3(16, 0, 0), "cuello": Vector3(-10, 0, 0), "brazo_d": Vector3(70, 0, 14), "antebrazo_d": Vector3(50, 0, 0), "brazo_i": Vector3(80, 0, 10)}],
+			[7, "golpe", {"baja": -0.06, "avanza": -0.2, "pasos": 0.26, "cadera": Vector3(14, 0, 0), "pecho": Vector3(34, 0, 0), "cuello": Vector3(-34, 0, 0), "brazo_d": Vector3(40, 0, 40), "antebrazo_d": Vector3(50, 0, 0), "brazo_i": Vector3(120, 0, -50)}],
+			[11, "golpe", {"baja": 0.15, "avanza": -0.16, "pasos": 0.2, "abre": 10, "pecho": Vector3(-14, 0, 0), "brazo_d": Vector3(45, 0, 25), "antebrazo_d": Vector3(50, 0, 0), "brazo_i": Vector3(30, 0, -50)}],
+			[30, "suave", {}]],
+	],
 }
 
 
@@ -54,12 +101,13 @@ static func crear() -> Dictionary:
 	return bibliotecas
 
 
-static func _biblioteca(ataque: Array) -> AnimationLibrary:
+static func _biblioteca(ataques: Array) -> AnimationLibrary:
 	var biblioteca := AnimationLibrary.new()
 	biblioteca.add_animation("esperar", _animacion(1.6, func(h: String, t: float) -> Vector3:
 		return _reposo(h) + Vector3(sin(t * TAU + h.length()) * 0.05, 0, 0)))
 	biblioteca.add_animation("andar", _animacion(0.6, _andar))
-	biblioteca.add_animation("atacar", _ataque(ataque))
+	for n in ataques.size():
+		biblioteca.add_animation(Ataques.NOMBRES[n], _ataque(ataques[n]))
 	return biblioteca
 
 

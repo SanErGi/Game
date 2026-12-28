@@ -6,7 +6,8 @@ Cada pose es un diccionario con lo que cambia respecto a la guardia (el primer f
   hueso: hacia(x, y, z) apunta el hueso a esa dirección del mundo; `giro` lo retuerce sobre sí mismo
   "mov": (x, y, z)      desplaza la cadera. Las criaturas miden unas 2 unidades
   "pieL", "pieR": (x, y, z, talon)  desplaza el pie. Sin esto se queda clavado donde estaba
-  "aire": True          las piernas no buscan el suelo: se mueven con sus propios huesos
+  "aire": 1             las piernas no buscan el suelo: se mueven con sus propios huesos
+  "suelta": "R"         lo mismo, pero solo esa pierna
 """
 import json
 import math
@@ -123,9 +124,13 @@ class Glb:
                 rot[h] = v
         return pos, rot
 
-    def pon_ataque(self, giros, cadera):
-        """giros: hueso -> [fotogramas, 4]; cadera: [fotogramas, 3]."""
-        a = self.animacion('atacar')
+    def pon_ataque(self, nombre, giros, cadera):
+        """Cambia esa animación o la crea. giros: hueso -> [fotogramas, 4]; cadera: [fotogramas, 3]."""
+        molde = self.animacion('atacar')
+        a = {'name': nombre, 'channels': [{'target': dict(c['target']), 'sampler': c['sampler']} for c in molde['channels']], 'samplers': molde['samplers']}
+        otras = [x for x in self.j['animations'] if x['name'] != nombre]
+        lugar = next((k for k, x in enumerate(self.j['animations']) if x['name'] == nombre), len(otras))
+        self.j['animations'] = otras[:lugar] + [a] + otras[lugar:]
         N = len(cadera)
         extra = bytearray()
 
@@ -237,7 +242,7 @@ class Cuerpo:
         return o
 
     def coloca(self, giros, mov, pies, aire):
-        """Giro y posición globales de cada hueso. aire: 0 = pies en su sitio, 1 = piernas sueltas."""
+        """Giro y posición globales de cada hueso. aire: por pierna, 0 = pie en su sitio, 1 = suelta."""
         A, X = {}, {}
         for h in self.g.orden:
             p = self.g.padre[h]
@@ -247,8 +252,8 @@ class Cuerpo:
                 X[h] = X[h] + A_GLB @ mov
             A[h] = Ap @ a_matriz(giros[h])
         for l in 'LR':
-            if aire >= 1:
-                break
+            if aire[l] >= 1:
+                continue
             m, r, t, pie = 'thigh.' + l, 'shin.' + l, self.tobillo + '.' + l, 'foot.' + l
             dx, dy, dz, talon = pies[l]
             l1, l2 = np.linalg.norm(self.X0[r] - self.X0[m]), np.linalg.norm(self.X0[t] - self.X0[r])
@@ -273,8 +278,8 @@ class Cuerpo:
             nuevo[t] = T
             nuevo[pie] = np.eye(3) if t != pie else T
             for h, G in nuevo.items():
-                if aire > 0:
-                    G = a_matriz(entre(a_cuaternion(G), a_cuaternion(A[h]), aire))
+                if aire[l] > 0:
+                    G = a_matriz(entre(a_cuaternion(G), a_cuaternion(A[h]), aire[l]))
                 A[h] = G
         for h in self.g.orden:
             p = self.g.padre[h]
@@ -306,7 +311,8 @@ class Cuerpo:
                     q[h] = a_cuaternion(a_matriz(q[h]) @ (A_GLB @ euler(e) @ A_GLB.T))
             a, b, t = tramo(f)
             mezcla = lambda k, cero: np.array(a[2].get(k, cero), float) * (1 - t) + np.array(b[2].get(k, cero), float) * t
-            G, X = self.coloca(q, mezcla('mov', (0, 0, 0)), {l: mezcla('pie' + l, (0, 0, 0, 0)) for l in 'LR'}, float(mezcla('aire', 0)))
+            suelta = lambda p, l: float(p.get('suelta') == l or p.get('aire', 0))
+            G, X = self.coloca(q, mezcla('mov', (0, 0, 0)), {l: mezcla('pie' + l, (0, 0, 0, 0)) for l in 'LR'}, {l: suelta(a[2], l) * (1 - t) + suelta(b[2], l) * t for l in 'LR'})
             puestas.append((G, X))
             for h in self.g.orden:
                 p = self.g.padre[h]

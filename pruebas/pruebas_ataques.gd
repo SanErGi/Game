@@ -22,23 +22,62 @@ func _probar() -> void:
 		var con_modelo := Modelos.escena(tipo) != null
 		var modelo: Node = Modelos.crear(tipo) if con_modelo else null
 		if not con_modelo and not figuras.has(tipo):
-			_comprobar(false, "%s: no tiene ataque propio" % tipo)
+			_comprobar(false, "%s: no tiene ataques propios" % tipo)
 			continue
-		var animacion: Animation = (Modelos.animador_de(modelo) if con_modelo else figuras[tipo]).get_animation("atacar")
+		var suyos := {}
 		var cadencia: float = unidades[tipo].espera / float(Combate.PASOS_POR_SEGUNDO)
-		_comprobar(animacion.length <= cadencia, "%s: el ataque dura %.2f s y ataca cada %.2f" % [tipo, animacion.length, cadencia])
-		_comprobar(_separacion(animacion, 0.0, animacion, animacion.length) < TIRON, "%s: no termina en la postura en que empieza" % tipo)
-		if not con_modelo:
-			for otro: String in provisionales:
-				var mayor := 0.0
-				for k in 11:
-					mayor = maxf(mayor, _separacion(animacion, k / 30.0, provisionales[otro], k / 30.0))
-				_comprobar(mayor > DISTINTOS, "%s y %s atacan igual" % [tipo, otro])
-			provisionales[tipo] = animacion
+		for ataque in Ataques.NOMBRES:
+			var nombre := "%s, %s" % [tipo, ataque]
+			var animaciones: Variant = Modelos.animador_de(modelo) if con_modelo else figuras[tipo]
+			if not animaciones.has_animation(ataque):
+				_comprobar(false, "%s: no existe" % nombre)
+				continue
+			var animacion: Animation = animaciones.get_animation(ataque)
+			_comprobar(animacion.length <= cadencia, "%s: dura %.2f s y ataca cada %.2f" % [nombre, animacion.length, cadencia])
+			_comprobar(_separacion(animacion, 0.0, animacion, animacion.length) < TIRON, "%s: no termina en la postura en que empieza" % nombre)
+			_comprobar(suyos.is_empty() or _separacion(animacion, 0.0, suyos.values()[0], 0.0) < TIRON, "%s: no empieza en la guardia" % nombre)
+			_sin_repetir(nombre, animacion, suyos if con_modelo else provisionales)
+			suyos[nombre] = animacion
+			if not con_modelo:
+				provisionales[nombre] = animacion
 		if modelo != null:
 			modelo.free()
+	_alternancia(unidades)
 	print("TODO BIEN" if _fallos == 0 else "%d FALLOS" % _fallos)
 	quit(1 if _fallos else 0)
+
+
+func _sin_repetir(nombre: String, animacion: Animation, otras: Dictionary) -> void:
+	for otro: String in otras:
+		var mayor := 0.0
+		for k in 11:
+			mayor = maxf(mayor, _separacion(animacion, k / 30.0, otras[otro], k / 30.0))
+		_comprobar(mayor > DISTINTOS, "%s y %s son iguales" % [nombre, otro])
+
+
+## En un combate, cada bicho usa todos sus ataques y no repite el último; y el estilo de cada uno tiene su sonido.
+func _alternancia(unidades: Dictionary) -> void:
+	var efectos := DatosJuego.efectos()
+	for tipo: String in unidades:
+		var vista := VistaCombate.new()
+		vista.unidades = unidades
+		root.add_child(vista)
+		var combate := Combate.new(unidades, [[tipo, 3, 0]], [["mantis", 3, 0]], 1)
+		vista.preparar(combate, true)
+		var vistos := {}
+		var antes := ""
+		var repetidos := 0
+		for n in 40:
+			combate.paso_ataque[0] = n + 1
+			vista.ataques.elegir(vista._animadores)
+			var ataque := vista.ataques.animacion(0)
+			repetidos += int(ataque == antes)
+			antes = ataque
+			vistos[ataque] = true
+			_comprobar(efectos.sonidos.has(vista.ataques.estilo(0)), "%s, %s: sin sonido" % [tipo, ataque])
+		_comprobar(vistos.size() == Ataques.NOMBRES.size(), "%s: usa %d ataques" % [tipo, vistos.size()])
+		_comprobar(repetidos <= 1, "%s: repite ataque" % tipo)
+		vista.free()
 
 
 ## Lo que más se separa un hueso entre dos momentos, en grados. Las dos animaciones llevan las pistas en el mismo orden.

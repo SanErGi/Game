@@ -51,6 +51,7 @@ var _barras: Array[MultiMesh] = []
 var _senales: MultiMesh  # aturdido, envenenado o debilitado
 var _proyectiles: MultiMesh
 var _eventos_vistos := 0
+var ataques := Ataques.new()
 var _estilos: Dictionary = DatosJuego.efectos().ataques
 var _ataque_contado := PackedInt32Array()
 var _caida_contada := PackedByteArray()
@@ -80,6 +81,7 @@ func preparar(nuevo: Combate, huesos: bool) -> void:
 	_figuras.clear()
 	_animadores.clear()
 	combate = nuevo
+	ataques.empezar(combate)
 	con_huesos = huesos
 	triangulos_totales = 0
 	var n := combate.cantidad
@@ -359,6 +361,7 @@ func actualizar(delta: float, entre_pasos: float) -> void:
 		_disparar(i, sitio, ahora)
 
 	efectos.avanzar(delta)
+	ataques.elegir(_animadores)
 	_contar_novedades(delta)
 	if con_huesos:
 		_mover_figuras(transformadas)
@@ -504,18 +507,18 @@ func _animar(i: int, animador: AnimationPlayer) -> void:
 	if combate.paso_ataque[i] != _ataque_visto[i]:
 		_ataque_visto[i] = combate.paso_ataque[i]
 		animador.stop(true)
-		animador.play("atacar", 0.08, 1.0)
+		animador.play(ataques.animacion(i), 0.08, 1.0)
 		return
 	if combate.paso_herida[i] != _herida_vista[i]:
 		_herida_vista[i] = combate.paso_herida[i]
-		if haciendo not in ["atacar", "habilidad"] and animador.has_animation("golpe"):
+		if haciendo not in Ataques.NOMBRES and haciendo != "habilidad" and animador.has_animation("golpe"):
 			animador.play("golpe", 0.05, 1.0)
 			return
 	if _anda[i] > 0.5 and haciendo != "habilidad":
 		var metros := Vector2(combate.x[i] - combate.x_antes[i], combate.y[i] - combate.y_antes[i]).length() / 1000.0 * Combate.PASOS_POR_SEGUNDO
 		var natural := Modelos.PASO_POR_SEGUNDO * _alto[i] / Modelos.ALTO_DE_TRABAJO
 		animador.play("andar", 0.12, clampf(metros / natural, 0.6, 3.0))
-	elif haciendo not in ["atacar", "golpe", "habilidad"]:
+	elif haciendo not in Ataques.NOMBRES and haciendo not in ["golpe", "habilidad"]:
 		animador.play("esperar", 0.15, 1.0)
 
 

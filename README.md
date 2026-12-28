@@ -49,9 +49,10 @@ Aros sobre los bichos: amarillo, inmovilizado; verde, envenenado; morado, pega m
   Los efectos de golpes y habilidades son `efectos.gd` y `efectos.gdshader`.
 - `sonido/`: música y efectos. Volúmenes, límites y qué suena en cada ataque se cambian en `datos/efectos.json`. Para
   sustituir un sonido, pon otro `.wav` con el mismo nombre. Origen y licencias, en `sonido/LICENCIAS.md`.
-- `modelos/fuente/`: el ataque de cada criatura, distinto según su cuerpo, sale de `ataques.py`: se cambian allí sus poses y se
-  regenera con `python3 modelos/fuente/ataques.py mantis` (solo necesita numpy; no toca la malla ni las otras animaciones).
-  Los de las figuras provisionales están en `vista/animaciones.gd`.
+- `modelos/fuente/`: los tres ataques de cada criatura, distintos según su cuerpo, salen de `ataques.py`: se cambian allí sus
+  poses y se regeneran con `python3 modelos/fuente/ataques.py mantis` (solo necesita numpy; no toca la malla ni las otras
+  animaciones). Los de las figuras provisionales están en `vista/animaciones.gd`. `vista/ataques.gd` los alterna en combate, y
+  en `otros_ataques` de `datos/efectos.json` se dice cuáles suenan distinto que el de `ataques`.
 - `juego/`: la pantalla de juego y la prueba de rendimiento.
 - `modelos/`: los modelos definitivos. Con dejar aquí `<tipo de unidad>.glb`, el juego lo usa (requisitos en `vista/modelos.gd`).
 - `pruebas/`: combate, partida, guardado, sonido e interfaz (`pruebas_*.gd`). Se lanzan sin ventana, por ejemplo `godot --headless --path . --script res://pruebas/pruebas_partida.gd`.
