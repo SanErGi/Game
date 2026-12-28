@@ -100,7 +100,7 @@ func _probar_golpes(unidades: Dictionary) -> void:
 
 
 ## Un ataque de quien está a la izquierda mata a quien está a la derecha. Devuelve la vista, con el golpe recién dado.
-func _duelo(unidades: Dictionary, ataca: String, muere: String, lado: int) -> VistaCombate:
+func _duelo(unidades: Dictionary, ataca: String, muere: String, lado: int, ataque := 0) -> VistaCombate:
 	var vista := VistaCombate.new()
 	vista.unidades = unidades
 	root.add_child(vista)
@@ -121,6 +121,8 @@ func _duelo(unidades: Dictionary, ataca: String, muere: String, lado: int) -> Vi
 	vista.actualizar(0.5, 0.0)
 	combate.paso = 100
 	combate.paso_ataque[a] = 100
+	vista.ataques._visto[a] = 100  # Que no elija él.
+	vista.ataques._toca[a] = ataque
 	combate.vida[m] = 0
 	combate.paso_muerte[m] = 100
 	vista.actualizar(0.01, 0.0)
@@ -130,20 +132,24 @@ func _duelo(unidades: Dictionary, ataca: String, muere: String, lado: int) -> Vi
 
 func _probar_direccion(unidades: Dictionary) -> void:
 	for ataca: String in ["escarabajo_rinoceronte", "mantis", "escorpion", "saltamontes", "hormiga_obrera"]:
-		for lado: int in [1, -1]:
-			var vista := _duelo(unidades, ataca, "avispa", lado)
+		for caso in 2 * Ataques.NOMBRES.size():
+			var lado := 1 if caso % 2 == 0 else -1
+			var ataque := caso / 2
+			var vista := _duelo(unidades, ataca, "avispa", lado, ataque)
 			var m: int = vista.get_meta("muerto")
-			var arma := Golpe.arma_de(ataca, null, null, null, null)
+			var arma := Golpe.arma_de(ataca, Ataques.NOMBRES[ataque])
 			var antes := vista._pedazos[m] == null
 			for n in ceili(arma.cuando * 60.0) + 1:
 				vista.actualizar(1.0 / 60.0, 0.0)
-			_comprobar(antes and vista._pedazos[m] != null, "%s: el muerto cae cuando llega el arma, a los %.2f s" % [ataca, arma.cuando])
+			_comprobar(antes and vista._pedazos[m] != null, "%s, %s: el muerto cae cuando llega el arma, a los %.2f s" % [ataca, Ataques.NOMBRES[ataque], arma.cuando])
 			for n in 300:
 				vista.actualizar(1.0 / 60.0, 0.0)
 			var medio := 0.0
 			for centro in vista._pedazos[m]._centro:
 				medio += centro.x / vista._pedazos[m]._centro.size()
-			_comprobar((medio - 0.6 * lado) * lado > 0.1, "%s: golpea hacia %s y allí acaba (%.1f m)" % [ataca, "la derecha" if lado > 0 else "la izquierda", medio - 0.6 * lado])
+			# Un golpe de arriba abajo lo deja caer donde estaba; los demás lo empujan.
+			var minimo := -0.05 if arma.hacia.y < -0.8 else 0.1
+			_comprobar((medio - 0.6 * lado) * lado > minimo, "%s, %s: golpea hacia %s y allí acaba (%.2f m)" % [ataca, Ataques.NOMBRES[ataque], "la derecha" if lado > 0 else "la izquierda", medio - 0.6 * lado])
 			vista.free()
 
 

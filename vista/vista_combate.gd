@@ -66,7 +66,6 @@ var _senales: MultiMesh  # aturdido, envenenado o debilitado
 var _proyectiles: MultiMesh
 var _eventos_vistos := 0
 var ataques := Ataques.new()
-var _estilos: Dictionary = DatosJuego.efectos().ataques
 var _ataque_contado := PackedInt32Array()
 var _caida_contada := PackedByteArray()
 var _burbujas := 0.0
@@ -282,7 +281,7 @@ func _crear_con_huesos() -> void:
 		figura.add_child(animador)
 		animador.root_node = NodePath("..")
 		animador.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
-		Golpe.arma_de(tipo, figura, animador, esqueleto, _roturas[i])
+		Golpe.medir(tipo, figura, animador, esqueleto, _roturas[i])
 		animador.play("esperar")
 		animador.seek(fmod(i * 0.37, 1.0))
 		_figuras.append(figura)
@@ -346,7 +345,7 @@ func _crear_modelo(i: int, tipo: String, materiales: Dictionary) -> void:
 		_poder_romper(tipo, malla, malla.get_node(malla.skeleton), alas, rotos)
 	var animador := Modelos.animador_de(modelo)
 	animador.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
-	Golpe.arma_de(tipo, figura, animador, _cuerpos[i].get_node(_cuerpos[i].skeleton), _roturas[i])
+	Golpe.medir(tipo, figura, animador, _cuerpos[i].get_node(_cuerpos[i].skeleton), _roturas[i])
 	animador.play("esperar")
 	animador.seek(fmod(i * 0.37, 1.0))
 	_figuras.append(figura)
@@ -579,7 +578,7 @@ func _tarda(i: int) -> float:
 
 
 func _arma(i: int) -> Golpe.Arma:
-	return Golpe.arma_de(combate.escuadrones[combate.escuadron[i]].tipo, null, null, null, null)
+	return Golpe.arma_de(combate.escuadrones[combate.escuadron[i]].tipo, ataques.animacion(i))
 
 
 ## Averigua qué ha matado a un bicho y por dónde le ha dado, y espera a que el arma llegue para que caiga.
@@ -610,7 +609,7 @@ func _preparar_caida(i: int) -> void:
 	if combate.paso_ataque[autor] < combate.paso_muerte[i] - 1:
 		return  # Lo ha rematado el veneno.
 	var tipo: String = combate.escuadrones[combate.escuadron[autor]].tipo
-	var clase: Golpe.Clase = Golpe.DE_ATAQUE.get(_estilos.get(tipo, "golpe"), Golpe.Clase.CONTUNDENTE)
+	var clase: Golpe.Clase = Golpe.DE_ATAQUE.get(ataques.estilo(autor), Golpe.Clase.CONTUNDENTE)
 	var va := (aqui - _sitio(autor)).normalized()
 	_cae_en[i] = _reloj + _tarda(autor)
 	if clase == Golpe.Clase.EXPLOSION and combate.objetivo[autor] != i:
@@ -658,12 +657,12 @@ func _golpear(i: int, o: int, herido: bool) -> void:
 	var hacia := (a - de).normalized()
 	# Da en la cara que mira al atacante, a la altura del más bajo de los dos.
 	var donde := a - hacia * combate.radio[o] / 1000.0 * 0.7 + Vector3(0, minf(_alto[i] * 0.7, _alto[o] * 0.6), 0)
-	efectos.golpe(_estilos.get(tipo, "golpe"), donde, hacia)
+	efectos.golpe(ataques.estilo(i), donde, hacia)
 	if herido:
 		var sale := hacia
 		if con_huesos and unidades[tipo].alcance <= 2000:
 			sale = Basis(Vector3.UP, atan2(-hacia.x, -hacia.z)) * _arma(i).hacia * Vector3(1, 0.3, 1)
-		efectos.sangrar(donde, (sale + Vector3.UP * 0.2).normalized(), Efectos.SANGRE_DE_GOLPE.get(_estilos.get(tipo, "golpe"), 0.0))
+		efectos.sangrar(donde, (sale + Vector3.UP * 0.2).normalized(), Efectos.SANGRE_DE_GOLPE.get(ataques.estilo(i), 0.0))
 	if unidades[tipo].escuadron == "solitario":
 		_lanzar_enjambre(i, a, hacia)
 	ataque.emit(i, o)
