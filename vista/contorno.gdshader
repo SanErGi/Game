@@ -9,7 +9,9 @@ uniform float grosor = 0.03; // metros
 
 void vertex() {
 	animar(VERTEX, NORMAL, INSTANCE_CUSTOM, CUSTOM0);
-	VERTEX += normalize(NORMAL) * grosor / length(MODEL_MATRIX[1].xyz);
+	romper(VERTEX, NORMAL, INSTANCE_CUSTOM, CUSTOM0, float(INSTANCE_ID));
+	// Los restos no llevan contorno.
+	VERTEX += normalize(NORMAL) * (INSTANCE_CUSTOM.w > 0.0 ? 0.0 : grosor) / length(MODEL_MATRIX[1].xyz);
 	// Se dibuja algo más lejos de la cámara: el propio cuerpo tapa las líneas interiores
 	// y solo queda la silueta.
 	vec4 punto = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);

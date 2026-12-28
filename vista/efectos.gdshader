@@ -12,6 +12,7 @@ varying flat float brillo;
 varying flat float edad;
 varying flat vec4 color;
 varying flat float semilla;
+varying flat float segundos;
 
 const int HUMO = 0;
 const int CHISPA = 1;
@@ -21,10 +22,14 @@ const int ESQUIRLA = 4;
 const int TELA = 5;
 const int DESTELLO = 6;
 const int MANCHA = 7;
+const int CHARCO = 8;  // se queda hasta el siguiente combate y se va secando
+const int GOTA = 9;
+const int SALPICON = 10;  // un charco alargado
 
 void vertex() {
 	float t = reloj - INSTANCE_CUSTOM.x;
 	edad = t / max(INSTANCE_CUSTOM.y, 0.001);
+	segundos = t;
 	forma = INSTANCE_CUSTOM.z;
 	brillo = INSTANCE_CUSTOM.w;
 	color = COLOR;
@@ -42,19 +47,24 @@ void vertex() {
 		vec3 ahora = sitio + velocidad * (1.0 - exp(-freno * t)) / freno;
 		ahora.y = max(ahora.y - 0.5 * fuerzas.x * t * t, min(sitio.y, 0.05));
 		float tamano = mix(tamanos.x, tamanos.y, 1.0 - (1.0 - edad) * (1.0 - edad));
+		if (f == CHARCO || f == SALPICON) {
+			// Los charcos no se mueven: su velocidad guarda lo estrechos que son y lo deprisa que crecen.
+			tamano = mix(tamanos.y, tamanos.x, exp(-velocidad.y * t));
+			ahora = sitio;
+		}
 		float angulo = tamanos.z + fuerzas.z * t;
 		mat2 giro = mat2(vec2(cos(angulo), sin(angulo)), vec2(-sin(angulo), cos(angulo)));
-		if (f == ONDA || f == TELA || f == MANCHA) {
-			vec2 plano = giro * esquina * tamano;
+		if (f == ONDA || f == TELA || f == MANCHA || f == CHARCO || f == SALPICON) {
+			vec2 plano = giro * (esquina * vec2(1.0, f == SALPICON ? velocidad.x : 1.0)) * tamano;
 			VERTEX = (VIEW_MATRIX * vec4(ahora + vec3(plano.x, 0.0, plano.y), 1.0)).xyz;
 		} else {
 			vec3 centro = (VIEW_MATRIX * vec4(ahora, 1.0)).xyz;
-			if (f == CHISPA) {
+			if (f == CHISPA || f == GOTA) {
 				vec3 v = mat3(VIEW_MATRIX) * (velocidad * exp(-freno * t) - vec3(0.0, fuerzas.x * t, 0.0));
 				float rapidez = length(v.xy);
 				vec2 largo = rapidez > 0.01 ? v.xy / rapidez : vec2(1.0, 0.0);
 				vec2 ancho = vec2(-largo.y, largo.x);
-				centro.xy += largo * esquina.x * (tamano + rapidez * 0.045) + ancho * esquina.y * tamano * 0.5;
+				centro.xy += largo * esquina.x * (tamano + rapidez * (f == GOTA ? 0.013 : 0.045)) + ancho * esquina.y * tamano * 0.5;
 			} else {
 				centro.xy += giro * esquina * tamano;
 			}
@@ -88,6 +98,20 @@ void fragment() {
 	} else if (f == CHISPA) {
 		a = (1.0 - smoothstep(0.0, 1.0, abs(p.y))) * smoothstep(1.0, 0.3, abs(p.x)) * apaga;
 		tono = mix(tono, vec3(1.0), (1.0 - abs(p.y)) * 0.45 * (1.0 - edad));
+	} else if (f == GOTA) {
+		float borde = length(p * vec2(0.9, 1.0));
+		a = smoothstep(0.95, 0.6, borde) * smoothstep(1.0, 0.85, edad);
+		// Un punto de luz arriba, para que se vea húmeda.
+		tono = tono * (0.8 + 0.5 * (1.0 - borde)) + tono * 1.2 * smoothstep(0.35, 0.0, length(p + vec2(0.2, 0.35)));
+	} else if (f == CHARCO || f == SALPICON) {
+		// Borde irregular con gotas sueltas alrededor.
+		vec2 q = p * (f == SALPICON ? vec2(3.0, 1.4) : vec2(3.0));
+		float bulto = ruido(q + semilla * 30.0) * 0.65 + ruido(q * 2.7 - semilla * 17.0) * 0.35;
+		float grueso = (1.0 - r) + (bulto - 0.62) * 0.9;
+		a = smoothstep(0.02, 0.09, grueso);
+		float seco = smoothstep(3.0, 14.0, segundos);
+		float brillo_humedo = smoothstep(0.62, 0.8, ruido(p * 4.0 + semilla * 9.0)) * smoothstep(0.1, 0.35, grueso);
+		tono = tono * mix(1.0, 0.55, max(seco, smoothstep(0.25, 0.03, grueso) * 0.6)) + (tono * 0.6 + 0.012) * brillo_humedo * (1.0 - seco);
 	} else if (f == ONDA) {
 		a = (smoothstep(1.0, 0.96, r) * smoothstep(0.78, 0.94, r) + smoothstep(1.0, 0.5, r) * 0.16) * apaga;
 	} else if (f == TAJO) {

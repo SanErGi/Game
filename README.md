@@ -25,15 +25,20 @@ mejora los suyos. Son 12 rondas, en la última saca a su jefe, y tienes 3 vidas.
   **Continuar**. Si lo cierras en pleno combate, se repite el mismo combate con el mismo ejército.
 - Cada ronda ganada da 1 de **ámbar**, y el jefe 5 más, aunque pierdas o abandones. En la **Colección** se gasta en bichos
   nuevos para tu tienda y en ventajas, de las que eliges una por partida. Ahí mismo está **Desbloquear todo (para probar)**.
+- El rival recuerda el ejército que sacaste en la ronda anterior y ensaya contra él antes de comprar. Si eso le hace
+  elegir otra cosa, lo verás arriba a la izquierda: «Te ha visto y trae: …». El que preparas en esta ronda no lo conoce.
 - Contra el jefe de la ronda 12 hay que ganar: si pierdes o empatas, se acaba la partida aunque te queden vidas.
 - Pasa el ratón por el recuadro del rival para ver a su jefe y su punto débil. El titán Hércules, el del muro de caparazones, es el
   primero de los grandes: sale con menos escolta y cambia de forma de pelear a media vida. Su presentación se salta con un clic o una tecla.
   Para verlo sin esperar a que te toque: menú, **Colección**, **Probar el titán Hércules**. No da ámbar ni toca tu partida guardada.
 - A los 40 segundos de combate llega el agotamiento: la armadura deja de proteger y los miriápodos no se curan.
+- Tras cada combate, el resumen dice qué escuadrón hizo más daño, cuál aguantó más y quién te hizo más daño a ti. Mientras
+  compras, el botón **Último combate** lo vuelve a enseñar. El daño es vida y escudo quitados de verdad (lo que sobra al
+  rematar no cuenta); el aguante suma además lo que pararon la armadura y las esquivas.
 - En combate: espacio para pausar; 1, 2 y 4 para la velocidad. La rueda del ratón acerca y aleja.
 - En **Opciones** están los colores de cada bando, **Medir mi PC** y **Hierba y flores**, que quita las plantas de la
   pradera si el ordenador va justo. También el volumen de la **música** y de los **efectos de sonido**, y
-  **Chispas, polvo y temblor**, que quita los efectos visuales de los golpes.
+  **Chispas, polvo y temblor**, que quita los efectos visuales de los golpes, las manchas y la pausa mínima de los golpes fuertes. En **Sangre** se elige roja, verde (la de los insectos de verdad) o ninguna.
 
 Aros sobre los bichos: amarillo, inmovilizado; verde, envenenado; morado, pega menos.
 
@@ -45,18 +50,26 @@ Aros sobre los bichos: amarillo, inmovilizado; verde, envenenado; morado, pega m
   lo use, pon su clave como `tipo` del jefe en `rivales.json`.
 - `combate/`: las reglas del combate. No sabe nada de gráficos y la misma semilla da siempre el mismo combate.
 - `partida/`: oro, tienda, tablero y rondas. `colonia.gd` es lo que comparten jugador y rival, y `jugador_automatico.gd`
-  juega por el rival y en las pruebas de equilibrio. `guardado.gd` lee y escribe los archivos del jugador y `progreso.gd`
+  juega por el rival y en las pruebas de equilibrio. El rival prepara cada ronda en otro hilo mientras se ve el combate
+  anterior (`adelantar_rival`), porque ensayar le lleva un par de segundos. `guardado.gd` lee y escribe los archivos del jugador y `progreso.gd`
   lleva el ámbar y los desbloqueos (precios en `datos/progreso.json`). Lo nuevo que cambie durante una partida tiene que
   entrar en `guardar()` y `recuperar()`; `pruebas_guardado.gd` avisa si falta.
   La dificultad se ajusta con `oro_del_rival` en `datos/partida.json`.
 - `vista/`: dibuja lo que calcula `combate/`. El escenario es `pradera.gd` (plantas y piedras) y `suelo.gdshader` (el
   tablero); sus texturas salen de `vista/texturas/generar.py`.
   Los efectos de golpes y habilidades son `efectos.gd` y `efectos.gdshader`.
+  Al morir, los bichos se rompen: `rotura.gd` parte la malla de cualquier modelo por los huesos (lista `CORTES`) y
+  `golpe.gd` averigua con qué, por dónde y hacia dónde le ha dado el último golpe, según el punto por el que pasa el arma en la animación de quien ataca. `pedazos.gd` lleva la física: corta las articulaciones por las que pasa el arma y deja caer lo demás como un cuerpo articulado. Los restos y las manchas se quedan hasta el siguiente combate. Un modelo nuevo no necesita nada especial si nombra los huesos como los demás.
 - `sonido/`: música y efectos. Volúmenes, límites y qué suena en cada ataque se cambian en `datos/efectos.json`. Para
   sustituir un sonido, pon otro `.wav` con el mismo nombre. Origen y licencias, en `sonido/LICENCIAS.md`.
+- `modelos/fuente/`: los tres ataques de cada criatura, distintos según su cuerpo, salen de `ataques.py`: se cambian allí sus
+  poses y se regeneran con `python3 modelos/fuente/ataques.py mantis` (solo necesita numpy; no toca la malla ni las otras
+  animaciones). Esperar, andar y recibir un golpe salen de `movimientos.py`, que se usa igual. Hasta dónde dobla cada
+  articulación, qué parte del cuerpo arranca antes y cuáles van sueltas está en `articulaciones.py`, y vale para todos. Los de las figuras provisionales están en `vista/animaciones.gd`. `vista/ataques.gd` los alterna en combate, y
+  en `otros_ataques` de `datos/efectos.json` se dice cuáles suenan distinto que el de `ataques`.
 - `juego/`: la pantalla de juego y la prueba de rendimiento.
 - `modelos/`: los modelos definitivos. Con dejar aquí `<tipo de unidad>.glb`, el juego lo usa (requisitos en `vista/modelos.gd`).
-- `pruebas/`: combate, partida, guardado, sonido e interfaz (`pruebas_*.gd`). Se lanzan sin ventana, por ejemplo `godot --headless --path . --script res://pruebas/pruebas_partida.gd`.
+- `pruebas/`: combate, partida, guardado, sonido, muertes en pedazos e interfaz (`pruebas_*.gd`). Se lanzan sin ventana, por ejemplo `godot --headless --path . --script res://pruebas/pruebas_partida.gd`.
   `simulador.gd` juega partidas solo y dice qué unidades y rondas están descompensadas.
 
 ## Qué falta
@@ -65,5 +78,5 @@ Aros sobre los bichos: amarillo, inmovilizado; verde, envenenado; morado, pega m
   cuerno añadido, hasta que exista `modelos/titan_hercules.glb`.
 - La hormiga obrera, la libélula, el escarabajo rinoceronte, el escorpión, la mantis, la araña tejedora, la avispa, el saltamontes, el ciempiés y el milpiés usan su modelo de Blender. La mariquita, la hormiga soldado, la hormiga bala y el escarabajo bombardero son figuras provisionales.
 - La música y los sonidos son una primera versión, hecha por programa y sin oído humano que la haya revisado.
-- El rival no mira tu ejército: compra según sus favoritas, no para contrarrestarte.
+- El rival solo mira tu ejército para comprar: no mueve sus escuadrones según dónde pones los tuyos.
 - El equilibrio se ha ajustado con un jugador automático, no con personas.

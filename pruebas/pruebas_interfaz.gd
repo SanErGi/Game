@@ -80,6 +80,11 @@ func _boton(empieza: String) -> Button:
 	return null
 
 
+func _hay_texto(empieza: String) -> bool:
+	return _juego.interfaz.find_children("*", "Label", true, false).any(func(e: Label) -> bool:
+		return e.is_visible_in_tree() and e.text.begins_with(empieza))
+
+
 func _pulsar_boton(empieza: String) -> void:
 	var b := _boton(empieza)
 	_comprobar(b != null, "hay un botón «%s»" % empieza)
@@ -114,6 +119,17 @@ func _menu_y_guardado() -> void:
 		await _esperar(1)
 	var tras_el_combate: Dictionary = _juego.partida.guardar()
 	_comprobar(_juego.partida.ronda == 2, "acaba la ronda")
+	_comprobar(_hay_texto("Más daño") and _hay_texto("Más aguante"), "el resumen destaca quién hizo más daño y quién aguantó más")
+	await _pulsar_boton("Siguiente ronda")
+	_comprobar(not _juego.interfaz._ventana.visible, "seguir quita el resumen")
+	await _pulsar_boton("Último combate")
+	_comprobar(_hay_texto("Más daño") and _hay_texto("Combate de la ronda 1"), "el resumen se puede volver a ver mientras se compra")
+	await _pulsar_boton("Volver")
+	_comprobar(not _juego.interfaz._ventana.visible and _juego.fase == _juego.Fase.PREPARAR, "y al cerrarlo se sigue preparando")
+	_juego.empezar(3)
+	await _esperar(3)
+	_comprobar(_boton("Último combate") == null, "en una partida nueva no sale el combate de la anterior")
+	Guardado.escribir(Guardado.PARTIDA, tras_el_combate)
 	await _reabrir()
 	_comprobar(_juego.partida.guardar() == tras_el_combate, "el resultado del combate queda guardado")
 
@@ -136,7 +152,7 @@ func _menu_y_guardado() -> void:
 	_juego.partida.rondas_ganadas = 5
 	_juego.partida.cerrar_ronda(Combate.ROJO)
 	_juego.fase = _juego.Fase.RESUMEN
-	_juego.interfaz.mostrar_resumen(_juego.vista.combate, _juego.vista.colores, _juego._terminar())
+	_juego.interfaz.mostrar_resumen(_juego.vista.combate, _juego.vista.colores, 1, _juego._terminar())
 	await _esperar(3)
 	_comprobar(_juego.progreso.ambar == 5, "al perder se cobra el ámbar")
 	await _pulsar_boton("Ir al menú")

@@ -38,6 +38,8 @@ const POR_NIVEL: Array[int] = [100, 180, 320]
 const ARMADURA_ACORAZADO := 5
 ## La que ganan los propios acorazados con la sinergia completa, a nivel 1.
 const ARMADURA_COMPLETA := 12
+## Mejora Colonia mixta: tanto por ciento de vida y daño por cada familia distinta.
+const COLONIA_MIXTA := 3
 ## Con los alados al completo, su daño en tanto por ciento.
 const DANO_ALADOS := 140
 ## Por mucha armadura que haya, de cada golpe pasa al menos este tanto por ciento.
@@ -110,7 +112,9 @@ var _velocidad := PackedInt64Array()
 var _area := PackedInt64Array()
 
 ## Un diccionario por escuadrón: tipo, bando, nivel, columna, fila, primero, bichos, vida_total,
-## habilidad, carga, cargas (veces lanzada), dano_hecho y dano_recibido.
+## habilidad, carga, cargas (veces lanzada), dano_recibido (carga habilidades) y,
+## solo para el resumen, dano_hecho (vida y escudo que ha quitado) y aguantado (vida y escudo que ha perdido, más lo
+## que han parado su armadura y sus esquivas).
 var escuadrones: Array[Dictionary] = []
 var vivos: Array[int] = [0, 0]
 ## Sinergias de cada bando, como las devuelve Sinergias.contar.
@@ -130,6 +134,9 @@ var _danos_veneno := PackedInt64Array()
 var jefe := -1
 var _cambio_hasta := -1
 var _celda_lado := CELDA
+## Para el resumen: lo que la armadura ha parado a cada bicho en este paso, y quién le ha pegado: {bicho: [[escuadrón, daño, es veneno]]}.
+var _frenados := PackedInt64Array()
+var _autores := {}
 var _estados_nuevos: Array[PackedInt32Array] = []
 var _venenos_nuevos: Array[PackedInt64Array] = []
 var _saltos_nuevos: Array[PackedInt64Array] = []
@@ -202,7 +209,7 @@ func _desplegar(lado: int, tipo: String, columna: int, fila: int, nivel: int, se
 	escuadrones.append({
 		"tipo": tipo, "bando": lado, "nivel": nivel, "columna": columna, "fila": fila,
 		"primero": cantidad, "bichos": bichos, "vida_total": bichos * vida_bicho,
-		"habilidad": u.habilidad, "carga": 0, "cargas": 0, "dano_hecho": 0, "dano_recibido": 0,
+		"habilidad": u.habilidad, "carga": 0, "cargas": 0, "dano_recibido": 0, "dano_hecho": 0, "aguantado": 0,
 	})
 	if u.has("segunda"):
 		jefe = cantidad
@@ -263,7 +270,7 @@ func _mejorar_ejercitos() -> void:
 		for e: Dictionary in suyos:
 			familias[_unidades[e.tipo].familia] = true
 			solitarios += int(_unidades[e.tipo].escuadron == "solitario" and not _es_jefe(e))
-		var extra := familias.size() * 4 if tiene_mejora(lado, "colonia_mixta") else 0
+		var extra := familias.size() * COLONIA_MIXTA if tiene_mejora(lado, "colonia_mixta") else 0
 		for e: Dictionary in suyos:
 			var u: Dictionary = _unidades[e.tipo]
 			var mas_vida := extra
@@ -314,6 +321,17 @@ func cambiando() -> bool:
 	return paso <= _cambio_hasta
 
 
+## De 0 a 1, la parte de su vida inicial que conserva un bando.
+func vida_que_queda(lado: int) -> float:
+	var queda := 0
+	var total := 0
+	for i in cantidad:
+		if bando[i] == lado:
+			queda += vida[i]
+			total += vida_maxima[i]
+	return float(queda) / maxi(1, total)
+
+
 func agotados() -> bool:
 	return paso >= PASOS_HASTA_AGOTARSE
 
@@ -328,9 +346,7 @@ func avanzar() -> void:
 	paso += 1
 	x_antes = x.duplicate()
 	y_antes = y.duplicate()
-	_golpes = PackedInt64Array()
-	_golpes.resize(cantidad)
-	_danos_veneno = _golpes.duplicate()
+	_borrar_golpes()
 	_mover_y_atacar()
 	_golpes_aplazados()
 	_hacer_dano_veneno()
@@ -341,6 +357,14 @@ func avanzar() -> void:
 		_regenerar()
 		_volver_hormigas()
 		_comprobar_final()
+
+
+func _borrar_golpes() -> void:
+	_golpes = PackedInt64Array()
+	_golpes.resize(cantidad)
+	_danos_veneno = _golpes.duplicate()
+	_frenados = _golpes.duplicate()
+	_autores.clear()
 
 
 func _mover_y_atacar() -> void:
@@ -485,10 +509,34 @@ func _anotar_golpe(autor: int, o: int, dano: int) -> void:
 		dano = dano * 60 / 100
 	if tiene(o, Estado.ATURDIR) and tiene_mejora(bando[autor], "a_por_ellos"):
 		dano = dano * 150 / 100
+	var entero := dano
 	if not agotados():
 		dano = maxi(maxi(1, dano * GOLPE_MINIMO / 100), dano - armadura[o])
 	_golpes[o] += dano
-	escuadrones[escuadron[autor]].dano_hecho += dano
+	_frenados[o] += entero - dano
+	_anotar_autor(autor, o, dano)
+
+
+func _anotar_autor(autor: int, o: int, dano: int, es_veneno := false) -> void:
+	if not _autores.has(o):
+		_autores[o] = []
+	_autores[o].append([escuadron[autor], dano, es_veneno])
+
+
+## Reparte lo que de verdad ha perdido un bicho entre quienes le han pegado en este paso, según la fuerza de cada uno.
+## Así, un golpe de 500 a un bicho al que le quedan 10 cuenta como 10.
+func _repartir_dano(o: int, quitado: int) -> void:
+	var total := 0
+	for a: Array in _autores[o]:
+		total += a[1]
+	var llevan := 0
+	var dado := 0
+	for a: Array in _autores[o]:
+		llevan += a[1]
+		# Sobre el acumulado, para que al redondear no se pierda nada.
+		var hasta := quitado * llevan / total
+		escuadrones[a[0]].dano_hecho += hasta - dado
+		dado = hasta
 
 
 func _golpes_aplazados() -> void:
@@ -510,9 +558,15 @@ func _aplicar_golpes() -> void:
 		if vida[i] <= 0 or (_golpes[i] == 0 and _danos_veneno[i] == 0):
 			continue
 		var golpe := _golpes[i]
+		var e := escuadron[i]
+		var escudo_antes := escudo[i]
 		if golpe > 0 and _esquiva[i]:
 			_esquiva[i] = 0
+			escuadrones[e].aguantado += mini(golpe, vida[i] + escudo[i])
 			golpe = 0
+			_frenados[i] = 0
+			# Solo le hace daño el veneno que ya llevaba.
+			_autores[i] = _autores[i].filter(func(a: Array) -> bool: return a[2])
 			_evento("esquiva", escuadron[i], x[i], y[i], 0)
 		if golpe > 0 and escudo[i] > 0:
 			var parado := mini(golpe, escudo[i])
@@ -521,6 +575,10 @@ func _aplicar_golpes() -> void:
 			if escudo[i] == 0 and _familia(i) == "escarabajos" and nivel_sinergia(bando[i], "escarabajos") > 1:
 				_onda_de_escudo(i)
 		golpe += _danos_veneno[i]
+		var quitado := escudo_antes - escudo[i] + mini(vida[i], golpe)
+		if quitado > 0:
+			_repartir_dano(i, quitado)
+		escuadrones[e].aguantado += quitado + _frenados[i]
 		if golpe == 0:
 			continue
 		if i == jefe and not escuadrones[escuadron[i]].segunda_mitad and vida[i] - golpe <= vida_maxima[i] / 2:
@@ -529,7 +587,6 @@ func _aplicar_golpes() -> void:
 			_cambiar_jefe()
 		vida[i] = maxi(0, vida[i] - golpe)
 		paso_herida[i] = paso
-		var e := escuadron[i]
 		# Se divide el total acumulado: con cada golpe por separado, los pequeños se perderían al redondear.
 		var antes: int = escuadrones[e].dano_recibido * 1000 / escuadrones[e].vida_total
 		escuadrones[e].dano_recibido += golpe
@@ -680,7 +737,7 @@ func _hacer_dano_veneno() -> void:
 	for i in cantidad:
 		if vida[i] > 0 and paso <= veneno_hasta[i]:
 			_danos_veneno[i] = _veneno[i]
-			escuadrones[escuadron[_veneno_de[i]]].dano_hecho += _veneno[i]
+			_anotar_autor(_veneno_de[i], i, _veneno[i], true)
 
 
 func _saltar_veneno(muerto: int) -> void:
