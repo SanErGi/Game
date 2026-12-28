@@ -44,9 +44,9 @@ def aleteo(f, desde, hasta, amplitud, alas, periodo=3., desfase=.5):
 
 def hormiga_obrera():
     """Se agacha como un muelle, sale disparada a ras de suelo con todo el cuerpo detrás de la lanza y muerde."""
-    muelle = lados(mov=(0, .20, -.24), pelvis=(16, 0, 0), spine=(8, 0, 0), chest=(4, 0, -8), head=(-26, 0, 8), gaster=(-48, 0, 0), arm__R=hacia(-.25, .85, -.42), forearm__R=hacia(.02, -1, .05),
+    muelle = lados(mov=(0, .20, -.24), pelvis=(16, 0, 0), spine=(8, 0, 0), chest=(4, 0, 0), head=(-26, 0, 0), gaster=(-48, 0, 0), arm__R=hacia(-.08, .85, -.42), forearm__R=hacia(.02, -1, .05),
                    hand__R=hacia(.1, -1, 0), arm__L=hacia(.5, -.8, -.5), forearm__L=hacia(-.1, -1, .1), ant1_L=(-30, 0, 0), mandible_L=(0, 0, 22), pieR=(0, .10, 0, 18))
-    dardo = lados(mov=(0, -.54, -.34), pelvis=(46, 0, 3), spine=(12, 0, 3), chest=(6, 0, 12), head=(-58, 0, -16), gaster=(26, 0, 0), arm__R=hacia(-.12, -1, .10), forearm__R=hacia(.02, -1, .04),
+    dardo = lados(mov=(0, -.54, -.34), pelvis=(46, 0, 0), spine=(12, 0, 0), chest=(6, 0, 4), head=(-58, 0, -4), gaster=(26, 0, 0), arm__R=hacia(-.12, -1, .10), forearm__R=hacia(.02, -1, .04),
                   hand__R=hacia(.03, -1, .03), arm__L=hacia(.75, .75, .1), forearm__L=hacia(.45, .9, .2), ant1_L=(62, 0, 0), mandible_L=(0, 0, 26), pieL=(0, -.54, 0, 0), pieR=(0, .08, 0, 46))
     dardo['pieR'] = (0, .08, 0, 46)
     dardo['pieL'] = (0, -.54, 0, 0)
