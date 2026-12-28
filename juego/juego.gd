@@ -82,6 +82,11 @@ func _ready() -> void:
 	interfaz.menu.nueva.connect(func(ventaja: String) -> void:
 		_abandonar()
 		empezar(randi() % 1000000, ventaja))
+	interfaz.menu.guiada.connect(func() -> void:
+		_abandonar()
+		interfaz.guia.repetir()
+		empezar())
+	interfaz.guia.cambiada.connect(func() -> void: progreso.guardar())
 	interfaz.menu.desbloquear.connect(_desbloquear)
 	interfaz.menu.desbloquear_todo.connect(func() -> void:
 		progreso.desbloquear_todo()
@@ -111,15 +116,20 @@ func _crear_huella() -> void:
 
 func empezar(semilla := randi() % 1000000, ventaja := "") -> void:
 	_poner_partida(Partida.new(semilla, progreso.bichos(), ventaja))
+	var guiada := interfaz.guia.por_empezar()
+	if guiada:
+		partida.poner_tienda_guiada()
 	_guardar()
 	_preparar()
-	interfaz.avisar("Compra escuadrones abajo, arrástralos a tu mitad del tablero y pulsa PELEAR", Color.WHITE, 9.0)
+	if not guiada:
+		interfaz.avisar("Compra escuadrones abajo, arrástralos a tu mitad del tablero y pulsa PELEAR", Color.WHITE, 9.0)
 
 
 ## Va directo a la ronda del jefe con un ejército ya hecho, para verlo sin jugar once rondas.
 func _probar_jefe() -> void:
 	_poner_partida(Partida.de_datos(DatosJuego.prueba_del_jefe()))
 	_de_prueba = true
+	interfaz.guia.permitida = false
 	_preparar()
 	interfaz.avisar("Ejército de prueba: puedes recolocarlo. No da ámbar ni toca tu partida guardada", Color.WHITE, 9.0)
 
@@ -127,6 +137,7 @@ func _probar_jefe() -> void:
 func _poner_partida(cual: Partida) -> void:
 	partida = cual
 	_de_prueba = false
+	interfaz.guia.permitida = true
 	interfaz.partida = cual
 	interfaz.ultimo_combate = null
 	_niveles.clear()

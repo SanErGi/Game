@@ -46,6 +46,7 @@ var habilidades := DatosJuego.habilidades()
 
 var barras := Barras.new()
 var menu := Menu.new(self)
+var guia := Guia.new(self)
 var color_mio := ColorPickerButton.new()
 var color_rival := ColorPickerButton.new()
 var marca := OptionButton.new()
@@ -101,6 +102,7 @@ func _ready() -> void:
 	_crear_aviso()
 	_crear_opciones()
 	_crear_ventana()
+	_raiz.add_child(guia)
 	_raiz.add_child(menu)
 	_arrastrado.size = Vector2(84, 84)
 	_arrastrado.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -191,6 +193,7 @@ func _crear_marcador() -> void:
 		if _panel_inferior.visible:
 			mostrar_unidad(partida.rival.jefe.tipo, partida.rival.jefe.get("nivel", partida.reglas.nivel_del_jefe)))
 	_marcador.mouse_exited.connect(ocultar_ficha)
+	_lado.add_child(guia.globo)
 	_sinergias.add_theme_constant_override("separation", 3)
 	_lado.add_child(_sinergias)
 
@@ -394,6 +397,11 @@ func mostrar_preparacion() -> void:
 	_controles_combate.visible = false
 	_ventana.visible = false
 	refrescar()
+
+
+## Se está comprando y colocando, sin ninguna ventana delante.
+func preparando() -> bool:
+	return _panel_inferior.visible and not _ventana.visible
 
 
 func mostrar_combate(veces: int) -> void:
