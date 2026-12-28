@@ -11,6 +11,7 @@ import math
 import os
 import re
 import sys
+from functools import partial
 
 import numpy as np
 
@@ -162,13 +163,24 @@ def andar(cuerpo, base, tipo):
     return m.termina(m.movidos(r'arm|forearm|hand|blade|neck|head'))
 
 
-def golpe(cuerpo, base, tipo):
-    """El golpe empuja el pecho. La cabeza y los brazos se quedan donde estaban, dan el latigazo y vuelven; un pie retrocede para no caerse."""
+def golpe(cuerpo, base, tipo, desde='delante'):
+    """El golpe empuja el pecho. La cabeza y los brazos se quedan donde estaban, dan el latigazo y vuelven; un pie sale hacia donde cae el cuerpo para sujetarlo."""
     k = GOLPE[tipo]
     detras = 'L' if cuerpo.X0['foot.L'][2] < cuerpo.X0['foot.R'][2] else 'R'
-    giro = 1 if detras == 'L' else -1
-    impacto = {'mov': (0, .11 * k, -.07 * k), 'pelvis': (-7 * k, 0, 7 * k * giro), 'spine': (-11 * k, 3 * k * giro, 6 * k * giro), 'chest': (-15 * k, 4 * k * giro, 8 * k * giro)}
-    aguanta = {'mov': (0, .15 * k, -.16 * k), 'pelvis': (5 * k, 0, 4 * k * giro), 'spine': (5 * k, 0, 2 * k * giro), 'chest': (7 * k, 0, 0), f'pie{detras}': (0, .20 * k, 0, 0)}
+    if desde in ('izquierda', 'derecha'):
+        s = 1 if desde == 'izquierda' else -1  # le dan por la izquierda: cae hacia su derecha
+        sujeta = 'R' if s > 0 else 'L'
+        impacto = {'mov': (-.12 * k * s, 0, -.06 * k), 'pelvis': (0, -8 * k * s, 6 * k * s), 'spine': (3 * k, -14 * k * s, 7 * k * s), 'chest': (4 * k, -18 * k * s, 9 * k * s)}
+        aguanta = {'mov': (-.17 * k * s, 0, -.15 * k), 'pelvis': (3 * k, 5 * k * s, 3 * k * s), 'spine': (3 * k, 6 * k * s, 2 * k * s), 'chest': (4 * k, 8 * k * s, 0), f'pie{sujeta}': (-.24 * k * s, 0, 0, 0)}
+    elif desde == 'atras':
+        delante = 'L' if detras == 'R' else 'R'
+        giro = 1 if delante == 'R' else -1
+        impacto = {'mov': (0, -.13 * k, -.06 * k), 'pelvis': (9 * k, 0, 5 * k * giro), 'spine': (14 * k, 2 * k * giro, 5 * k * giro), 'chest': (19 * k, 3 * k * giro, 6 * k * giro)}
+        aguanta = {'mov': (0, -.18 * k, -.17 * k), 'pelvis': (4 * k, 0, 3 * k * giro), 'spine': (-4 * k, 0, 2 * k * giro), 'chest': (-7 * k, 0, 0), f'pie{delante}': (0, -.24 * k, 0, 0)}
+    else:
+        giro = 1 if detras == 'L' else -1
+        impacto = {'mov': (0, .11 * k, -.07 * k), 'pelvis': (-7 * k, 0, 7 * k * giro), 'spine': (-11 * k, 3 * k * giro, 6 * k * giro), 'chest': (-15 * k, 4 * k * giro, 8 * k * giro)}
+        aguanta = {'mov': (0, .15 * k, -.16 * k), 'pelvis': (5 * k, 0, 4 * k * giro), 'spine': (5 * k, 0, 2 * k * giro), 'chest': (7 * k, 0, 0), f'pie{detras}': (0, .20 * k, 0, 0)}
     q = base['golpe_giros'].astype(float)
     huesos = [str(h) for h in base['huesos']]
     alas = [h for h in huesos if h.startswith(('wing', 'elytron'))]
@@ -197,13 +209,16 @@ def escribe(tipo):
     glb = Glb(ruta)
     cuerpo = Cuerpo(glb)
     base = np.load(os.path.join(BASE, tipo + '.npz'))
-    for hace in (esperar, andar, golpe, habilidad):
-        if hace.__name__ + '_giros' not in base:
+    todas = {h.__name__: h for h in (esperar, andar, golpe, habilidad)}
+    for lado in ('atras', 'izquierda', 'derecha'):
+        todas['golpe_' + lado] = partial(golpe, desde=lado)
+    for nombre, hace in todas.items():
+        if nombre.split('_')[0] + '_giros' not in base:
             continue
         cuerpo.falta = 0.
         giros, cadera, puestas = hace(cuerpo, base, tipo)
-        glb.pon_animacion(hace.__name__, giros, cadera)
-        print(f'{tipo}, {hace.__name__}: {len(cadera) - 1} fotogramas; bajo el suelo {min(cuerpo.suelo(puestas))}; al pie le falta {max(0, cuerpo.falta):.2f}')
+        glb.pon_animacion(nombre, giros, cadera)
+        print(f'{tipo}, {nombre}: {len(cadera) - 1} fotogramas; bajo el suelo {min(cuerpo.suelo(puestas))}; al pie le falta {max(0, cuerpo.falta):.2f}')
     glb.guarda(ruta)
 
 

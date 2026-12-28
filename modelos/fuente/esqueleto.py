@@ -456,7 +456,7 @@ class Cuerpo:
         return X
 
     def anima(self, claves, retraso=None, extra=None, sueltas=SUELTAS):
-        """claves: [(fotograma, pose, ritmo)]. retraso: hueso -> fotogramas que va por detrás. extra: f -> pose que se suma."""
+        """claves: [(fotograma, pose, ritmo)]. retraso: hueso -> fotogramas que va por detrás. extra: f -> giros y pies que se suman."""
         retraso = retraso or {}
         N = claves[-1][0]
         F, ritmos = [c[0] for c in claves], [c[2] for c in claves]
@@ -489,14 +489,15 @@ class Cuerpo:
             for h in self.g.orden:
                 v = unidad(curvas[h](f + (busca(CADENA, h, 0.) - retraso.get(h, 0)) * borde))
                 q[h] = a_cuaternion(a_matriz(v))
-            if extra:
-                for h, e in extra(f).items():
-                    q[h] = a_cuaternion(a_matriz(q[h]) @ (A_GLB @ euler(e) @ A_GLB.T))
+            suma = dict(extra(f)) if extra else {}
+            anda = {l: np.array(suma.pop('pie' + l, (0, 0, 0, 0)), float) for l in 'LR'}
+            for h, e in suma.items():
+                q[h] = a_cuaternion(a_matriz(q[h]) @ (A_GLB @ euler(e) @ A_GLB.T))
             giros.append(q)
             movs.append(mov(f + borde))
-            pies.append({l: paso(l, f) for l in 'LR'})
+            pies.append({l: paso(l, f) + anda[l] for l in 'LR'})
             aires.append({l: min(1., max(0., float(aire[l](f)[0]))) for l in 'LR'})
-        movidos = {h for _, p, _ in claves for h in p} | {h for f in range(N + 1) for h in (extra(f) if extra else {})}
+        movidos = {h for _, p, _ in claves for h in p} | {h for f in range(N + 1) for h in (extra(f) if extra else {})} - {'pieL', 'pieR'}
         return self.termina(giros, movs, pies, aires, movidos, sueltas=sueltas)
 
     def termina(self, giros, movs, pies, aires, movidos=(), bucle=False, sueltas=SUELTAS):
