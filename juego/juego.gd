@@ -7,6 +7,11 @@ const SEGUNDOS_PASO := 1.0 / Combate.PASOS_POR_SEGUNDO
 const OPCIONES := "user://opciones.cfg"
 ## Giro máximo de la cámara al temblar, en radianes.
 const TEMBLOR := 0.006
+## La última muerte se ve a cámara lenta y de cerca, desde que el arma va de camino. Segundos de reloj real.
+const SEGUNDOS_LENTOS := 2.6
+const VELOCIDAD_LENTA := 0.22
+## A dónde mira la cámara.
+const CENTRO := Vector3(0, 0, 0.7)
 const COLOR_CABE := Color(0.55, 0.9, 0.4, 0.4)
 const COLOR_NO_CABE := Color(1.0, 0.3, 0.2, 0.4)
 
@@ -22,6 +27,10 @@ var sonido := Sonido.new()
 var _velocidad := 1
 var _acumulado := 0.0
 var _espera_final := 0.0
+## Dónde ha caído el último y cuánto queda de cámara lenta.
+var _remate := Vector3.ZERO
+var _lento := 0.0
+var _mirando := CENTRO
 var _zoom := 1.0
 var _agotados := false  # ya se ha avisado en este combate
 ## La ficha a la vista es de un escuadrón del tablero: hay que quitarla al pasar a los paneles.
@@ -181,6 +190,7 @@ func _leer_opciones() -> void:
 	interfaz.detallados.set_pressed_no_signal(archivo.get_value("bando", "detallados", true))
 	interfaz.plantas.set_pressed_no_signal(archivo.get_value("grafica", "plantas", true))
 	interfaz.destellos.set_pressed_no_signal(archivo.get_value("grafica", "destellos", true))
+	interfaz.sangre.selected = archivo.get_value("grafica", "sangre", Efectos.Sangre.ROJA)
 	interfaz.volumen_musica.set_value_no_signal(archivo.get_value("sonido", "musica", 60))
 	interfaz.volumen_efectos.set_value_no_signal(archivo.get_value("sonido", "efectos", 80))
 	_pasar_opciones()
@@ -194,6 +204,8 @@ func _pasar_opciones() -> void:
 	vista.barras = interfaz.vida.selected as VistaCombate.Vida
 	pradera.mostrar_plantas(interfaz.plantas.button_pressed)
 	vista.efectos.completos = interfaz.destellos.button_pressed
+	if vista.efectos.sangre != interfaz.sangre.selected:
+		vista.cambiar_sangre(interfaz.sangre.selected as Efectos.Sangre)
 	Sonido.poner_volumen("Musica", interfaz.volumen_musica.value / 100.0)
 	Sonido.poner_volumen("Efectos", interfaz.volumen_efectos.value / 100.0)
 
@@ -211,6 +223,7 @@ func _aplicar_opciones() -> void:
 	archivo.set_value("bando", "detallados", interfaz.detallados.button_pressed)
 	archivo.set_value("grafica", "plantas", interfaz.plantas.button_pressed)
 	archivo.set_value("grafica", "destellos", interfaz.destellos.button_pressed)
+	archivo.set_value("grafica", "sangre", interfaz.sangre.selected)
 	archivo.set_value("sonido", "musica", interfaz.volumen_musica.value)
 	archivo.set_value("sonido", "efectos", interfaz.volumen_efectos.value)
 	archivo.save(OPCIONES)
@@ -275,6 +288,7 @@ func _pelear() -> void:
 	_guardar()
 	_acumulado = 0.0
 	_espera_final = 0.0
+	_lento = 0.0
 	_agotados = false
 	if _velocidad == 0:
 		_velocidad = 1
@@ -294,18 +308,28 @@ func _process(delta: float) -> void:
 	if fase in [Fase.MENU, Fase.PREPARAR]:
 		vista.actualizar(delta, 0.0)
 		return
-	var avance := delta * _velocidad
+	var avance := delta * _velocidad * vista.efectos.ritmo(delta if _velocidad > 0 else 0.0)
+	if _lento > 0.0 and _velocidad > 0:
+		_lento -= delta
+		# Al final vuelve poco a poco a la velocidad normal.
+		avance = delta * lerpf(1.0, VELOCIDAD_LENTA, clampf(_lento * 3.0, 0.0, 1.0))
 	_acumulado += minf(avance, 0.5)
 	while _acumulado >= SEGUNDOS_PASO:
 		_acumulado -= SEGUNDOS_PASO
+		var peleando := vista.combate.ganador == Combate.EN_CURSO
 		vista.combate.avanzar()
+		if peleando and vista.combate.ganador != Combate.EN_CURSO and vista.ultima_baja() != Vector3.INF:
+			_remate = vista.ultima_baja()
+			_lento = SEGUNDOS_LENTOS
+			break
 	vista.actualizar(avance, clampf(_acumulado / SEGUNDOS_PASO, 0.0, 1.0))
 	if fase == Fase.COMBATE and not _agotados and vista.combate.agotados():
 		_agotados = true
 		interfaz.avisar("Agotamiento: la armadura ya no protege y nadie se cura")
 	if fase == Fase.COMBATE and vista.combate.ganador != Combate.EN_CURSO:
-		_espera_final += delta
-		if _espera_final > 1.2:
+		if _lento <= 0.0:
+			_espera_final += delta
+		if _espera_final > 1.0:
 			fase = Fase.RESUMEN
 			var ronda := partida.ronda
 			partida.cerrar_ronda(vista.combate.ganador)
@@ -333,8 +357,13 @@ func _mover_camara(delta: float) -> void:
 	var lejos := _zoom * (1.0 + 0.17 * baja)
 	# En combate se mira desde más arriba: los de delante tapan menos a los de detrás.
 	var destino := (Vector3(0, 19.5, 16.5) if fase == Fase.PREPARAR else Vector3(0, 22.5, 12)) * lejos
+	var mirar := CENTRO
+	if _lento > 0.0:
+		mirar = CENTRO.lerp(_remate, 0.7)
+		destino = destino * 0.62 + mirar - CENTRO
+	_mirando = _mirando.lerp(mirar, minf(1.0, delta * 6.0))
 	camara.position = destino if camara.position == Vector3.ZERO else camara.position.lerp(destino, minf(1.0, delta * 6.0))
-	camara.look_at(Vector3(0, 0, 0.7))
+	camara.look_at(_mirando)
 	if _velocidad > 0:
 		var fuerza := vista.efectos.temblor * vista.efectos.temblor * TEMBLOR
 		camara.rotate_object_local(Vector3.RIGHT, randf_range(-fuerza, fuerza))

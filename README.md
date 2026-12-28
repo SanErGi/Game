@@ -33,7 +33,7 @@ mejora los suyos. Son 12 rondas, en la última saca a su jefe, y tienes 3 vidas.
 - En combate: espacio para pausar; 1, 2 y 4 para la velocidad. La rueda del ratón acerca y aleja.
 - En **Opciones** están los colores de cada bando, **Medir mi PC** y **Hierba y flores**, que quita las plantas de la
   pradera si el ordenador va justo. También el volumen de la **música** y de los **efectos de sonido**, y
-  **Chispas, polvo y temblor**, que quita los efectos visuales de los golpes.
+  **Chispas, polvo y temblor**, que quita los efectos visuales de los golpes, las manchas y la pausa mínima de los golpes fuertes. En **Sangre** se elige roja, verde (la de los insectos de verdad) o ninguna.
 
 Aros sobre los bichos: amarillo, inmovilizado; verde, envenenado; morado, pega menos.
 
@@ -50,11 +50,13 @@ Aros sobre los bichos: amarillo, inmovilizado; verde, envenenado; morado, pega m
 - `vista/`: dibuja lo que calcula `combate/`. El escenario es `pradera.gd` (plantas y piedras) y `suelo.gdshader` (el
   tablero); sus texturas salen de `vista/texturas/generar.py`.
   Los efectos de golpes y habilidades son `efectos.gd` y `efectos.gdshader`.
+  Al morir, los bichos se rompen: `rotura.gd` parte la malla de cualquier modelo por los huesos (lista `CORTES`) y
+  `golpe.gd` averigua con qué, por dónde y hacia dónde le ha dado el último golpe, según el punto por el que pasa el arma en la animación de quien ataca. `pedazos.gd` lleva la física: corta las articulaciones por las que pasa el arma y deja caer lo demás como un cuerpo articulado. Los restos y las manchas se quedan hasta el siguiente combate. Un modelo nuevo no necesita nada especial si nombra los huesos como los demás.
 - `sonido/`: música y efectos. Volúmenes, límites y qué suena en cada ataque se cambian en `datos/efectos.json`. Para
   sustituir un sonido, pon otro `.wav` con el mismo nombre. Origen y licencias, en `sonido/LICENCIAS.md`.
 - `juego/`: la pantalla de juego y la prueba de rendimiento.
 - `modelos/`: los modelos definitivos. Con dejar aquí `<tipo de unidad>.glb`, el juego lo usa (requisitos en `vista/modelos.gd`).
-- `pruebas/`: combate, partida, guardado, sonido e interfaz (`pruebas_*.gd`). Se lanzan sin ventana, por ejemplo `godot --headless --path . --script res://pruebas/pruebas_partida.gd`.
+- `pruebas/`: combate, partida, guardado, sonido, muertes en pedazos e interfaz (`pruebas_*.gd`). Se lanzan sin ventana, por ejemplo `godot --headless --path . --script res://pruebas/pruebas_partida.gd`.
   `simulador.gd` juega partidas solo y dice qué unidades y rondas están descompensadas.
 
 ## Qué falta
