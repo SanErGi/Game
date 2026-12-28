@@ -57,6 +57,11 @@ Aros sobre los bichos: amarillo, inmovilizado; verde, envenenado; morado, pega m
   `golpe.gd` averigua con qué, por dónde y hacia dónde le ha dado el último golpe, según el punto por el que pasa el arma en la animación de quien ataca. `pedazos.gd` lleva la física: corta las articulaciones por las que pasa el arma y deja caer lo demás como un cuerpo articulado. Los restos y las manchas se quedan hasta el siguiente combate. Un modelo nuevo no necesita nada especial si nombra los huesos como los demás.
 - `sonido/`: música y efectos. Volúmenes, límites y qué suena en cada ataque se cambian en `datos/efectos.json`. Para
   sustituir un sonido, pon otro `.wav` con el mismo nombre. Origen y licencias, en `sonido/LICENCIAS.md`.
+- `modelos/fuente/`: los tres ataques de cada criatura, distintos según su cuerpo, salen de `ataques.py`: se cambian allí sus
+  poses y se regeneran con `python3 modelos/fuente/ataques.py mantis` (solo necesita numpy; no toca la malla ni las otras
+  animaciones). Esperar, andar y recibir un golpe salen de `movimientos.py`, que se usa igual. Hasta dónde dobla cada
+  articulación, qué parte del cuerpo arranca antes y cuáles van sueltas está en `articulaciones.py`, y vale para todos. Los de las figuras provisionales están en `vista/animaciones.gd`. `vista/ataques.gd` los alterna en combate, y
+  en `otros_ataques` de `datos/efectos.json` se dice cuáles suenan distinto que el de `ataques`.
 - `juego/`: la pantalla de juego y la prueba de rendimiento.
 - `modelos/`: los modelos definitivos. Con dejar aquí `<tipo de unidad>.glb`, el juego lo usa (requisitos en `vista/modelos.gd`).
 - `pruebas/`: combate, partida, guardado, sonido, muertes en pedazos e interfaz (`pruebas_*.gd`). Se lanzan sin ventana, por ejemplo `godot --headless --path . --script res://pruebas/pruebas_partida.gd`.

@@ -5,6 +5,11 @@
     "escarabajo_rinoceronte": "topetazo", "mantis": "cuchilla",
     "saltamontes": "golpe", "avispa": "picadura", "milpies": "topetazo", "ciempies": "cuchilla"
   },
+  "otros_ataques": {
+    "escorpion": {"atacar": "picadura", "atacar3": "topetazo"}, "ciempies": {"atacar2": "picadura", "atacar3": "topetazo"},
+    "avispa": {"atacar3": "mordisco"}, "libelula": {"atacar2": "golpe"}, "saltamontes": {"atacar3": "cuchilla"},
+    "hormiga_soldado": {"atacar3": "mordisco"}, "hormiga_bala": {"atacar2": "mordisco"}
+  },
   "muertes": {"enjambre": "muerte_chica", "grupo": "muerte_media", "solitario": "muerte_grande"},
   "sonidos": {
     "mordisco": {"volumen": -4, "separacion": 80, "voces": 3},
