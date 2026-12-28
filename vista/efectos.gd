@@ -390,10 +390,9 @@ func _ascuas(sitio: Vector3, color: Color, cuantas: int, radio: float, durante: 
 
 ## Una habilidad de un escuadrón. de: quien la lanza; a: dónde cae; suyos y rivales: sitios de los bichos vivos
 ## de quien la lanza y del escuadrón que la recibe.
-func habilidad(cual: String, de: Vector3, a: Vector3, radio: float, color: Color, suyos: Array[Vector3], rivales: Array[Vector3]) -> void:
+func habilidad(cual: String, de: Vector3, a: Vector3, radio: float, color: Color, suyos: Array[Vector3], rivales: Array[Vector3], llega: float) -> void:
 	var hacia := Vector3(a.x - de.x, 0, a.z - de.z).normalized()
-	var salta := cual in ["marea", "tajo", "pasada", "picado", "tenaza", "estampida"]
-	_onda(a, color, radio, 0.55, SALTO if salta else 0.0)
+	_onda(a, color, radio, 0.55, llega)
 	match cual:
 		"marea":
 			for s in suyos:
@@ -402,45 +401,45 @@ func habilidad(cual: String, de: Vector3, a: Vector3, radio: float, color: Color
 			_chispas(a + ARRIBA * 0.6, SAVIA, 10, 2.8, Vector3.ZERO, SALTO)
 			_destello(a + ARRIBA * 0.7, BLANCO, 0.9, 0.2, SALTO)
 		"furia":
-			_onda(de, FURIA, 1.5, 0.6)
+			_onda(de, FURIA, 1.5, 0.6, llega)
 			for s in suyos:
-				_destello(s + ARRIBA * 0.8, FURIA, 1.0, 0.3)
+				_destello(s + ARRIBA * 0.8, FURIA, 1.0, 0.3, llega)
 				_ascuas(s, FURIA, 26, 0.4, 5.0)
-			_temblar(0.15)
+			_temblar(0.15, llega)
 		"aguijonazo":
-			_destello(a + ARRIBA * 0.8, ORO, 1.6, 0.28)
+			_destello(a + ARRIBA * 0.8, ORO, 1.6, 0.28, llega)
 			for r in 9:
 				var lado := Vector3(cos(r * TAU / 9), 0.25, sin(r * TAU / 9))
-				_poner(Forma.CHISPA, a + ARRIBA * 0.7, ORO, 0.13, 0.32, {"velocidad": lado * 7.0, "freno": 6.0, "hasta": 0.02, "brillo": 0.85})
-			_chispas(a + ARRIBA * 0.8, BLANCO, 8, 3.5)
-			_temblar(0.25)
+				_poner(Forma.CHISPA, a + ARRIBA * 0.7, ORO, 0.13, 0.32, {"velocidad": lado * 7.0, "freno": 6.0, "hasta": 0.02, "brillo": 0.85, "en": llega})
+			_chispas(a + ARRIBA * 0.8, BLANCO, 8, 3.5, Vector3.ZERO, llega)
+			_temblar(0.25, llega)
 		"red":
 			for s in rivales:
 				_poner(Forma.CHISPA, de + ARRIBA, SEDA, 0.09, 0.3, {"velocidad": (s - de) * 3.4, "freno": 0.2, "brillo": 0.5})
-				_poner(Forma.TELA, Vector3(s.x, 0.07 + randf() * 0.02, s.z), SEDA, 0.25, 2.5, {"hasta": 1.15, "angulo": randf() * TAU, "en": 0.22, "opaco": 0.8})
-				_humo(s + ARRIBA * 0.5, SEDA, 3, 0.4, 0.22, 0.5, {"en": 0.22, "opaco": 0.5})
+				_poner(Forma.TELA, Vector3(s.x, 0.07 + randf() * 0.02, s.z), SEDA, 0.25, 2.5, {"hasta": 1.15, "angulo": randf() * TAU, "en": llega, "opaco": 0.8})
+				_humo(s + ARRIBA * 0.5, SEDA, 3, 0.4, 0.22, 0.5, {"en": llega, "opaco": 0.5})
 		"aguijon":
-			_poner(Forma.CHISPA, de + ARRIBA * 1.9, VENENO, 0.16, 0.22, {"velocidad": (a + ARRIBA * 0.6 - de - ARRIBA * 1.9) * 5.0, "freno": 0.3, "brillo": 0.6})
-			_destello(a + ARRIBA * 0.7, VENENO, 1.2, 0.25, 0.18)
-			_esquirlas(a + ARRIBA * 0.7, VENENO, 9, 3.0, 0.1, 0.18)
-			_humo(a + ARRIBA * 0.4, VENENO, 6, 0.4, 0.35, 0.9, {"en": 0.18, "opaco": 0.55})
-			_poner(Forma.MANCHA, Vector3(a.x, 0.05, a.z), VENENO, 0.3, 4.0, {"hasta": 0.8, "en": 0.18, "opaco": 0.5})
+			_poner(Forma.CHISPA, de + ARRIBA * 1.9, VENENO, 0.16, llega, {"velocidad": (a + ARRIBA * 0.6 - de - ARRIBA * 1.9) * 5.0, "freno": 0.3, "brillo": 0.6})
+			_destello(a + ARRIBA * 0.7, VENENO, 1.2, 0.25, llega)
+			_esquirlas(a + ARRIBA * 0.7, VENENO, 9, 3.0, 0.1, llega)
+			_humo(a + ARRIBA * 0.4, VENENO, 6, 0.4, 0.35, 0.9, {"en": llega, "opaco": 0.55})
+			_poner(Forma.MANCHA, Vector3(a.x, 0.05, a.z), VENENO, 0.3, 4.0, {"hasta": 0.8, "en": llega, "opaco": 0.5})
 		"liquido_toxico":
-			_poner(Forma.MANCHA, Vector3(de.x, 0.05, de.z), LODO, 0.4, 4.0, {"hasta": radio * 0.9, "opaco": 0.26, "angulo": randf() * TAU})
-			_humo(de + ARRIBA * 0.3, LODO, 22, radio * 0.85, 0.5, 1.7, {"opaco": 0.26})
-			_esquirlas(de + ARRIBA * 0.6, LODO, 12, 4.0, 0.11)
+			_poner(Forma.MANCHA, Vector3(de.x, 0.05, de.z), LODO, 0.4, 4.0, {"hasta": radio * 0.9, "opaco": 0.26, "en": llega, "angulo": randf() * TAU})
+			_humo(de + ARRIBA * 0.3, LODO, 22, radio * 0.85, 0.5, 1.7, {"opaco": 0.26, "en": llega})
+			_esquirlas(de + ARRIBA * 0.6, LODO, 12, 4.0, 0.11, llega)
 		"chorro_hirviendo":
 			var tramo := de.distance_to(a)
 			for n in 12:
 				var parte := n / 11.0
 				_poner(Forma.HUMO, de.lerp(a, parte) + ARRIBA * (0.7 + sin(parte * PI) * 0.5), FUEGO.lerp(BLANCO, 0.35), 0.18 + parte * 0.25, 0.4, {
-					"velocidad": hacia * tramo * 0.4, "hasta": 0.35 + parte * 0.4, "en": parte * 0.16, "brillo": 0.5, "angulo": randf() * TAU, "opaco": 0.8})
-			_destello(a + ARRIBA * 0.5, FUEGO, 2.0, 0.3, 0.12)
-			_onda(a, FUEGO, radio, 0.6, 0.12)
-			_humo(a + ARRIBA * 0.3, Color("ffa24f"), 11, radio * 0.85, 0.45, 0.8, {"en": 0.12, "opaco": 0.3, "brillo": 0.25})
-			_humo(a + ARRIBA * 0.5, Color("f3ece0"), 8, radio * 0.7, 0.45, 1.5, {"en": 0.35, "opaco": 0.2})
-			_chispas(a + ARRIBA * 0.4, FUEGO, 18, 5.0, Vector3.ZERO, 0.12)
-			_temblar(0.35, 0.12)
+					"velocidad": hacia * tramo * 0.4, "hasta": 0.35 + parte * 0.4, "en": llega * (0.4 + 0.6 * parte), "brillo": 0.5, "angulo": randf() * TAU, "opaco": 0.8})
+			_destello(a + ARRIBA * 0.5, FUEGO, 2.0, 0.3, llega)
+			_onda(a, FUEGO, radio, 0.6, llega)
+			_humo(a + ARRIBA * 0.3, Color("ffa24f"), 11, radio * 0.85, 0.45, 0.8, {"en": llega, "opaco": 0.3, "brillo": 0.25})
+			_humo(a + ARRIBA * 0.5, Color("f3ece0"), 8, radio * 0.7, 0.45, 1.5, {"en": llega + 0.2, "opaco": 0.2})
+			_chispas(a + ARRIBA * 0.4, FUEGO, 18, 5.0, Vector3.ZERO, llega)
+			_temblar(0.35, llega)
 		"embestida", "estampida":
 			var tramo := de.distance_to(a) if cual == "estampida" else 4.5
 			for n in 14:
@@ -477,11 +476,11 @@ func habilidad(cual: String, de: Vector3, a: Vector3, radio: float, color: Color
 		"patada":
 			for s in suyos:
 				_polvareda(s, 0.6, 5)
-				_poner(Forma.TAJO, s + hacia * 0.7 + ARRIBA * 0.7, SAVIA, 1.1, 0.22, {"hasta": 1.3, "angulo": randf_range(-0.4, 0.4), "brillo": 0.6})
+				_poner(Forma.TAJO, s + hacia * 0.7 + ARRIBA * 0.7, SAVIA, 1.1, 0.22, {"en": llega, "hasta": 1.3, "angulo": randf_range(-0.4, 0.4), "brillo": 0.6})
 			for s in rivales:
-				_destello(s + ARRIBA * 0.6, BLANCO, 1.0, 0.18, 0.05)
-				_poner(Forma.HUMO, s + ARRIBA * 0.3, POLVO, 0.3, 0.5, {"velocidad": hacia * 4.0, "freno": 3.0, "hasta": 0.7, "opaco": 0.5, "en": 0.05})
-			_temblar(0.25)
+				_destello(s + ARRIBA * 0.6, BLANCO, 1.0, 0.18, llega)
+				_poner(Forma.HUMO, s + ARRIBA * 0.3, POLVO, 0.3, 0.5, {"velocidad": hacia * 4.0, "freno": 3.0, "hasta": 0.7, "opaco": 0.5, "en": llega})
+			_temblar(0.25, llega)
 		"picado":
 			for s in suyos:
 				for n in 4:
@@ -499,16 +498,15 @@ func habilidad(cual: String, de: Vector3, a: Vector3, radio: float, color: Color
 			_destello(a + ARRIBA * 0.6, BLANCO, 1.8, 0.22, SALTO)
 			_temblar(0.7, SALTO)
 		"blindaje":
-			_onda(de, ORO, 1.4, 0.6)
+			_onda(de, ORO, 1.4, 0.6, llega)
 			_polvareda(de, 1.2, 9)
 			# Un cerco de esquirlas que gira hacia dentro y se cierra.
 			for r in 14:
 				var lado := Vector3(cos(r * TAU / 14), 0, sin(r * TAU / 14))
 				_poner(Forma.ESQUIRLA, de + lado * 1.3 + ARRIBA * randf_range(0.3, 1.8), Color("a8b45a"), 0.17, 0.5, {
 					"velocidad": -lado * 1.6 + lado.cross(ARRIBA) * 2.4, "freno": 1.0, "giro": 8.0, "angulo": randf() * TAU})
-			_destello(de + ARRIBA * 1.1, ORO, 2.0, 0.35, 0.3)
+			_destello(de + ARRIBA * 1.1, ORO, 2.0, 0.35, llega)
 		"mordisco_venenoso":
-			var llega := float(Combate.PASOS_HASTA_MORDER) / Combate.PASOS_POR_SEGUNDO
 			_ascuas(de, VENENO, 8, 0.4, llega)
 			for n in 2:
 				_poner(Forma.TAJO, a + ARRIBA * 0.8, BLANCO if n == 0 else VENENO, 1.3, 0.24, {

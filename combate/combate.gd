@@ -47,9 +47,10 @@ const GOLPE_MINIMO := 33
 
 const PASOS_SALTO := 8
 const PASOS_VENENO := 10  # El veneno hace daño cada medio segundo.
-## El que muerde se para este tiempo y el golpe llega a mitad: lo que dura la animación del ciempiés.
-const PASOS_MORDISCO := 24
-const PASOS_HASTA_MORDER := 10
+## Lo que tarda en verse un golpe normal desde que se da: hasta entonces, no se lanza una habilidad encima.
+const PASOS_DE_GOLPE := 8
+## Si el rival cae mientras dura el gesto, lo recibe otro que esté a esta distancia.
+const AL_ALCANCE := 2500
 ## Sinergia de miriápodos: tanto por ciento de su vida que recuperan cada segundo.
 const REGENERACION := 3
 
@@ -87,6 +88,8 @@ var escudo := PackedInt64Array()
 var armadura := PackedInt64Array()
 var objetivo := PackedInt32Array()
 var paso_ataque := PackedInt32Array()
+## Último paso en que tomó parte en la habilidad de su escuadrón.
+var paso_habilidad := PackedInt32Array()
 var paso_muerte := PackedInt32Array()
 var paso_herida := PackedInt32Array()
 ## Hasta qué paso dura cada estado; un vector por valor de Estado.
@@ -141,8 +144,10 @@ var _estados_nuevos: Array[PackedInt32Array] = []
 var _venenos_nuevos: Array[PackedInt64Array] = []
 var _saltos_nuevos: Array[PackedInt64Array] = []
 var _empujones_nuevos: Array[PackedInt64Array] = []
-## Golpes que llegan más tarde, al aterrizar un salto: [paso, autor, objetivo, daño, radio].
-var _aplazados: Array[PackedInt64Array] = []
+## Lo que hará una habilidad cuando llegue el gesto o termine el salto: "paso", "autor", "o" (a quién) y sus efectos.
+var _aplazados: Array[Dictionary] = []
+## Hasta cuándo está cada bicho con el gesto de su habilidad. Mientras, no da golpes normales.
+var _ocupado_hasta := PackedInt32Array()
 ## Charcos de ácido de las hormigas caídas en el paso anterior: [bicho, daño].
 ## Cuántos tienen a cada bicho como objetivo, al empezar el paso.
 var _atacantes := PackedInt32Array()
@@ -233,6 +238,8 @@ func _desplegar(lado: int, tipo: String, columna: int, fila: int, nivel: int, se
 		escudo.append(escudo_bicho)
 		objetivo.append(-1)
 		paso_ataque.append(-1000)
+		paso_habilidad.append(-1000)
+		_ocupado_hasta.append(-1)
 		paso_muerte.append(-1)
 		paso_herida.append(-1000)
 		for estado in estados:
@@ -379,6 +386,8 @@ func _mover_y_atacar() -> void:
 	for i in cantidad:
 		if vida[i] <= 0:
 			continue
+		if paso <= _ocupado_hasta[i] and tiene(i, Estado.ATURDIR):
+			_ocupado_hasta[i] += 1  # Se queda a medio gesto.
 		if paso <= salto_hasta[i]:
 			x_nueva[i] = clampi(x[i] + _salto_x[i], radio[i] - LIMITE_X, LIMITE_X - radio[i])
 			y_nueva[i] = clampi(y[i] + _salto_y[i], radio[i] - LIMITE_Y, LIMITE_Y - radio[i])
@@ -404,7 +413,7 @@ func _mover_y_atacar() -> void:
 			var avance := mini(velocidad, hueco)
 			mx = dx * avance / distancia
 			my = dy * avance / distancia
-		elif paso >= _listo_en[i] and not tiene(i, Estado.ATURDIR) and not (i == jefe and cambiando()):
+		elif paso >= _listo_en[i] and paso > _ocupado_hasta[i] and not tiene(i, Estado.ATURDIR) and not (i == jefe and cambiando()):
 			_atacar(i, o)
 
 		var avance_x := mx
@@ -540,17 +549,60 @@ func _repartir_dano(o: int, quitado: int) -> void:
 
 
 func _golpes_aplazados() -> void:
-	var siguen: Array[PackedInt64Array] = []
+	var siguen: Array[Dictionary] = []
 	for g in _aplazados:
-		if g[0] > paso:
+		var autor: int = g.autor
+		if vida[autor] <= 0:
+			continue
+		# Inmovilizado, el gesto se le queda a medias; en el aire, cae igual.
+		if tiene(autor, Estado.ATURDIR) and paso > salto_hasta[autor]:
+			g.paso += 1
+		if g.paso > paso:
 			siguen.append(g)
-		elif vida[g[2]] > 0:
-			_golpear(g[1], g[2], g[3], g[4])
+		else:
+			_cumplir(g)
 	_aplazados = siguen
 	for a in _acidos:
 		_golpear_zona(a[0], x[a[0]], y[a[0]], a[1], 1200, -1)
 		_evento("acido", escuadron[a[0]], x[a[0]], y[a[0]], 1200)
 	_acidos.clear()
+
+
+func _cumplir(g: Dictionary) -> void:
+	var autor: int = g.autor
+	match g.get("que", ""):
+		"furia":
+			_poner_estado(Estado.ACELERAR, autor, g.pasos)
+			return
+		"blindaje":
+			escudo[autor] += g.escudo
+			return
+		"red":
+			for j: int in miembros(escuadrones[g.red]):
+				if vida[j] > 0:
+					_poner_estado(Estado.ATURDIR, j, g.pasos)
+			return
+		"liquido_toxico":
+			for j in cantidad:
+				if vida[j] > 0 and bando[j] != bando[autor] and _dentro(j, x[autor], y[autor], g.zona):
+					_poner_estado(Estado.DEBILITAR, j, g.pasos)
+			return
+		"chorro_hirviendo":
+			_golpear_zona(autor, g.x, g.y, g.dano, g.zona, -1)
+			return
+	var o: int = g.o
+	if vida[o] <= 0:
+		o = objetivo[autor]
+		if not g.has("de_cerca") or o < 0 or vida[o] <= 0 or _distancia(autor, o) >= AL_ALCANCE:
+			return
+	if g.dano > 0:
+		_golpear(autor, o, g.dano, g.zona)
+	if g.has("aturdir"):
+		_poner_estado(Estado.ATURDIR, o, g.aturdir)
+	if g.has("veneno"):
+		_envenenar(autor, o, g.veneno, g.pasos, g.get("salta", false))
+	if g.has("lejos"):
+		_lanzar_por_los_aires(o, g.get("x", x[autor]), g.get("y", y[autor]), g.lejos)
 
 
 func _aplicar_golpes() -> void:
@@ -769,12 +821,22 @@ func _lanzar_habilidades() -> void:
 		_cargar(e, "tiempo", 1)
 		if escuadrones[e].carga < _habilidades[escuadrones[e].habilidad].cuanto:
 			continue
-		if _capaces(e).size() > 0 and not (_es_jefe(escuadrones[e]) and cambiando()):
+		if _capaces(e).size() > 0 and not (_es_jefe(escuadrones[e]) and cambiando()) and _han_acabado(e):
 			listos.append(e)
 	for e in listos:
 		if _lanzar(e, _capaces(e)):
 			escuadrones[e].carga = 0
 			escuadrones[e].cargas += 1
+
+
+## Si alguno tiene un golpe normal a medias, el escuadrón espera a que lo termine y nadie empieza otro.
+func _han_acabado(e: int) -> bool:
+	var suyos := miembros(escuadrones[e])
+	if suyos.all(func(i: int) -> bool: return vida[i] <= 0 or paso - paso_ataque[i] >= PASOS_DE_GOLPE):
+		return true
+	for i: int in suyos:
+		_ocupado_hasta[i] = maxi(_ocupado_hasta[i], paso + 1)
+	return false
 
 
 ## Miembros vivos que pueden lanzar: ni inmovilizados ni en el aire.
@@ -799,6 +861,8 @@ func _lanzar(e: int, capaces: Array[int]) -> bool:
 	var zona: int = datos.radio
 	var ex := x[o]
 	var ey := y[o]
+	var gesto: int = datos.gesto
+	var lanzan := capaces
 	match escuadrones[e].habilidad:
 		"marea":
 			for n in capaces.size():
@@ -810,38 +874,34 @@ func _lanzar(e: int, capaces: Array[int]) -> bool:
 				var cerca := radio[i] + radio[o] + 150
 				if d > cerca:
 					_saltar_a(i, ex + dx * cerca / d, ey + dy * cerca / d)
-				_aplazar(i, o, _dano[i] * datos.dano / 100, 0)
+				_aplazar(gesto, i, o, {"dano": _dano[i] * datos.dano / 100})
 			_poner_estado(Estado.ATURDIR, o, pasos)
 			zona = 700
 		"furia":
 			# La excepción: crece con las bajas, así que no se le resta fuerza.
 			for i in capaces:
-				_poner_estado(Estado.ACELERAR, i, datos.pasos)
+				_aplazar(gesto, i, o, {"que": "furia", "pasos": datos.pasos})
 			ex = x[lider]
 			ey = y[lider]
 			zona = 900
 		"aguijonazo":
-			for i in capaces:
-				if objetivo[i] >= 0 and vida[objetivo[i]] > 0 and _distancia(i, objetivo[i]) < 2500:
-					_golpear(i, objetivo[i], _dano[i] * datos.dano / 100, 0)
-					_poner_estado(Estado.ATURDIR, objetivo[i], datos.pasos)
+			lanzan = _con_rival_cerca(capaces)
+			for i in lanzan:
+				_aplazar(gesto, i, objetivo[i], {"de_cerca": true, "dano": _dano[i] * datos.dano / 100, "aturdir": datos.pasos})
 			zona = 700
 		"red":
-			for j: int in miembros(escuadrones[escuadron[o]]):
-				if vida[j] > 0:
-					_poner_estado(Estado.ATURDIR, j, pasos)
+			_aplazar(gesto, lider, o, {"que": "red", "red": escuadron[o], "pasos": pasos})
 			zona = 1300
 		"aguijon":
-			_envenenar(lider, o, _dano[lider] * datos.dano / 100, datos.pasos, true)
+			_aplazar(gesto, lider, o, {"de_cerca": true, "veneno": _dano[lider] * datos.dano / 100, "pasos": datos.pasos, "salta": true})
 			zona = 600
 		"liquido_toxico":
 			ex = x[lider]
 			ey = y[lider]
-			for j in cantidad:
-				if vida[j] > 0 and bando[j] != bando[lider] and _dentro(j, ex, ey, zona):
-					_poner_estado(Estado.DEBILITAR, j, pasos)
+			_aplazar(gesto, lider, o, {"que": "liquido_toxico", "zona": zona, "pasos": pasos})
 		"chorro_hirviendo":
-			_golpear_zona(lider, ex, ey, _dano[lider] * datos.dano * fuerza / 10000, zona, -1)
+			_aplazar(gesto, lider, o, {"que": "chorro_hirviendo", "x": ex, "y": ey, "zona": zona,
+				"dano": _dano[lider] * datos.dano * fuerza / 10000})
 		"embestida":
 			_embestir(lider, o, datos)
 		"tajo":
@@ -851,7 +911,7 @@ func _lanzar(e: int, capaces: Array[int]) -> bool:
 			ex = x[o]
 			ey = y[o]
 			_saltar_junto_a(lider, o)
-			_aplazar(lider, o, _dano[lider] * datos.dano / 100, 0)
+			_aplazar(gesto, lider, o, {"dano": _dano[lider] * datos.dano / 100})
 			zona = 700
 		"pasada":
 			# Los de atrás: los más alejados del centro, hacia su lado del tablero.
@@ -863,13 +923,11 @@ func _lanzar(e: int, capaces: Array[int]) -> bool:
 			for n in capaces.size():
 				var i := capaces[n]
 				_saltar_junto_a(i, o, (n * 2 - capaces.size() + 1) * 450)
-				_aplazar(i, o, _dano[i] * datos.dano / 100, zona)
+				_aplazar(gesto, i, o, {"dano": _dano[i] * datos.dano / 100, "zona": zona})
 		"patada":
-			for i in capaces:
-				var rival := objetivo[i]
-				if rival >= 0 and vida[rival] > 0 and _distancia(i, rival) < 2500:
-					_golpear(i, rival, _dano[i] * datos.dano / 100, 0)
-					_lanzar_por_los_aires(rival, x[i], y[i], 1800)
+			lanzan = _con_rival_cerca(capaces)
+			for i in lanzan:
+				_aplazar(gesto, i, objetivo[i], {"de_cerca": true, "dano": _dano[i] * datos.dano / 100, "lejos": 1800})
 			zona = 900
 		"picado":
 			var elegidos := {}
@@ -877,12 +935,12 @@ func _lanzar(e: int, capaces: Array[int]) -> bool:
 				var rival := _rival_sin_elegir(i, elegidos)
 				elegidos[rival] = true
 				_saltar_junto_a(i, rival)
-				_aplazar(i, rival, _dano[i] * datos.dano / 100, 0)
-				_envenenar(i, rival, maxi(1, _dano[i] * datos.veneno / 100), datos.pasos, false)
+				_aplazar(gesto, i, rival, {"dano": _dano[i] * datos.dano / 100,
+					"veneno": maxi(1, _dano[i] * datos.veneno / 100), "pasos": datos.pasos})
 			zona = 700
 		"blindaje":
 			for i in capaces:
-				escudo[i] += vida_maxima[i] * datos.dano / 100
+				_aplazar(gesto, i, o, {"que": "blindaje", "escudo": vida_maxima[i] * datos.dano / 100})
 			ex = x[lider]
 			ey = y[lider]
 			zona = 900
@@ -899,8 +957,7 @@ func _lanzar(e: int, capaces: Array[int]) -> bool:
 				ey = y[blanco]
 				_empujones_nuevos.append(PackedInt64Array([o, (ex - x[o]) / PASOS_SALTO, (ey - y[o]) / PASOS_SALTO]))
 			_poner_estado(Estado.ATURDIR, o, datos.pasos)
-			_aplazar(lider, o, _dano[lider] * datos.dano / 100, zona)
-			_listo_en[lider] = maxi(_listo_en[lider], paso + 16)
+			_aplazar(gesto, lider, o, {"dano": _dano[lider] * datos.dano / 100, "zona": zona})
 		"estampida":
 			# Hacia el más lejano, para que cruce el tablero.
 			for j in cantidad:
@@ -911,11 +968,15 @@ func _lanzar(e: int, capaces: Array[int]) -> bool:
 			ey = fin.y
 		"mordisco_venenoso":
 			for i in capaces:
-				_listo_en[i] = maxi(_listo_en[i], paso + PASOS_MORDISCO)
 				if objetivo[i] >= 0 and vida[objetivo[i]] > 0:
-					_aplazar(i, objetivo[i], _dano[i] * datos.dano / 100, 0, PASOS_HASTA_MORDER)
-					_envenenar(i, objetivo[i], maxi(1, _dano[i] * datos.veneno / 100), datos.pasos, false)
+					_aplazar(gesto, i, objetivo[i], {"de_cerca": true, "dano": _dano[i] * datos.dano / 100,
+						"veneno": maxi(1, _dano[i] * datos.veneno / 100), "pasos": datos.pasos})
 			zona = 700
+	if lanzan.is_empty():
+		return false
+	for i in lanzan:
+		paso_habilidad[i] = paso
+		_ocupado_hasta[i] = paso + datos.ocupa
 	_evento("habilidad", e, ex, ey, zona)
 	return true
 
@@ -932,8 +993,15 @@ func _rival_sin_elegir(i: int, elegidos: Dictionary) -> int:
 	return mejor
 
 
-func _aplazar(autor: int, o: int, dano: int, zona: int, pasos := PASOS_SALTO) -> void:
-	_aplazados.append(PackedInt64Array([paso + pasos, autor, o, dano, zona]))
+func _con_rival_cerca(quienes: Array[int]) -> Array[int]:
+	return quienes.filter(func(i: int) -> bool:
+		return objetivo[i] >= 0 and vida[objetivo[i]] > 0 and _distancia(i, objetivo[i]) < AL_ALCANCE)
+
+
+func _aplazar(pasos: int, autor: int, o: int, efectos: Dictionary) -> void:
+	var g := {"paso": paso + pasos, "autor": autor, "o": o, "dano": 0, "zona": 0}
+	g.merge(efectos, true)
+	_aplazados.append(g)
 
 
 ## a_un_lado: para que los que saltan sobre el mismo no caigan en el mismo punto.
@@ -960,9 +1028,9 @@ func _embestir(i: int, o: int, datos: Dictionary) -> Vector2i:
 		var adelante := (jx * dx + jy * dy) / d
 		var a_un_lado := absi(jx * dy - jy * dx) / d
 		if adelante > 0 and adelante < lejos + radio[i] and a_un_lado < datos.radio + radio[j]:
-			_anotar_golpe(i, j, _dano[i] * datos.dano / 100)
-			_poner_estado(Estado.ATURDIR, j, datos.pasos)
-			_lanzar_por_los_aires(j, x[i], y[i], 1500)
+			# A cada uno, cuando llega hasta él.
+			var tarda := clampi((adelante - radio[i] - radio[j]) * PASOS_SALTO / lejos + 1, 1, PASOS_SALTO)
+			_aplazar(tarda, i, j, {"dano": _dano[i] * datos.dano / 100, "aturdir": datos.pasos, "x": x[i], "y": y[i], "lejos": 1500})
 	var fin := Vector2i(x[i] + dx * lejos / d, y[i] + dy * lejos / d)
 	_saltar_a(i, fin.x, fin.y)
 	var tope := Vector2i(LIMITE_X - radio[i], LIMITE_Y - radio[i])
@@ -1042,7 +1110,7 @@ func vida_escuadron(e: int) -> int:
 
 ## Resumen del estado: si dos combates dan la misma huella en cada paso, son idénticos.
 func huella() -> int:
-	return hash([paso, x, y, vida, escudo, objetivo, estados, veneno_hasta, salto_hasta, _listo_en, _aplazados, _acidos, _azar, _cambio_hasta])
+	return hash([paso, x, y, vida, escudo, objetivo, estados, veneno_hasta, salto_hasta, _listo_en, _ocupado_hasta, _aplazados, _acidos, _azar, _cambio_hasta])
 
 
 ## Generador congruencial (constantes de "minimal standard"): idéntico en cualquier versión de Godot.

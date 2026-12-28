@@ -116,7 +116,7 @@ const ATAQUES := {
 	],
 }
 
-## La de cada habilidad. El efecto empieza al momento, así que el gesto llega en los fotogramas 6 a 8.
+## La de cada habilidad. El gesto llega en los fotogramas 6 a 8, y el efecto con él: es el "gesto" de datos/habilidades.json.
 const HABILIDADES := {
 	# Líquido tóxico: se encoge sobre el vientre, revienta hacia fuera y se sacude para salpicar a todos.
 	"mariquita": [

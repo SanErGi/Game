@@ -46,6 +46,8 @@ Aros sobre los bichos: amarillo, inmovilizado; verde, envenenado; morado, pega m
 
 - `datos/`: unidades, habilidades, sinergias, mejoras, rivales y reglas de la partida. Los números se cambian aquí. Distancias en milímetros,
   tiempos en pasos de 1/20 s. Para pasar una habilidad de una unidad a otra, cambia `"habilidad"` en `unidades.json`.
+  En `habilidades.json`, `"gesto"` es cuándo llega el efecto (el momento de la animación en que se ve el golpe) y `"ocupa"`, cuánto
+  tarda en poder dar otro golpe normal.
 - `datos/jefes.json`: los jefes grandes. Mismos campos que una unidad y, en `segunda`, lo que cambia a media vida. Para que un rival
   lo use, pon su clave como `tipo` del jefe en `rivales.json`.
 - `combate/`: las reglas del combate. No sabe nada de gráficos y la misma semilla da siempre el mismo combate.

@@ -6,7 +6,7 @@ Se escriben igual que los ataques (ver ataques.py y esqueleto.py). La del ciempi
 El combate dice cuándo pega cada una (combate.gd), y la postura del impacto tiene que caer ahí:
   las que saltan (marea, tajo, pasada, picado) y la carrera de la embestida, en el fotograma 12; el juego ya mueve al
   bicho hasta su sitio y lo levanta del suelo, así que aquí van solo las posturas del cuerpo.
-  las demás hacen efecto al momento: el gesto llega en los fotogramas 5 a 7.
+  las demás hacen efecto con el gesto, en los fotogramas 5 a 9 ("gesto" en datos/habilidades.json).
 Las del titán van en el modelo que le presta el rinoceronte, con el nombre de su habilidad.
 """
 import math
