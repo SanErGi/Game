@@ -39,24 +39,51 @@ class Arma:
 
 
 const MUESTRAS := 30
+## En los ataques de varios golpes seguidos cuentan los primeros: el daño ya está hecho.
+const TOPE := 0.4
+## Hueso con el que pegan los que mueven más deprisa otra parte del cuerpo que su arma.
+const ARMAS := {
+	"escorpion": {"atacar": "aguijon", "atacar3": "tail09"},
+	"avispa": {"atacar": "ab4", "atacar2": "ab4", "atacar3": "head"},
+	"ciempies": {"atacar2": "head", "atacar3": "tail09"},
+	"libelula": {"atacar2": "abdomen5"},
+	"hormiga_obrera": {"atacar3": "gaster"},
+	"mariquita": {"atacar": "pecho", "atacar2": "cabeza"},
+	"hormiga_soldado": {"atacar3": "cabeza"},
+	"hormiga_bala": {"atacar": "abdomen2", "atacar2": "cabeza", "atacar3": "abdomen2"},
+}
 static var _armas := {}
 
 
 ## El arma es la parte del cuerpo que más deprisa avanza hacia delante al atacar: la cuchilla, la pinza, el cuerno, la
-## pata del saltamontes o el aguijón de la avispa. Así vale también para los modelos nuevos sin apuntar nada.
-static func arma_de(tipo: String, figura: Node3D, animador: AnimationPlayer, esqueleto: Skeleton3D, rotura: Rotura) -> Arma:
+## pata del saltamontes. Así vale también para los modelos nuevos sin apuntar nada. Las excepciones, en ARMAS.
+static func medir(tipo: String, figura: Node3D, animador: AnimationPlayer, esqueleto: Skeleton3D, rotura: Rotura) -> void:
 	if _armas.has(tipo):
-		return _armas[tipo]
+		return
+	_armas[tipo] = {}
+	for ataque in Ataques.NOMBRES:
+		if animador.has_animation(ataque):
+			_armas[tipo][ataque] = _medir(ataque, ARMAS.get(tipo, {}).get(ataque, ""), figura, animador, esqueleto, rotura)
+
+
+## Hay que haberlo medido antes.
+static func arma_de(tipo: String, ataque := "atacar") -> Arma:
+	return _armas[tipo][ataque]
+
+
+static func _medir(ataque: String, hueso_del_arma: String, figura: Node3D, animador: AnimationPlayer, esqueleto: Skeleton3D, rotura: Rotura) -> Arma:
 	var arma := Arma.new()
-	_armas[tipo] = arma
 	var a_figura := figura.global_transform.affine_inverse() * esqueleto.global_transform
-	var largo := animador.get_animation("atacar").length
+	var largo := animador.get_animation(ataque).length
 	var paso := largo / MUESTRAS
+	var solo := rotura.trozo_de[esqueleto.find_bone(hueso_del_arma)] if hueso_del_arma != "" else -1
 	var antes := PackedVector3Array()
 	antes.resize(rotura.trozos.size())
 	var mejor := 0.0
-	animador.play("atacar")
+	animador.play(ataque)
 	for m in MUESTRAS:
+		if m * paso > TOPE:
+			break
 		animador.seek(m * paso, true)
 		for n in rotura.trozos.size():
 			var trozo := rotura.trozos[n]
@@ -65,7 +92,7 @@ static func arma_de(tipo: String, figura: Node3D, animador: AnimationPlayer, esq
 			var punta := hueso * (centro + Vector3(0, trozo.caja.size.y * 0.5 * signf(centro.y), 0))
 			var v := (punta - antes[n]) / paso
 			var valor := v.length() * maxf(0.0, -punta.z) * (0.0 if v.z > 0.0 else 1.0)
-			if m > 0 and not trozo.es_ala and valor > mejor:
+			if m > 0 and not trozo.es_ala and valor > mejor and (solo < 0 or solo == n):
 				mejor = valor
 				arma.cuando = m * paso
 				arma.sitio = punta
