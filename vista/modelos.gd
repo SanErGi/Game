@@ -3,7 +3,7 @@ extends RefCounted
 ## Carga los modelos definitivos. Basta con dejar en /modelos un archivo <tipo de unidad>.glb:
 ## unas 2 unidades de alto, pies en 0, mirando a +Z y con las animaciones esperar, andar, atacar (y, si los tiene, atacar2 y atacar3),
 ## golpe y morir. Si trae golpe_atras, golpe_izquierda y golpe_derecha, se usan según por dónde le den, y habilidad, o una con el
-## nombre de su habilidad, al lanzarla. Los tipos sin archivo siguen usando la figura provisional.
+## nombre de su habilidad, al lanzarla. Si trae gesto y victoria, las hace mientras espera y al ganar. Los tipos sin archivo siguen usando la figura provisional.
 
 const ALTO_DE_TRABAJO := 2.0
 ## Unidades por segundo que recorre "andar" a velocidad 1, para que los pies no patinen.

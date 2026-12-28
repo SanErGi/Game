@@ -80,7 +80,7 @@ Aros sobre los bichos: amarillo, inmovilizado; verde, envenenado; morado, pega m
 - `modelos/fuente/`: los tres ataques de cada criatura, distintos según su cuerpo, salen de `ataques.py`: se cambian allí sus
   poses y se regeneran con `python3 modelos/fuente/ataques.py mantis` (solo necesita numpy; no toca la malla ni las otras
   animaciones). Esperar, andar y recibir un golpe (cuatro: de frente, por la espalda y por cada lado) salen de `movimientos.py`,
-  y la animación de cada habilidad, de `habilidades.py`; se usan igual. Hasta dónde dobla cada articulación, qué parte del
+  y la animación de cada habilidad, de `habilidades.py`; los gestos mientras espera y la celebración, de `gestos.py`. Todos se usan igual. Hasta dónde dobla cada articulación, qué parte del
   cuerpo arranca antes y cuáles van sueltas está en `articulaciones.py`, y vale para todos. Los de las figuras provisionales
   están en `vista/animaciones.gd`. `vista/ataques.gd` alterna los ataques en combate, y en `otros_ataques` de
   `datos/efectos.json` se dice cuáles suenan distinto que el de `ataques`. El hilo de la araña es `vista/hilos.gd`.

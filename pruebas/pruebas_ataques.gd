@@ -53,6 +53,7 @@ func _probar() -> void:
 	_direcciones(unidades)
 	_sin_golpes_perdidos()
 	_embestidas()
+	_descanso()
 	_en_combate(unidades)
 	print("TODO BIEN" if _fallos == 0 else "%d FALLOS" % _fallos)
 	quit(1 if _fallos else 0)
@@ -77,14 +78,14 @@ func _bucles(tipo: String, animaciones: Variant) -> void:
 func _reacciones_y_habilidad(tipo: String, animaciones: Variant, ataque: Animation, habilidad: String) -> void:
 	var suya := habilidad if animaciones.has_animation(habilidad) else "habilidad"
 	var golpes := {}
-	for nombre: String in VistaCombate.REACCIONES + ([suya] as Array[String]):
+	for nombre: String in VistaCombate.REACCIONES + ([suya, "gesto", "victoria"] as Array[String]):
 		if not animaciones.has_animation(nombre):
 			_comprobar(false, "%s: no tiene %s" % [tipo, nombre])
 			continue
 		var a: Animation = animaciones.get_animation(nombre)
 		_comprobar(_separacion(a, 0.0, a, a.length) < TIRON, "%s, %s: no termina en la postura en que empieza" % [tipo, nombre])
 		_comprobar(ataque == null or _separacion(a, 0.0, ataque, 0.0) < TIRON * 2.0, "%s, %s: no empieza en la guardia" % [tipo, nombre])
-		if nombre == suya:
+		if nombre not in VistaCombate.REACCIONES:
 			continue
 		for otro: String in golpes:
 			_comprobar(_separacion(a, 0.1, golpes[otro], 0.1) > REACCION_DISTINTA, "%s: %s y %s son iguales" % [tipo, nombre, otro])
@@ -104,7 +105,7 @@ func _bisagras(tipo: String, modelo: Node) -> void:
 			var arriba := esqueleto.get_bone_rest(hueso).origin
 			var abajo := esqueleto.get_bone_rest(punta).origin.normalized()
 			var eje := arriba.cross(_giro_de(animador, "atacar", hueso, esqueleto, 0.0) * abajo).normalized()
-			for nombre: String in ["andar"] + VistaCombate.REACCIONES + VistaCombate.HABILIDADES + Ataques.NOMBRES:
+			for nombre: String in ["andar"] + VistaCombate.REACCIONES + VistaCombate.HABILIDADES + ["gesto", "victoria"] + Ataques.NOMBRES:
 				if not animador.has_animation(nombre):
 					continue  # Solo el del titán trae "tenaza".
 				var peor := 0.0
@@ -213,6 +214,43 @@ func _embestidas() -> void:
 				peor = maxf(peor, absf(angle_difference(vista._rumbo[0], atan2(-va.x, -va.y))))
 		_comprobar(pasos > 0 and peor < deg_to_rad(25.0), "%s: embiste girado %d grados (%d pasos vistos)" % [tipo, rad_to_deg(peor), pasos])
 		vista.free()
+
+
+## Antes de empezar, todos hacen su gesto; al acabar, celebran los que quedan del bando que gana y nadie más.
+func _descanso() -> void:
+	var unidades := DatosJuego.unidades_y_jefes()
+	for tipo: String in unidades:
+		var vista := VistaCombate.new()
+		vista.unidades = unidades
+		root.add_child(vista)
+		var combate := Combate.new(unidades, [[tipo, 3, 0]], [["mariquita", 3, 0]], 1)
+		vista.preparar(combate, true)
+		_comprobar(_hacen(vista, "gesto", 22.0) == combate.cantidad, "%s: alguien no hace su gesto mientras espera" % tipo)
+		combate.avanzar()
+		vista.actualizar(0.05, 1.0)
+		_comprobar(_hacen(vista, "gesto", 0.05) == 0, "%s: sigue con el gesto al empezar el combate" % tipo)
+		for i in combate.cantidad:
+			if combate.bando[i] == Combate.ROJO:
+				combate.vida[i] = 0
+				combate.paso_muerte[i] = combate.paso
+		combate.vivos[Combate.ROJO] = 0
+		combate.estados[Combate.Estado.ATURDIR][0] = combate.paso + 100
+		combate.avanzar()
+		_comprobar(combate.ganador == Combate.AZUL, "%s: el combate acaba" % tipo)
+		_comprobar(_hacen(vista, "victoria", 3.0) == combate.vivos[Combate.AZUL], "%s: no celebran todos los que ganan, y solo ellos" % tipo)
+		_comprobar(vista._animadores[0].speed_scale == 1.0, "%s: un inmovilizado se queda quieto al ganar" % tipo)
+		vista.free()
+
+
+## Cuántos bichos hacen esa animación en algún momento de los próximos segundos.
+func _hacen(vista: VistaCombate, cual: String, segundos: float) -> int:
+	var quienes := {}
+	for k in ceili(segundos / 0.05):
+		vista.actualizar(0.05, 1.0)
+		for i in vista._animadores.size():
+			if vista.combate.vida[i] > 0 and vista._animadores[i].current_animation == cual:
+				quienes[i] = true
+	return quienes.size()
 
 
 ## En combates de verdad: cada cual hace la animación de su habilidad, salen golpes de todos los lados y la araña tira hilos.
