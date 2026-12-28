@@ -1,6 +1,7 @@
 class_name Animaciones
 extends RefCounted
-## Movimientos de las figuras provisionales: los mismos para esperar, andar y recibir golpes, y tres ataques propios para cada cuerpo.
+## Movimientos de las figuras provisionales: los mismos para esperar, andar y recibir golpes, y tres ataques y una
+## habilidad propios para cada cuerpo.
 ##
 ## Los de los modelos definitivos van dentro de su .glb y salen de modelos/fuente/. Aquí se aplican las mismas reglas: codos
 ## y rodillas doblan en un solo plano, el impulso sale de la cadera y acaba en la mano, y los pies pisan donde deben.
@@ -18,10 +19,22 @@ const GOLPE := [
 	[7, "suave", {"baja": 0.07, "avanza": -0.09, "pasos": 0.1, "cadera": Vector3(-3, -3, 0), "pecho": Vector3(-9, -4, 0), "cuello": Vector3(12, 0, 0), "brazo_x": Vector3(-14, 0, 8), "antebrazo_x": Vector3(8, 0, 0), "abdomen": Vector3(9, 0, 0)}],
 	[14, "suave", {}],
 ]
+## Por la espalda: el pecho se va hacia delante, la cabeza se queda atrás y un pie se adelanta.
+const GOLPE_ATRAS := [
+	[3, "golpe", {"baja": 0.03, "avanza": 0.07, "cadera": Vector3(-8, 6, 0), "pecho": Vector3(-26, 8, 0), "cuello": Vector3(24, 0, 0), "brazo_x": Vector3(-30, 0, 16), "antebrazo_x": Vector3(14, 0, 0), "abdomen": Vector3(16, 0, 0)}],
+	[7, "suave", {"baja": 0.08, "avanza": 0.1, "pasos": 0.14, "cadera": Vector3(-3, 3, 0), "pecho": Vector3(8, 3, 0), "cuello": Vector3(-14, 0, 0), "brazo_x": Vector3(20, 0, 10), "antebrazo_x": Vector3(12, 0, 0), "abdomen": Vector3(-10, 0, 0)}],
+	[14, "suave", {}],
+]
+## Por la izquierda: el cuerpo se dobla hacia la derecha, los brazos se abren y el pie de ese lado lo sujeta. Por la derecha, lo mismo reflejado.
+const GOLPE_IZQUIERDA := [
+	[3, "golpe", {"baja": 0.03, "lado": 0.06, "cadera": Vector3(0, 6, -9), "pecho": Vector3(-5, 12, -24), "cuello": Vector3(0, -8, 24), "brazo_i": Vector3(10, 0, -34), "brazo_d": Vector3(14, 0, 8), "antebrazo_x": Vector3(20, 0, 0), "abdomen": Vector3(0, 0, 12)}],
+	[7, "suave", {"baja": 0.07, "lado": 0.08, "abre": 10, "cadera": Vector3(0, 3, 4), "pecho": Vector3(-4, 4, 10), "cuello": Vector3(0, -3, -14), "brazo_i": Vector3(4, 0, -8), "brazo_d": Vector3(8, 0, 38), "antebrazo_x": Vector3(12, 0, 0), "abdomen": Vector3(0, 0, -8)}],
+	[14, "suave", {}],
+]
 
 ## Los de cada figura, en el orden de Ataques.NOMBRES. Cada uno es una lista de [fotograma, ritmo, pose]. Una pose dice lo que cambia respecto al reposo, en grados:
 ## +x echa hacia atrás lo que está arriba y levanta hacia delante lo que cuelga. "_x" es lo mismo a los dos lados, reflejado.
-## "baja" y "avanza": metros que se mueve la cadera. "pasos": metros que se separan los pies, el izquierdo hacia delante.
+## "baja", "avanza" y "lado": metros que se mueve la cadera; "lado", hacia su derecha. "pasos": metros que se separan los pies, el izquierdo hacia delante.
 const ATAQUES := {
 	"mariquita": [
 		# Mete la cabeza y las patas y gira como una peonza: pega con la cúpula del caparazón.
@@ -103,23 +116,84 @@ const ATAQUES := {
 	],
 }
 
+## La de cada habilidad. El efecto empieza al momento, así que el gesto llega en los fotogramas 6 a 8.
+const HABILIDADES := {
+	# Líquido tóxico: se encoge sobre el vientre, revienta hacia fuera y se sacude para salpicar a todos.
+	"mariquita": [
+		[3, "freno", {"baja": 0.15, "avanza": -0.03, "pecho": Vector3(-34, 0, 0), "cuello": Vector3(-24, 0, 0), "brazo_x": Vector3(60, 0, -14), "antebrazo_x": Vector3(70, 0, 0)}],
+		[6, "golpe", {"baja": -0.03, "abre": 16, "pecho": Vector3(26, 0, 0), "cuello": Vector3(22, 0, 0), "brazo_x": Vector3(20, 0, 84), "antebrazo_x": Vector3(-8, 0, 0)}],
+		[10, "suave", {"baja": 0.07, "abre": 16, "vuelta": 34, "pecho": Vector3(14, 0, 9), "cuello": Vector3(12, 0, -10), "brazo_x": Vector3(26, 0, 70), "antebrazo_x": Vector3(6, 0, 0)}],
+		[14, "suave", {"baja": 0.04, "abre": 16, "vuelta": -34, "pecho": Vector3(14, 0, -9), "cuello": Vector3(12, 0, 10), "brazo_x": Vector3(26, 0, 78), "antebrazo_x": Vector3(-6, 0, 0)}],
+		[18, "suave", {"baja": 0.07, "abre": 12, "vuelta": 20, "pecho": Vector3(8, 0, 5), "cuello": Vector3(6, 0, -6), "brazo_x": Vector3(22, 0, 52), "antebrazo_x": Vector3(4, 0, 0)}],
+		[28, "suave", {}],
+	],
+	# Furia: ruge con la cabezota atrás y golpea un escudo contra otro, dos veces.
+	"hormiga_soldado": [
+		[4, "freno", {"baja": 0.13, "avanza": -0.03, "pasos": 0.12, "pecho": Vector3(-30, 0, 0), "cuello": Vector3(-22, 0, 0), "brazo_x": Vector3(34, 0, 12), "antebrazo_x": Vector3(20, 0, 0), "abdomen": Vector3(-20, 0, 0)}],
+		[8, "golpe", {"baja": -0.02, "avanza": 0.02, "pasos": 0.12, "abre": 12, "pecho": Vector3(24, 0, 0), "cuello": Vector3(26, 0, 0), "cabeza": Vector3(16, 0, 0), "brazo_x": Vector3(30, -30, 70), "antebrazo_x": Vector3(10, 0, 0), "abdomen": Vector3(34, 0, 0)}],
+		[11, "suave", {"baja": 0.0, "avanza": 0.02, "pasos": 0.12, "abre": 12, "pecho": Vector3(26, 0, 0), "cuello": Vector3(22, 0, 0), "cabeza": Vector3(18, 0, 0), "brazo_x": Vector3(34, -30, 76), "antebrazo_x": Vector3(10, 0, 0), "abdomen": Vector3(30, 0, 0)}],
+		[14, "golpe", {"baja": 0.06, "avanza": 0.06, "pasos": 0.16, "abre": 12, "pecho": Vector3(-8, 0, 0), "cuello": Vector3(4, 0, 0), "brazo_x": Vector3(74, 26, -16), "antebrazo_x": Vector3(-10, 0, 0), "abdomen": Vector3(-8, 0, 0)}],
+		[17, "suave", {"baja": 0.02, "avanza": 0.04, "pasos": 0.16, "abre": 12, "pecho": Vector3(8, 0, 0), "cuello": Vector3(10, 0, 0), "brazo_x": Vector3(60, -20, 40), "abdomen": Vector3(8, 0, 0)}],
+		[20, "golpe", {"baja": 0.07, "avanza": 0.07, "pasos": 0.16, "abre": 12, "pecho": Vector3(-12, 0, 0), "cuello": Vector3(2, 0, 0), "brazo_x": Vector3(76, 28, -16), "antebrazo_x": Vector3(-10, 0, 0), "abdomen": Vector3(-10, 0, 0)}],
+		[32, "suave", {}],
+	],
+	# Aguijonazo: se tira de espaldas y mete el abdomen entero por debajo, con todo el peso detrás.
+	"hormiga_bala": [
+		[3, "freno", {"baja": 0.16, "avanza": -0.08, "abre": 14, "pecho": Vector3(-24, 0, 0), "cuello": Vector3(18, 0, 0), "brazo_x": Vector3(-20, 0, 30), "abdomen": Vector3(-30, 0, 0)}],
+		[6, "golpe", {"baja": 0.1, "avanza": 0.26, "abre": 34, "cadera": Vector3(52, 0, 0), "pecho": Vector3(8, 0, 0), "cuello": Vector3(-44, 0, 0), "brazo_x": Vector3(-64, 0, 36), "antebrazo_x": Vector3(10, 0, 0), "abdomen": Vector3(84, 0, 0), "abdomen2": Vector3(42, 0, 0)}],
+		[9, "suave", {"baja": 0.12, "avanza": 0.24, "abre": 34, "cadera": Vector3(48, 0, 4), "pecho": Vector3(8, 0, 0), "cuello": Vector3(-42, 0, 0), "brazo_x": Vector3(-62, 0, 36), "antebrazo_x": Vector3(12, 0, 0), "abdomen": Vector3(80, 0, 0), "abdomen2": Vector3(50, 0, 0)}],
+		[12, "golpe", {"baja": 0.09, "avanza": 0.28, "abre": 34, "cadera": Vector3(56, 0, -4), "pecho": Vector3(8, 0, 0), "cuello": Vector3(-46, 0, 0), "brazo_x": Vector3(-66, 0, 36), "antebrazo_x": Vector3(8, 0, 0), "abdomen": Vector3(90, 0, 0), "abdomen2": Vector3(46, 0, 0)}],
+		[17, "suave", {"baja": 0.11, "avanza": 0.25, "abre": 32, "cadera": Vector3(48, 0, 0), "pecho": Vector3(6, 0, 0), "cuello": Vector3(-40, 0, 0), "brazo_x": Vector3(-58, 0, 34), "antebrazo_x": Vector3(12, 0, 0), "abdomen": Vector3(80, 0, 0), "abdomen2": Vector3(42, 0, 0)}],
+		[34, "suave", {}],
+	],
+	# Chorro hirviendo: clava los pies y aguanta un chorro largo que lo va arrastrando hacia atrás.
+	"escarabajo_bombardero": [
+		[3, "freno", {"baja": 0.14, "avanza": 0.05, "pasos": 0.22, "abre": 16, "pecho": Vector3(-30, 0, 0), "cuello": Vector3(22, 0, 0), "brazo_d": Vector3(66, 0, 10), "antebrazo_d": Vector3(50, 0, 0), "brazo_i": Vector3(70, 0, 16)}],
+		[6, "golpe", {"baja": 0.15, "avanza": -0.1, "pasos": 0.26, "abre": 16, "pecho": Vector3(18, 0, 0), "cuello": Vector3(-24, 0, 0), "brazo_d": Vector3(56, 0, 14), "antebrazo_d": Vector3(50, 0, 0), "brazo_i": Vector3(60, 0, 18)}],
+		[9, "suave", {"baja": 0.16, "avanza": -0.12, "pasos": 0.26, "abre": 16, "vuelta": 7, "pecho": Vector3(8, 0, 4), "cuello": Vector3(-14, 0, 0), "brazo_d": Vector3(60, 0, 12), "antebrazo_d": Vector3(50, 0, 0), "brazo_i": Vector3(64, 0, 18)}],
+		[12, "suave", {"baja": 0.14, "avanza": -0.14, "pasos": 0.26, "abre": 16, "vuelta": -7, "pecho": Vector3(16, 0, -4), "cuello": Vector3(-22, 0, 0), "brazo_d": Vector3(56, 0, 14), "antebrazo_d": Vector3(50, 0, 0), "brazo_i": Vector3(60, 0, 18)}],
+		[15, "suave", {"baja": 0.16, "avanza": -0.15, "pasos": 0.26, "abre": 16, "vuelta": 6, "pecho": Vector3(8, 0, 3), "cuello": Vector3(-14, 0, 0), "brazo_d": Vector3(60, 0, 12), "antebrazo_d": Vector3(50, 0, 0), "brazo_i": Vector3(64, 0, 18)}],
+		[19, "suave", {"baja": 0.1, "avanza": -0.1, "pasos": 0.2, "abre": 12, "pecho": Vector3(-16, 0, 0), "cuello": Vector3(10, 0, 0), "brazo_d": Vector3(40, 0, 16), "antebrazo_d": Vector3(40, 0, 0), "brazo_i": Vector3(30, 0, 0)}],
+		[34, "suave", {}],
+	],
+}
+
 
 ## Una biblioteca por tipo de figura.
 static func crear() -> Dictionary:
 	var bibliotecas := {}
 	for tipo: String in ATAQUES:
-		bibliotecas[tipo] = _biblioteca(ATAQUES[tipo])
+		bibliotecas[tipo] = _biblioteca(ATAQUES[tipo], HABILIDADES[tipo])
 	return bibliotecas
 
 
-static func _biblioteca(ataques: Array) -> AnimationLibrary:
+static func _biblioteca(ataques: Array, habilidad: Array) -> AnimationLibrary:
 	var biblioteca := AnimationLibrary.new()
 	biblioteca.add_animation("esperar", _bucle(3.2, 32, _esperar))
 	biblioteca.add_animation("andar", _bucle(PASEO, 18, _andar))
 	biblioteca.add_animation("golpe", _con_claves(GOLPE))
+	biblioteca.add_animation("golpe_atras", _con_claves(GOLPE_ATRAS))
+	biblioteca.add_animation("golpe_izquierda", _con_claves(GOLPE_IZQUIERDA))
+	biblioteca.add_animation("golpe_derecha", _con_claves(_reflejo(GOLPE_IZQUIERDA)))
 	for n in ataques.size():
 		biblioteca.add_animation(Ataques.NOMBRES[n], _con_claves(ataques[n]))
+	biblioteca.add_animation("habilidad", _con_claves(habilidad))
 	return biblioteca
+
+
+## Los mismos movimientos vistos en un espejo.
+static func _reflejo(claves: Array) -> Array:
+	return claves.map(func(clave: Array) -> Array:
+		var pose := {}
+		for que: String in clave[2]:
+			var valor: Variant = clave[2][que]
+			if que.ends_with("_i") or que.ends_with("_d"):
+				pose[que.left(-1) + ("d" if que.ends_with("i") else "i")] = valor * Vector3(1, -1, -1)
+			elif valor is Vector3 and not que.ends_with("_x"):
+				pose[que] = valor * Vector3(1, -1, -1)
+			else:
+				pose[que] = -valor if que in ["lado", "vuelta", "pasos"] else valor
+		return [clave[0], clave[1], pose])
 
 
 static func _bucle(duracion: float, partes: int, pose: Callable) -> Animation:
@@ -148,7 +222,7 @@ static func _con_claves(claves: Array) -> Animation:
 	var canales := {}
 	for h in Figuras.HUESOS:
 		canales[h[0]] = todas.map(func(c: Array) -> Vector3: return _giro(c[2], h[0]))
-	for que in ["baja", "avanza", "pasos", "abre", "vuelta"]:
+	for que in ["baja", "avanza", "lado", "pasos", "abre", "vuelta"]:
 		canales[que] = todas.map(func(c: Array) -> Vector3: return Vector3(c[2].get(que, 0.0), 0, 0))
 	for f in fin + 1:
 		var pose := {}
@@ -210,6 +284,8 @@ static func _pendiente(claves: Array, valores: Array, n: int, al_llegar: bool) -
 static func _escribir(a: Animation, cuando: float, pose: Dictionary) -> void:
 	var baja: float = pose.get("baja", 0.0)
 	var avanza: float = pose.get("avanza", 0.0)
+	var a_un_lado: float = pose.get("lado", 0.0)
+	var ladea := rad_to_deg(atan2(a_un_lado, PIERNA))  # Las piernas se inclinan para que los pies no se vayan con la cadera.
 	var cadera: Vector3 = _giro(pose, "cadera")
 	for n in Figuras.HUESOS.size():
 		var hueso: String = Figuras.HUESOS[n][0]
@@ -217,12 +293,14 @@ static func _escribir(a: Animation, cuando: float, pose: Dictionary) -> void:
 		if hueso.begins_with("muslo") or hueso.begins_with("pierna") or hueso.begins_with("pie_"):
 			var lado := -1.0 if hueso.ends_with("i") else 1.0
 			var pisa: Vector2 = pose.get("pisa" + hueso.right(2), Vector2(-0.5 * lado * pose.get("pasos", 0.0), 0.0))
-			giro += _pierna(hueso, pisa.x - avanza, PIERNA - baja - pisa.y, pose.get("abre", 0.0) * lado) - (cadera if hueso.begins_with("muslo") else Vector3.ZERO)
+			giro += _pierna(hueso, pisa.x - avanza, PIERNA - baja - pisa.y, pose.get("abre", 0.0) * lado) - (cadera + Vector3(0, 0, ladea) if hueso.begins_with("muslo") else Vector3.ZERO)
+			if hueso.begins_with("pie_"):
+				giro.z += ladea
 		var final := Quaternion.from_euler(_reposo(hueso) + giro * (PI / 180.0))
 		if hueso == "cadera":
 			final = Quaternion(Vector3.UP, deg_to_rad(pose.get("vuelta", 0.0))) * final
 		a.rotation_track_insert_key(n, cuando, final)
-	a.position_track_insert_key(Figuras.HUESOS.size(), cuando, Figuras.posicion_hueso("cadera") + Vector3(pose.get("lado", 0.0), -baja, -avanza))
+	a.position_track_insert_key(Figuras.HUESOS.size(), cuando, Figuras.posicion_hueso("cadera") + Vector3(a_un_lado, -baja, -avanza))
 
 
 static func _giro(pose: Dictionary, hueso: String) -> Vector3:
