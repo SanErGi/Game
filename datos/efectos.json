@@ -1,7 +1,7 @@
 {
   "ataques": {
     "hormiga_obrera": "mordisco", "mariquita": "golpe", "hormiga_soldado": "golpe", "arana_tejedora": "hilo",
-    "escarabajo_bombardero": "chorro", "libelula": "aguja", "hormiga_bala": "picadura", "escorpion": "pinza",
+    "escarabajo_bombardero": "chorro", "libelula": "aguja", "hormiga_bala": "picadura", "escorpion": "picadura",
     "escarabajo_rinoceronte": "topetazo", "mantis": "cuchilla",
     "saltamontes": "golpe", "avispa": "picadura", "milpies": "topetazo", "ciempies": "cuchilla"
   },

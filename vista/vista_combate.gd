@@ -17,7 +17,9 @@ enum Vida { AL_HERIR, SIEMPRE, ESCUADRON }
 const BARRAS := {"enjambre": Vector2(24, 5), "grupo": Vector2(40, 6), "solitario": Vector2(84, 9)}
 const SEGUNDOS_CADAVER := 1.6
 const SEGUNDOS_GOLPE := 0.35
-const SEGUNDOS_PROYECTIL := 0.22
+## Desde que empieza el ataque: cuándo sale el proyectil de los que atacan de lejos y cuándo llega.
+const SEGUNDOS_SUELTA := 0.2
+const SEGUNDOS_PROYECTIL := 0.42
 const ALTO_SALTO := 1.4
 const SEGUNDOS_ENTRE_BURBUJAS := 0.35
 
@@ -217,7 +219,8 @@ func _crear_con_huesos() -> void:
 		esqueleto.add_child(cuerpo)
 		cuerpo.skeleton = NodePath("..")
 		var animador := AnimationPlayer.new()
-		animador.add_animation_library("", animaciones)
+		# Los demás tipos solo usan estas figuras si les falta su modelo.
+		animador.add_animation_library("", animaciones.get(tipo, animaciones.hormiga_soldado))
 		figura.add_child(animador)
 		animador.root_node = NodePath("..")
 		animador.play("esperar")
@@ -384,7 +387,7 @@ func _senalar(i: int, sitio: Vector3, vivo: bool) -> void:
 
 ## Los que atacan de lejos lanzan una gota. El daño ya está hecho; esto es solo lo que se ve.
 func _disparar(i: int, sitio: Vector3, ahora: float) -> void:
-	var t := (ahora - combate.paso_ataque[i]) / Combate.PASOS_POR_SEGUNDO / SEGUNDOS_PROYECTIL
+	var t := ((ahora - combate.paso_ataque[i]) / Combate.PASOS_POR_SEGUNDO - SEGUNDOS_SUELTA) / (SEGUNDOS_PROYECTIL - SEGUNDOS_SUELTA)
 	var o := combate.objetivo[i]
 	var escala := 0.0001
 	var donde := sitio
