@@ -94,6 +94,14 @@ func _pulsar_boton(empieza: String) -> void:
 		await _esperar(3)
 
 
+## Elige en el mapa la parada de ese carril.
+func _ir_a(sitio: int) -> void:
+	await _esperar(3)
+	var mapa: VistaMapa = _juego.interfaz.find_children("*", "VistaMapa", true, false)[0]
+	await _pulsar(mapa.global_position + mapa._centro(_juego.partida.ronda - 1, sitio))
+	await _esperar(3)
+
+
 func _menu_y_guardado() -> void:
 	_limpiar()
 	await _reabrir()
@@ -122,7 +130,10 @@ func _menu_y_guardado() -> void:
 	_comprobar(_juego.partida.ronda == 2, "acaba la ronda")
 	_comprobar(_hay_texto("Más daño") and _hay_texto("Más aguante"), "el resumen destaca quién hizo más daño y quién aguantó más")
 	await _pulsar_boton("Siguiente ronda")
-	_comprobar(not _juego.interfaz._ventana.visible, "seguir quita el resumen")
+	_comprobar(_juego.fase == _juego.Fase.MAPA and _hay_texto("Ronda 2: elige"), "tras el resumen sale el mapa")
+	_comprobar(_hay_texto("Elige camino"), "la primera vez, la guía explica el mapa")
+	await _ir_a(0)
+	_comprobar(_juego.progreso.avisos_vistos.has("mapa"), "y al elegir no vuelve a salir")
 	await _pulsar_boton("Último combate")
 	_comprobar(_hay_texto("Más daño") and _hay_texto("Combate de la ronda 1"), "el resumen se puede volver a ver mientras se compra")
 	await _pulsar_boton("Volver")
@@ -133,6 +144,31 @@ func _menu_y_guardado() -> void:
 	Guardado.escribir(Guardado.PARTIDA, tras_el_combate)
 	await _reabrir()
 	_comprobar(_juego.partida.guardar() == tras_el_combate, "el resultado del combate queda guardado")
+
+	await _pulsar_boton("Continuar")
+	_comprobar(_juego.fase == _juego.Fase.MAPA, "si se cierra sin elegir, al volver hay que elegir")
+	_juego.partida.mapa[1] = ["dificil", "tienda", "descanso"]
+	_juego._preparar()
+	await _ir_a(0)
+	_comprobar(_juego.fase == _juego.Fase.PREPARAR and _juego.partida.parada() == "dificil" and not _juego.interfaz._ventana.visible,
+		"un clic en una parada va a ella")
+	await _pulsar_boton("Mapa")
+	_comprobar(_hay_texto("Tu camino"), "el mapa se puede consultar mientras se compra")
+	await _pulsar_boton("Volver")
+	_comprobar(not _juego.interfaz._ventana.visible, "y se cierra")
+	_juego.partida.cerrar_ronda(Combate.AZUL)
+	_juego.partida.mapa[2] = ["tienda", "tienda", "tienda"]
+	_juego._preparar()
+	await _ir_a(1)
+	_juego.partida.oro = 9
+	_juego.interfaz.refrescar()
+	await _pulsar(_juego.interfaz._tienda.get_child(0).get_global_rect().get_center())
+	_comprobar(_juego.partida.escuadrones.any(func(e: Dictionary) -> bool: return e.nivel == 2), "en la tienda especial se compra a nivel 2")
+	await _pulsar_boton("SEGUIR")
+	_comprobar(_juego.partida.ronda == 4 and _juego.interfaz._ventana.visible and not _juego.partida.mejoras_ofrecidas.is_empty(),
+		"y se sigue sin pelear, con la mejora de la ronda 3")
+	Guardado.escribir(Guardado.PARTIDA, tras_el_combate)
+	await _reabrir()
 
 	# Cerrar cuando toca elegir mejora: al volver, hay que elegirla.
 	_juego.partida._ofrecer_mejoras()

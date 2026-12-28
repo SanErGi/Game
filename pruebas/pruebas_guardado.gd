@@ -39,16 +39,25 @@ func _seguida_o_guardada() -> void:
 		var guardada := Partida.new(semilla, [], "olfato")
 		var iguales := true
 		var rondas := 0
+		var paradas := {}
 		while seguida.final == Partida.Final.JUGANDO and iguales:
 			rondas += 1
 			guardada = _por_el_disco(guardada)
 			for p: Partida in [seguida, guardada]:
 				# Con las vidas llenas se llega siempre al jefe.
 				p.vidas = 3
-				JugadorAutomatico.new(JugadorAutomatico.Estilo.SENSATO, semilla * 100 + rondas).preparar_ronda(p)
-				p.peleando = true
+				var jugador := JugadorAutomatico.new(JugadorAutomatico.Estilo.SENSATO, semilla * 100 + rondas)
+				jugador.elegir_camino(p, ["dificil", "tienda", "descanso"][semilla % 3])
+				jugador.preparar_ronda(p)
+				p.peleando = p.hay_combate()
+			paradas[seguida.parada()] = true
 			guardada = _por_el_disco(guardada)
-			iguales = guardada.peleando
+			iguales = guardada.peleando == guardada.hay_combate()
+			if not seguida.hay_combate():
+				seguida.pasar_de_ronda()
+				guardada.pasar_de_ronda()
+				iguales = iguales and seguida.guardar() == guardada.guardar()
+				continue
 			var huellas := []
 			for p: Partida in [seguida, guardada]:
 				var c := p.crear_combate()
@@ -57,7 +66,7 @@ func _seguida_o_guardada() -> void:
 				huellas.append(c.huella())
 				p.cerrar_ronda(c.ganador)
 			iguales = iguales and huellas[0] == huellas[1] and seguida.guardar() == guardada.guardar() and seguida.final == guardada.final
-		_comprobar(iguales and rondas == 12, "semilla %d: guardada y seguida son iguales (%d rondas)" % [semilla, rondas])
+		_comprobar(iguales and rondas == 12, "semilla %d: guardada y seguida son iguales (%d rondas: %s)" % [semilla, rondas, ", ".join(paradas.keys())])
 
 
 func _estropeadas() -> void:
@@ -76,6 +85,22 @@ func _estropeadas() -> void:
 	_comprobar(raro.call(func(d: Dictionary) -> void: d.mis_mejoras.append("nada")), "con una mejora que ya no existe: no")
 	_comprobar(raro.call(func(d: Dictionary) -> void: d.rival.clave = "nadie"), "con un rival que ya no existe: no")
 	_comprobar(raro.call(func(d: Dictionary) -> void: d.rival.escuadrones = [3]), "con el rival estropeado: no")
+	_comprobar(raro.call(func(d: Dictionary) -> void: d.mapa[3] = ["circo"]), "con una parada que ya no existe: no")
+	_comprobar(raro.call(func(d: Dictionary) -> void: d.camino = []), "sin saber por dónde va: no")
+	# Una de antes del mapa, a media partida.
+	var vieja := Partida.new(1)
+	for n in 4:
+		vieja.cerrar_ronda(Combate.AZUL)
+	var datos := vieja.guardar()
+	datos.version = 1
+	for campo: String in ["mapa", "camino", "toca_elegir", "dificiles_ganados"]:
+		datos.erase(campo)
+	datos.rival.erase("reforzados")
+	var seguida := Partida.de_datos(datos)
+	_comprobar(seguida != null and seguida.ronda == 5 and seguida.parada() == "combate" and not seguida.toca_elegir, "una de antes del mapa se puede seguir")
+	seguida.cerrar_ronda(Combate.AZUL)
+	_comprobar(seguida.toca_elegir and seguida.salidas().size() == 3 and Partida.de_datos(seguida.guardar()) != null, "y desde la ronda siguiente ya se elige camino")
+	_comprobar(Partida.de_datos(DatosJuego.prueba_del_jefe()) != null, "la prueba del titán también")
 	FileAccess.open(CARPETA + Guardado.PROGRESO, FileAccess.WRITE).store_string("{\"ambar\": 4")
 	_comprobar(Progreso.cargar().ambar == 0 and FileAccess.file_exists(CARPETA + Guardado.PROGRESO + ".roto"),
 		"un archivo cortado no rompe el juego y se conserva aparte")
@@ -120,6 +145,9 @@ func _progreso() -> void:
 	partida.cerrar_ronda(Combate.AZUL)
 	partida.cerrar_ronda(Combate.ROJO)
 	_comprobar(p.cobrar(partida) == 2, "un ámbar por ronda ganada")
+	partida.dificiles_ganados = 1
+	_comprobar(p.ambar_de(partida) == 3, "y otro por cada combate difícil ganado")
+	partida.dificiles_ganados = 0
 	partida.ronda = partida.rondas_totales()
 	partida.cerrar_ronda(Combate.AZUL)
 	_comprobar(p.ambar_de(partida) == 8, "y 5 más por ganar al jefe")

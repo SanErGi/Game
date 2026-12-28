@@ -11,6 +11,8 @@ var nombre: String
 var jefe: Dictionary
 ## Tipos del tablero que compró esta ronda por lo que vio del jugador.
 var respuestas: Array[String] = []
+## Ids de los escuadrones que suben un nivel solo en esta ronda, porque el jugador ha elegido un combate difícil.
+var reforzados := []
 var _jugador: JugadorAutomatico
 
 
@@ -33,6 +35,7 @@ func empezar_ronda(cual: int, visto := [], mejoras_vistas := []) -> void:
 	if reglas.rondas_con_mejora.has(cual - 1):
 		_ofrecer_mejoras()
 	ronda = cual
+	reforzados.clear()
 	oro += reglas.oro_del_rival[cual - 1] + oro_de_mejoras()
 	_renovar_ofertas()
 	_jugador.visto = visto
@@ -42,6 +45,28 @@ func empezar_ronda(cual: int, visto := [], mejoras_vistas := []) -> void:
 		return en_tablero().any(func(e: Dictionary) -> bool: return e.tipo == tipo))
 	if cual == reglas.rondas:
 		_sacar_jefe()
+
+
+## Los más fuertes del tablero que aún pueden subir. Cuántos, en "refuerzo" de datos/partida.json.
+func reforzarse() -> void:
+	var cuantos := 0
+	for tramo: Dictionary in reglas.refuerzo:
+		if ronda >= tramo.desde:
+			cuantos = tramo.cuantos
+	var pueden := en_tablero().filter(func(e: Dictionary) -> bool: return e.nivel < NIVEL_MAXIMO)
+	pueden.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var de_a: int = unidades[a.tipo].precio * Combate.POR_NIVEL[a.nivel - 1]
+		var de_b: int = unidades[b.tipo].precio * Combate.POR_NIVEL[b.nivel - 1]
+		return de_a > de_b if de_a != de_b else a.id < b.id)
+	reforzados = pueden.slice(0, cuantos).map(func(e: Dictionary) -> int: return e.id)
+
+
+func nivel_en_combate(e: Dictionary) -> int:
+	return e.nivel + int(reforzados.has(e.id))
+
+
+func mi_ejercito() -> Array:
+	return en_tablero().map(func(e: Dictionary) -> Array: return [e.tipo, e.columna, e.fila, nivel_en_combate(e)])
 
 
 ## Si su jefe es de los grandes, los de datos/jefes.json. Los demás son una unidad normal con más nivel.
@@ -90,15 +115,16 @@ func dejar_de_pensar() -> void:
 
 
 func guardar() -> Dictionary:
-	return super().merged({"clave": clave, "respuestas": respuestas.duplicate(), "azar_jugador": str(_jugador._azar.state)})
+	return super().merged({"clave": clave, "respuestas": respuestas.duplicate(), "reforzados": reforzados.duplicate(), "azar_jugador": str(_jugador._azar.state)})
 
 
 func recuperar(datos: Dictionary) -> void:
 	super(datos)
 	_jugador._azar.state = int(datos.azar_jugador)
 	respuestas.assign(datos.get("respuestas", []))
+	reforzados = datos.get("reforzados", []).duplicate()
 
 
 func entendible(datos: Dictionary) -> bool:
 	return super(datos) and datos.get("clave") == clave and datos.get("azar_jugador") is String \
-		and datos.get("respuestas", []) is Array and datos.get("respuestas", []).all(func(t: Variant) -> bool: return unidades.has(t))
+		and datos.get("reforzados", []) is Array and datos.get("respuestas", []) is Array and datos.get("respuestas", []).all(func(t: Variant) -> bool: return unidades.has(t))
