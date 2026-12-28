@@ -421,17 +421,20 @@ def escribe(tipo):
     glb = Glb(ruta)
     cuerpo = Cuerpo(glb)
     for n, ataque in enumerate(ATAQUES[tipo]):
-        nombre = 'atacar' + (str(n + 1) if n else '')
-        datos = ataque()
-        sobran = {k for _, p, _ in datos['claves'] for k in p} - set(glb.num) - {'mov', 'pieL', 'pieR', 'aire', 'suelta'}
-        assert not sobran, f'{ataque.__name__}: huesos que no existen: {sorted(sobran)}'
-        cuerpo.falta, cuerpo.desvio = 0., {}
-        giros, cadera, puestas = cuerpo.anima(**datos)
-        suelo = cuerpo.suelo(puestas)
-        glb.pon_animacion(nombre, giros, cadera)
-        forzadas = {h: round(v) for h, v in cuerpo.desvio.items() if v > 20}
-        print(f'{ataque.__name__}: {len(cadera) - 1} fotogramas; bajo el suelo {min(suelo)}; al pie le falta {max(0, cuerpo.falta):.2f}; no llegan (grados) {forzadas}')
+        escribe_una(glb, cuerpo, 'atacar' + (str(n + 1) if n else ''), ataque)
     glb.guarda(ruta)
+
+
+def escribe_una(glb, cuerpo, nombre, hace):
+    datos = hace()
+    sobran = {k for _, p, _ in datos['claves'] for k in p} - set(glb.num) - {'mov', 'pieL', 'pieR', 'aire', 'suelta'}
+    assert not sobran, f'{hace.__name__}: huesos que no existen: {sorted(sobran)}'
+    cuerpo.falta, cuerpo.desvio = 0., {}
+    giros, cadera, puestas = cuerpo.anima(**datos)
+    suelo = cuerpo.suelo(puestas)
+    glb.pon_animacion(nombre, giros, cadera)
+    forzadas = {h: round(v) for h, v in cuerpo.desvio.items() if v > 20}
+    print(f'{hace.__name__}: {len(cadera) - 1} fotogramas; bajo el suelo {min(suelo)}; al pie le falta {max(0, cuerpo.falta):.2f}; no llegan (grados) {forzadas}')
 
 
 if __name__ == '__main__':

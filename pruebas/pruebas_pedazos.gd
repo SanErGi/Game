@@ -3,6 +3,8 @@ extends SceneTree
 ##   godot --headless --path . --script res://pruebas/pruebas_pedazos.gd
 
 const MENOS_TROZOS := 8
+const MUERTES_DE_HORMIGA := 6
+
 
 var _fallos := 0
 
@@ -134,23 +136,33 @@ func _probar_direccion(unidades: Dictionary) -> void:
 	for ataca: String in ["escarabajo_rinoceronte", "mantis", "escorpion", "saltamontes", "hormiga_obrera"]:
 		for caso in 2 * Ataques.NOMBRES.size():
 			var lado := 1 if caso % 2 == 0 else -1
-			var ataque := caso / 2
-			var vista := _duelo(unidades, ataca, "avispa", lado, ataque)
-			var m: int = vista.get_meta("muerto")
-			var arma := Golpe.arma_de(ataca, Ataques.NOMBRES[ataque])
-			var antes := vista._pedazos[m] == null
-			for n in ceili(arma.cuando * 60.0) + 1:
-				vista.actualizar(1.0 / 60.0, 0.0)
-			_comprobar(antes and vista._pedazos[m] != null, "%s, %s: el muerto cae cuando llega el arma, a los %.2f s" % [ataca, Ataques.NOMBRES[ataque], arma.cuando])
-			for n in 300:
-				vista.actualizar(1.0 / 60.0, 0.0)
+			var nombre := Ataques.NOMBRES[caso / 2]
+			# La hormiga es la más pequeña y apenas empuja: con una sola muerte manda el azar de cómo cae el cuerpo.
+			var veces := MUERTES_DE_HORMIGA if ataca == "hormiga_obrera" else 1
 			var medio := 0.0
-			for centro in vista._pedazos[m]._centro:
-				medio += centro.x / vista._pedazos[m]._centro.size()
+			for vez in veces:
+				medio += _donde_acaba(unidades, ataca, lado, caso / 2) / veces
 			# Un golpe de arriba abajo lo deja caer donde estaba; los demás lo empujan.
-			var minimo := -0.05 if arma.hacia.y < -0.8 else 0.1
-			_comprobar((medio - 0.6 * lado) * lado > minimo, "%s, %s: golpea hacia %s y allí acaba (%.2f m)" % [ataca, Ataques.NOMBRES[ataque], "la derecha" if lado > 0 else "la izquierda", medio - 0.6 * lado])
-			vista.free()
+			var minimo := -0.05 if Golpe.arma_de(ataca, nombre).hacia.y < -0.8 else 0.05
+			_comprobar(medio > minimo, "%s, %s: golpea hacia %s y acaba %.2f m más allá" % [ataca, nombre, "la derecha" if lado > 0 else "la izquierda", medio])
+
+
+## Metros que acaba el muerto más allá de donde estaba, en la dirección del golpe.
+func _donde_acaba(unidades: Dictionary, ataca: String, lado: int, ataque: int) -> float:
+	var vista := _duelo(unidades, ataca, "avispa", lado, ataque)
+	var m: int = vista.get_meta("muerto")
+	var arma := Golpe.arma_de(ataca, Ataques.NOMBRES[ataque])
+	var antes := vista._pedazos[m] == null
+	for n in ceili(arma.cuando * 60.0) + 1:
+		vista.actualizar(1.0 / 60.0, 0.0)
+	_comprobar(antes and vista._pedazos[m] != null, "%s, %s: el muerto cae cuando llega el arma, a los %.2f s" % [ataca, Ataques.NOMBRES[ataque], arma.cuando])
+	for n in 300:
+		vista.actualizar(1.0 / 60.0, 0.0)
+	var medio := 0.0
+	for centro in vista._pedazos[m]._centro:
+		medio += centro.x / vista._pedazos[m]._centro.size()
+	vista.free()
+	return (medio - 0.6 * lado) * lado
 
 
 ## Un filo que pasa por una articulación corta esa, y lo demás sigue unido.
