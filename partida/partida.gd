@@ -20,6 +20,9 @@ var peleando := false
 var rival: Rival
 
 var _cambio_gratis_usado := false
+## El rival de la ronda siguiente, si se está preparando en otro hilo, y la tarea que lo hace.
+var _rival_siguiente: Rival
+var _tarea := -1
 
 
 ## Sin decir los disponibles, salen todos los bichos.
@@ -55,6 +58,23 @@ func crear_combate() -> Combate:
 	return combate
 
 
+## El rival prepara ya la ronda siguiente en otro hilo, mientras se ve el combate: ensayar le lleva un par de segundos.
+## Se puede porque no depende de quién gane. Llamarlo es opcional; el resultado es el mismo.
+func adelantar_rival() -> void:
+	if es_final() or _tarea >= 0:
+		return
+	var siguiente := rival.copia()
+	var preparar := siguiente.empezar_ronda.bind(ronda + 1, mi_ejercito(), mis_mejoras.duplicate())
+	_rival_siguiente = siguiente
+	_tarea = WorkerThreadPool.add_task(preparar)
+
+
+func _notification(que: int) -> void:
+	if que == NOTIFICATION_PREDELETE and _tarea >= 0:
+		_rival_siguiente.dejar_de_pensar()
+		WorkerThreadPool.wait_for_task_completion(_tarea)
+
+
 ## Apunta el resultado y pasa a la siguiente ronda. Un empate no quita vida, salvo contra el jefe.
 func cerrar_ronda(ganador: int) -> void:
 	peleando = false
@@ -66,13 +86,21 @@ func cerrar_ronda(ganador: int) -> void:
 	elif es_final():
 		final = Final.VICTORIA
 	else:
+		var visto := mi_ejercito()
+		var mejoras_vistas := mis_mejoras.duplicate()
 		if reglas.rondas_con_mejora.has(ronda):
 			_ofrecer_mejoras()
 		ronda += 1
 		_cambio_gratis_usado = false
 		oro += oro_por_ronda()
 		_renovar_ofertas()
-		rival.empezar_ronda(ronda)
+		if _tarea >= 0:
+			WorkerThreadPool.wait_for_task_completion(_tarea)
+			_tarea = -1
+			rival = _rival_siguiente
+			_rival_siguiente = null
+		else:
+			rival.empezar_ronda(ronda, visto, mejoras_vistas)
 
 
 func oro_por_ronda() -> int:

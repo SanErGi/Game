@@ -436,6 +436,9 @@ func _datos_del_rival() -> String:
 	if not rival.mis_mejoras.is_empty():
 		texto += "\n[font_size=14]%s[/font_size]" % _tono(Color("cdb4f5"), " · ".join(
 			rival.mis_mejoras.map(func(cual: String) -> String: return rival.mejoras[cual].nombre)))
+	if not rival.respuestas.is_empty():
+		texto += "\n[font_size=14]%s[/font_size]" % _tono(MAL.lightened(0.3), "Te ha visto y trae: " + ", ".join(
+			rival.respuestas.map(func(tipo: String) -> String: return rival.unidades[tipo].nombre)))
 	return texto
 
 

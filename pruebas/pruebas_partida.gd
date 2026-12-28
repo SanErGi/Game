@@ -18,6 +18,8 @@ func _initialize() -> void:
 	_tablero()
 	_rondas()
 	_rivales()
+	_rival_que_mira()
+	_rival_que_elige()
 	_sinergias()
 	_mejoras()
 	_armadura()
@@ -127,6 +129,61 @@ func _rivales() -> void:
 		_comprobar(fuerza[1] > fuerza[0] * 3 and r.mis_mejoras.size() == 3, "%s: crece y elige tres mejoras" % r.nombre)
 		_comprobar(r.mi_ejercito().any(func(p: Array) -> bool: return p[0] == r.jefe.tipo and p[3] >= r.jefe.get("nivel", r.reglas.nivel_del_jefe)), "%s: saca a su jefe" % r.nombre)
 	_comprobar(Partida.new(5).rival.mi_ejercito() == Partida.new(5).rival.mi_ejercito(), "misma semilla, mismo rival")
+
+
+func _rival_que_mira() -> void:
+	var enjambres := [["hormiga_obrera", 0, 0, 2], ["hormiga_obrera", 2, 0, 2], ["hormiga_obrera", 4, 0, 2], ["hormiga_obrera", 6, 0, 2]]
+	var solitarios := [["escorpion", 1, 0, 2], ["milpies", 3, 0, 2], ["escarabajo_rinoceronte", 4, 0, 2], ["ciempies", 6, 0, 2]]
+	var distintos := 0
+	var responde := 0
+	var limpio := true
+	for semilla in range(1, 5):
+		var ejercitos := []
+		for visto: Array in [enjambres, solitarios]:
+			var r := Rival.new(semilla)
+			for ronda in range(2, 9):
+				r.empezar_ronda(ronda, visto)
+				limpio = limpio and r.oro >= 0 and not r.escuadrones.any(func(e: Dictionary) -> bool: return e.id == 0)
+				responde += int(not r.respuestas.is_empty())
+			ejercitos.append(r.mi_ejercito())
+		distintos += int(ejercitos[0] != ejercitos[1])
+	_comprobar(distintos >= 3, "el rival saca otro ejército según lo que ha visto: %d de 4" % distintos)
+	_comprobar(responde > 0 and limpio, "dice con qué responde, y los ensayos no le dejan nada en el tablero")
+	var rivales := []
+	for adelantado: bool in [false, true]:
+		var p := Partida.new(3)
+		for ronda in 5:
+			JugadorAutomatico.new(JugadorAutomatico.Estilo.SENSATO, ronda).preparar_ronda(p)
+			if adelantado:
+				p.adelantar_rival()
+			p.cerrar_ronda(Combate.AZUL)
+		rivales.append(p.rival.guardar())
+	_comprobar(rivales[0] == rivales[1], "pensar en otro hilo da el mismo rival")
+	var abandonada := Partida.new(3)
+	JugadorAutomatico.new(JugadorAutomatico.Estilo.SENSATO, 1).preparar_ronda(abandonada)
+	abandonada.adelantar_rival()
+	abandonada = null
+	_comprobar(true, "se puede abandonar la partida mientras piensa")
+
+
+func _rival_que_elige() -> void:
+	var elige := func(ejercito: Array, ofrecidas: Array, ronda := 4) -> String:
+		var c := Colonia.new()
+		c.ronda = ronda
+		for n in ejercito.size():
+			c.escuadrones.append({"id": n + 1, "tipo": ejercito[n], "nivel": 1, "columna": n, "fila": 0, "hueco": -1})
+		c.mejoras_ofrecidas.assign(ofrecidas)
+		JugadorAutomatico.new(JugadorAutomatico.Estilo.SENSATO, 1).preparar_ronda(c)
+		return c.mis_mejoras[0]
+	var hormigas := ["hormiga_obrera", "hormiga_soldado", "hormiga_bala"]
+	_comprobar(elige.call(hormigas, ["tiro_lejano", "sangre_acida", "a_por_ellos"]) == "sangre_acida", "con hormigas elige Sangre ácida")
+	_comprobar(elige.call(["arana_tejedora", "escarabajo_bombardero"], ["tiro_lejano", "sangre_acida", "primera_linea"]) == "tiro_lejano",
+		"con tiradores elige Tiro lejano")
+	_comprobar(elige.call(hormigas, ["despensa", "sangre_caliente", "hermandad"]) == "despensa"
+		and elige.call(hormigas, ["despensa", "sangre_caliente", "hermandad"], 12) != "despensa", "la Despensa la quiere pronto, no al final")
+	var datos := DatosJuego.mejoras().keys()
+	var jugador := JugadorAutomatico.new(JugadorAutomatico.Estilo.SENSATO, 1)
+	_comprobar(datos.all(func(m: String) -> bool: return jugador.valor_de_mejora(Rival.new(2), m) >= 0.0), "sabe valorar todas las mejoras")
 
 
 func _sinergias() -> void:

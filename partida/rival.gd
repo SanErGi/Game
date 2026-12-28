@@ -2,12 +2,15 @@ class_name Rival
 extends Colonia
 ## El rival de una partida: compra, funde, coloca y elige mejoras con las mismas reglas que el jugador.
 ##
-## Tiene una familia o un rol favoritos, así que cada uno monta un ejército distinto. Solo hace trampa en dos
-## cosas, las dos en datos/partida.json: el oro que recibe en cada ronda y el jefe de la última.
+## Tiene una familia o un rol favoritos, así que cada uno monta un ejército distinto. Antes de comprar ensaya contra
+## el ejército que le sacaste en la ronda anterior: el de esta no lo conoce. Solo juega con otras reglas en dos cosas,
+## las dos en datos/partida.json: el oro que recibe en cada ronda y el jefe de la última.
 
 var clave: String  # la suya en datos/rivales.json
 var nombre: String
 var jefe: Dictionary
+## Tipos del tablero que compró esta ronda por lo que vio del jugador.
+var respuestas: Array[String] = []
 var _jugador: JugadorAutomatico
 
 
@@ -25,13 +28,18 @@ func _init(semilla: int, cual := "") -> void:
 	empezar_ronda(1)
 
 
-func empezar_ronda(cual: int) -> void:
+## visto y mejoras_vistas: lo que sacó el jugador en la ronda anterior.
+func empezar_ronda(cual: int, visto := [], mejoras_vistas := []) -> void:
 	if reglas.rondas_con_mejora.has(cual - 1):
 		_ofrecer_mejoras()
 	ronda = cual
 	oro += reglas.oro_del_rival[cual - 1] + oro_de_mejoras()
 	_renovar_ofertas()
+	_jugador.visto = visto
+	_jugador.mejoras_vistas = mejoras_vistas
 	_jugador.preparar_ronda(self)
+	respuestas = _jugador.respuestas.filter(func(tipo: String) -> bool:
+		return en_tablero().any(func(e: Dictionary) -> bool: return e.tipo == tipo))
 	if cual == reglas.rondas:
 		_sacar_jefe()
 
@@ -46,14 +54,27 @@ func _sacar_jefe() -> void:
 				return
 
 
+func copia() -> Rival:
+	var otro := Rival.new(0, clave)
+	otro.recuperar(guardar())
+	return otro
+
+
+## Para que acabe cuanto antes lo que esté pensando en otro hilo, si ya no hace falta.
+func dejar_de_pensar() -> void:
+	_jugador.con_prisa = true
+
+
 func guardar() -> Dictionary:
-	return super().merged({"clave": clave, "azar_jugador": str(_jugador._azar.state)})
+	return super().merged({"clave": clave, "respuestas": respuestas.duplicate(), "azar_jugador": str(_jugador._azar.state)})
 
 
 func recuperar(datos: Dictionary) -> void:
 	super(datos)
 	_jugador._azar.state = int(datos.azar_jugador)
+	respuestas.assign(datos.get("respuestas", []))
 
 
 func entendible(datos: Dictionary) -> bool:
-	return super(datos) and datos.get("clave") == clave and datos.get("azar_jugador") is String
+	return super(datos) and datos.get("clave") == clave and datos.get("azar_jugador") is String \
+		and datos.get("respuestas", []) is Array and datos.get("respuestas", []).all(func(t: Variant) -> bool: return unidades.has(t))
