@@ -99,6 +99,7 @@ func empezar(semilla := randi() % 1000000, ventaja := "") -> void:
 func _poner_partida(cual: Partida) -> void:
 	partida = cual
 	interfaz.partida = cual
+	interfaz.ultimo_combate = null
 	_niveles.clear()
 	for e in cual.escuadrones:
 		_niveles[e.id] = e.nivel
@@ -306,12 +307,13 @@ func _process(delta: float) -> void:
 		_espera_final += delta
 		if _espera_final > 1.2:
 			fase = Fase.RESUMEN
+			var ronda := partida.ronda
 			partida.cerrar_ronda(vista.combate.ganador)
 			if partida.final == Partida.Final.JUGANDO:
 				_guardar()
-				interfaz.mostrar_resumen(vista.combate, vista.colores)
+				interfaz.mostrar_resumen(vista.combate, vista.colores, ronda)
 			else:
-				interfaz.mostrar_resumen(vista.combate, vista.colores, _terminar())
+				interfaz.mostrar_resumen(vista.combate, vista.colores, ronda, _terminar())
 			_rematar()
 
 

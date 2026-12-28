@@ -27,6 +27,9 @@ mejora los suyos. Son 12 rondas, en la última saca a su jefe, y tienes 3 vidas.
   nuevos para tu tienda y en ventajas, de las que eliges una por partida. Ahí mismo está **Desbloquear todo (para probar)**.
 - Contra el jefe de la ronda 12 hay que ganar: si pierdes o empatas, se acaba la partida aunque te queden vidas.
 - A los 40 segundos de combate llega el agotamiento: la armadura deja de proteger y los miriápodos no se curan.
+- Tras cada combate, el resumen dice qué escuadrón hizo más daño, cuál aguantó más y quién te hizo más daño a ti. Mientras
+  compras, el botón **Último combate** lo vuelve a enseñar. El daño es vida y escudo quitados de verdad (lo que sobra al
+  rematar no cuenta); el aguante suma además lo que pararon la armadura y las esquivas.
 - En combate: espacio para pausar; 1, 2 y 4 para la velocidad. La rueda del ratón acerca y aleja.
 - En **Opciones** están los colores de cada bando, **Medir mi PC** y **Hierba y flores**, que quita las plantas de la
   pradera si el ordenador va justo. También el volumen de la **música** y de los **efectos de sonido**, y
