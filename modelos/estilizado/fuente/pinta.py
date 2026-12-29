@@ -15,9 +15,6 @@ PAL=dict(
  escorpion=dict(img='escorpion_color',caja=('5f5078','2f2747','120e22'),filo='ff9b45',junta=('4a2540','1f0f22'),ojo=('ffd84a','ff8a1f'),
    punta=[(('hand.L','hand.R','pinza_fija.L','pinza_fija.R','pinza_movil.L','pinza_movil.R'),('f0913f','c23f22','5a142a'),1.),
           (('tail09','tail10','aguijon'),('f5a544','d14a22','641630'),1.)],zonas=[]),
- hormiga_obrera=dict(bando=('gaster',),img='hormiga_color',caja=('cf4a2c','8c1a20','3f0a28'),filo='ffd08a',junta=('4a2a4a','24142e'),ojo=('35304a','14121f'),
-   punta=[(('hand.R',),('f5dda0','e08a3c','8f2c22'),.9)],
-   zonas=[(('gaster',),('d0652f','741824','300826'))]),
  avispa=dict(img='avispa_color',caja=('5b5470','2b2740','110d20'),filo='e8b83a',junta=('3a3048','17111f'),ojo=('c23a4a','4a0f24'),
    patron=('ffd23f','e09a16','8a4a12'),anillos=('ab1','ab2','ab3','ab4'),punta=[],zonas=[]),
  libelula=dict(img='libelula_color',caja=('3a9a6e','15604e','0b2744'),filo='c8f0b8',junta=('3a3f68','161a38'),ojo=('b8ff5a','1f9a5a'),
@@ -70,11 +67,10 @@ def pinta(tipo,sal):
     lo=np.full((kk,3),9.);hi=-lo;np.minimum.at(lo,C,X);np.maximum.at(hi,C,X);ctr=(lo+hi)/2;tam=np.linalg.norm(hi-lo,axis=1)
     if tipo in OJO: ojo=(bn=='head')&OJO[tipo](med,lum,tam,ctr)
     elif tipo=='mantis': ojo=(med[:,0]>1.35*med[:,1])&(med[:,2]>med[:,1]*1.1)&(bn=='head')
-    elif tipo=='hormiga_obrera': ojo=(bn=='head')&(lum<.09)&(np.abs(ctr[:,0])>.07)&(tam>.08)
     else: ojo=(bn=='head')&(tam<.075)&(ctr[:,1]>jp[list(names).index('head')][1]+.05)&(lum<.12)
     for i in np.where(ojo)[0]:  # los ojos van a pares
         ojo|=(np.linalg.norm(ctr-ctr[i]*[-1,1,1],axis=1)<.025)&(np.abs(tam-tam[i])<.03)
-    junta=(lum<dict(mantis=.085,hormiga_obrera=.085,escorpion=.065,libelula=.045,saltamontes=.05,ciempies=.04).get(tipo,.055))&~ojo
+    junta=(lum<dict(mantis=.085,escorpion=.065,libelula=.045,saltamontes=.05,ciempies=.04).get(tipo,.055))&~ojo
     if tipo=='milpies': junta=(np.ptp(med,axis=1)<.03)&(lum<.17)&~ojo
     print(tipo,'placas',kk,'juntas',junta.sum(),'ojos',ojo.sum(),[(i,bn[i],ctr[i].round(2).tolist(),round(tam[i],3)) for i in np.where(ojo)[0]][:12])
     # oclusion: mapas de profundidad desde 48 direcciones
@@ -136,7 +132,6 @@ MANO={'hand.L':1.25,'hand.R':1.25};PIE={'foot.L':1.1,'foot.R':1.1}
 ESC=dict(
  mantis={'head':1.4,'blade.L':1.22,'blade.R':1.22,'forearm.L':1.12,'forearm.R':1.12,**PIE},
  escorpion={'hand.L':1.42,'hand.R':1.42,'head':1.12,'tail07':1.1,'tail09':1.12,'aguijon':1.3,**PIE},
- hormiga_obrera={'head':1.42,'hand.R':1.35,'hand.L':1.25,'gaster':1.15,**PIE},
  avispa={'head':1.35,'ab3':1.1,'ab4':1.35,**MANO,**PIE},
  libelula={'head':1.35,'abdomen5':1.25,**MANO,**PIE},
  saltamontes={'head':1.25,'hand2.L':1.2,'hand2.R':1.2,**MANO,**PIE},
