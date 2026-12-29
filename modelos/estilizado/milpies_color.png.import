@@ -2,19 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ole0q2jne778"
-path="res://.godot/imported/hormiga_obrera_hormiga_color.jpg-007dd6d7f27cce15d454fffc8da28b60.ctex"
+uid="uid://c87dvmkfu31u3"
+path="res://.godot/imported/milpies_color.png-07a6dd588ec5a4c1faeed96f4bfbd610.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "f84e7b4dc87441e7fcf5daaa88a41d26"
 }
 
 [deps]
 
-source_file="res://modelos/estilizado/hormiga_obrera_hormiga_color.jpg"
-dest_files=["res://.godot/imported/hormiga_obrera_hormiga_color.jpg-007dd6d7f27cce15d454fffc8da28b60.ctex"]
+source_file="res://modelos/estilizado/milpies_color.png"
+dest_files=["res://.godot/imported/milpies_color.png-07a6dd588ec5a4c1faeed96f4bfbd610.ctex"]
 
 [params]
 
@@ -27,7 +24,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 mipmaps/preserve_alpha_test_coverage=false
 mipmaps/alpha_test_threshold=0.5

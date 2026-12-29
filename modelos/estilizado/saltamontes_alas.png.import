@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c7mvipe5j7yke"
-path="res://.godot/imported/escorpion_escorpion_normal.jpg-4b932009e20433f72505a207bbc69739.ctex"
+uid="uid://b8q7gsdsemo2a"
+path="res://.godot/imported/saltamontes_alas.png-0e744592df8173d7af00cdfb70b1001e.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "e2d170072d31f7e941243a54fbf0eade"
+"md5": "5dcb7f4ff9244f70f57bedca15b10862"
 }
 
 [deps]
 
-source_file="res://modelos/estilizado/escorpion_escorpion_normal.jpg"
-dest_files=["res://.godot/imported/escorpion_escorpion_normal.jpg-4b932009e20433f72505a207bbc69739.ctex"]
+source_file="res://modelos/estilizado/saltamontes_alas.png"
+dest_files=["res://.godot/imported/saltamontes_alas.png-0e744592df8173d7af00cdfb70b1001e.ctex"]
 
 [params]
 

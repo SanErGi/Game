@@ -32,14 +32,14 @@ void fragment() {
 	float senda = smoothstep(0.17, 0.08, abs(p.y) + (fina.b - 0.5) * 0.12);
 	tablero = mix(tablero, vec3(0.42, 0.34, 0.21) * (0.75 + 0.5 * fina.b), senda * 0.9);
 
-	vec3 campo = hierba * mix(0.38, 0.6, smoothstep(1.0, 9.0, fuera));
+	vec3 campo = mix(hierba, vec3(0.07, 0.17, 0.05) * mix(0.8, 1.25, mancha.r), 0.85 * pintado) * mix(0.38, 0.6, smoothstep(1.0, 9.0, fuera));
 	// Franja de tierra pisada alrededor del tablero.
 	float tierra = smoothstep(0.75, 0.2, abs(borde - 0.25)) * smoothstep(0.25, 0.6, fina.r + 0.15);
 	campo = mix(campo, vec3(0.13, 0.095, 0.055) * (0.6 + 0.8 * fina.b), tierra * 0.85);
 
 	ALBEDO = mix(campo, tablero, dentro);
 	NORMAL_MAP = mix(texture(hierba_normal, p / 4.3).rgb, texture(hierba_normal, p.yx / 5.9 + 0.37).rgb, cual);
-	NORMAL_MAP_DEPTH = mix(0.9, 0.35 * (1.0 - pintado), dentro);
+	NORMAL_MAP_DEPTH = mix(0.9, 0.35, dentro) * (1.0 - 0.85 * pintado);
 	ROUGHNESS = 0.92;
 	SPECULAR = 0.25;
 }

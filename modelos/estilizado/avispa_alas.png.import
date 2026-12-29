@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dfcwo8uu4x84x"
-path="res://.godot/imported/hormiga_obrera_hormiga_normal.jpg-d846ec6a1a0a98f9027d67000512cc15.ctex"
+uid="uid://c55w58qxqrrfs"
+path="res://.godot/imported/avispa_alas.png-aa334efec1f01d757241683027644780.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "16def2eed037097ec86dbf9b0435d3c5"
+"md5": "616f6609f69c2c11b3ed5501ff20c03a"
 }
 
 [deps]
 
-source_file="res://modelos/estilizado/hormiga_obrera_hormiga_normal.jpg"
-dest_files=["res://.godot/imported/hormiga_obrera_hormiga_normal.jpg-d846ec6a1a0a98f9027d67000512cc15.ctex"]
+source_file="res://modelos/estilizado/avispa_alas.png"
+dest_files=["res://.godot/imported/avispa_alas.png-aa334efec1f01d757241683027644780.ctex"]
 
 [params]
 

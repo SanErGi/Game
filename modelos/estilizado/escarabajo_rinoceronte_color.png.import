@@ -2,19 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dcy2julmmpa1"
-path="res://.godot/imported/escorpion_escorpion_color.jpg-da1466d3a197345d5eb37666d13e76fa.ctex"
+uid="uid://bth4rixbksaoh"
+path="res://.godot/imported/escarabajo_rinoceronte_color.png-f044dbe7062333fa296abcd57c7dad86.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "4bc701525ab21c83d9dfbe4c602bcce9"
 }
 
 [deps]
 
-source_file="res://modelos/estilizado/escorpion_escorpion_color.jpg"
-dest_files=["res://.godot/imported/escorpion_escorpion_color.jpg-da1466d3a197345d5eb37666d13e76fa.ctex"]
+source_file="res://modelos/estilizado/escarabajo_rinoceronte_color.png"
+dest_files=["res://.godot/imported/escarabajo_rinoceronte_color.png-f044dbe7062333fa296abcd57c7dad86.ctex"]
 
 [params]
 
@@ -27,7 +24,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 mipmaps/preserve_alpha_test_coverage=false
 mipmaps/alpha_test_threshold=0.5

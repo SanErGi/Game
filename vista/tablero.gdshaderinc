@@ -3,7 +3,7 @@
 uniform sampler2D hierba_color : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D manchas : repeat_enable, filter_linear_mipmap;
 
-// PRUEBA de estilo (ver Estilizado): de 0 a 1, hierba lisa y de color más limpio.
+// Estilo estilizado: de 0 a 1, hierba lisa y de color más limpio.
 uniform float pintado : hint_range(0.0, 1.0) = 0.0;
 
 // hierba: la textura de cerca; lisa: la misma, borrosa; mancha: el tono de esa zona.

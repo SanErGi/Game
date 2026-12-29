@@ -2,19 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bdj7iyn2vyba3"
-path="res://.godot/imported/escorpion_escorpion_rugosidad.jpg-0fd17bc3d634ae24d8e20046e11d19c6.ctex"
+uid="uid://n6k70pyevtyq"
+path="res://.godot/imported/arana_tejedora_color.png-774e42eacf4789b73d1d2c0160c2ee2b.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "1250f7b885e40d3cc149240fa9cff8a0"
 }
 
 [deps]
 
-source_file="res://modelos/estilizado/escorpion_escorpion_rugosidad.jpg"
-dest_files=["res://.godot/imported/escorpion_escorpion_rugosidad.jpg-0fd17bc3d634ae24d8e20046e11d19c6.ctex"]
+source_file="res://modelos/estilizado/arana_tejedora_color.png"
+dest_files=["res://.godot/imported/arana_tejedora_color.png-774e42eacf4789b73d1d2c0160c2ee2b.ctex"]
 
 [params]
 
@@ -27,7 +24,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 mipmaps/preserve_alpha_test_coverage=false
 mipmaps/alpha_test_threshold=0.5

@@ -44,6 +44,13 @@ func _probar() -> void:
 	_comprobar(_juego._velocidad == 0 and interfaz.destellos.button_pressed == destellos,
 		"tras tocar una opción, el espacio pausa y no cambia la opción")
 
+	for estilizado: bool in [false, true]:
+		interfaz.estilo.selected = 0 if estilizado else 1
+		interfaz.opcion_cambiada.emit()
+		await _esperar(2)
+		_comprobar(Estilizado.activo == estilizado and _juego.get_world_3d().environment.adjustment_enabled == estilizado,
+			"el estilo se cambia en pleno combate")
+
 	var antes: Partida = _juego.partida
 	await _pulsar(interfaz._boton_reiniciar.get_global_rect().get_center())
 	_comprobar(_juego.partida == antes, "empezar de nuevo pide confirmación")

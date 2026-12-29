@@ -34,8 +34,6 @@ static func ambiente() -> Environment:
 	e.background_mode = Environment.BG_COLOR
 	e.background_color = Color("14161a")
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Color("a9b8d0")
-	e.ambient_light_energy = 0.7
 	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	Estilizado.ambientar(e)
 	return e

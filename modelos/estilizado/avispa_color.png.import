@@ -2,19 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://do5kwh2pba1gf"
-path="res://.godot/imported/mantis_normal_1024.jpg-cb7d0882d202d91c5f27bcf36faebe61.ctex"
+uid="uid://b2arfilxnjhr1"
+path="res://.godot/imported/avispa_color.png-969766ab74a79ac09cc4612d9791f9ba.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "e6ad17b7b1955129bc991824d5589626"
 }
 
 [deps]
 
-source_file="res://modelos/estilizado/mantis_normal_1024.jpg"
-dest_files=["res://.godot/imported/mantis_normal_1024.jpg-cb7d0882d202d91c5f27bcf36faebe61.ctex"]
+source_file="res://modelos/estilizado/avispa_color.png"
+dest_files=["res://.godot/imported/avispa_color.png-969766ab74a79ac09cc4612d9791f9ba.ctex"]
 
 [params]
 
@@ -27,7 +24,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 mipmaps/preserve_alpha_test_coverage=false
 mipmaps/alpha_test_threshold=0.5

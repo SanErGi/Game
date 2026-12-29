@@ -50,6 +50,7 @@ var guia := Guia.new(self)
 var color_mio := ColorPickerButton.new()
 var color_rival := ColorPickerButton.new()
 var marca := OptionButton.new()
+var estilo := OptionButton.new()
 var vida := OptionButton.new()
 var detallados := CheckButton.new()
 var plantas := CheckButton.new()
@@ -327,6 +328,10 @@ func _crear_opciones() -> void:
 	for texto: String in ["Círculo", "Suelo iluminado", "Contorno", "Cuerpo teñido"]:
 		marca.add_item(texto)
 	rejilla.add_child(marca)
+	_etiqueta(rejilla, "Estilo")
+	for texto: String in ["Estilizado", "Realista"]:
+		estilo.add_item(texto)
+	rejilla.add_child(estilo)
 	_etiqueta(rejilla, "Barras de vida")
 	for texto: String in ["Al recibir daño", "Siempre", "Por escuadrón"]:
 		vida.add_item(texto)
@@ -353,10 +358,11 @@ func _crear_opciones() -> void:
 		barra.value_changed.connect(func(_v: float) -> void: opcion_cambiada.emit())
 		rejilla.add_child(barra)
 	# Sin foco: si no, tras tocar una opción, el espacio la cambiaría en vez de pausar.
-	for control: Control in [color_mio, color_rival, marca, vida, detallados, plantas, fondo_vivo, destellos, sangre]:
+	for control: Control in [color_mio, color_rival, marca, estilo, vida, detallados, plantas, fondo_vivo, destellos, sangre]:
 		control.focus_mode = Control.FOCUS_NONE
 	volumen_efectos.drag_ended.connect(func(_cambia: bool) -> void: pulsado.emit())
 	marca.item_selected.connect(func(_n: int) -> void: opcion_cambiada.emit())
+	estilo.item_selected.connect(func(_n: int) -> void: opcion_cambiada.emit())
 	vida.item_selected.connect(func(_n: int) -> void: opcion_cambiada.emit())
 	sangre.item_selected.connect(func(_n: int) -> void: opcion_cambiada.emit())
 	detallados.toggled.connect(func(_si: bool) -> void: opcion_cambiada.emit())

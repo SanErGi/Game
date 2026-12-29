@@ -4,7 +4,7 @@ render_mode cull_disabled, depth_prepass_alpha, shadows_disabled;
 
 uniform sampler2D textura_color : source_color, filter_linear_mipmap_anisotropic;
 uniform vec3 color_bando : source_color = vec3(0.2, 0.5, 1.0);
-uniform float viveza = 0.0; // PRUEBA de estilo
+uniform float viveza = 0.0; // Más de 0 en el estilo estilizado.
 uniform float tinte : hint_range(0.0, 1.0) = 0.0;
 
 void fragment() {

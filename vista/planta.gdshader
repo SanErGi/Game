@@ -4,6 +4,7 @@ render_mode cull_disabled;
 
 #include "res://vista/pisadas.gdshaderinc"
 
+uniform float pintado : hint_range(0.0, 1.0) = 0.0; // Estilo estilizado.
 uniform float viento = 0.16;
 varying float tono;
 
@@ -21,9 +22,12 @@ void vertex() {
 
 void fragment() {
 	ALBEDO = COLOR.rgb * mix(vec3(0.78, 0.84, 0.8), vec3(1.2, 1.1, 0.95), tono);
+	// Pintadas: el pie más oscuro y azulado, la punta más clara. El amarillo ácido tira a verde. Las flores no cambian.
+	float verde = smoothstep(0.02, 0.12, COLOR.g - max(COLOR.r, COLOR.b));
+	ALBEDO = mix(ALBEDO, ALBEDO * mix(vec3(0.32, 0.55, 0.85), vec3(0.72, 0.95, 0.95), smoothstep(0.0, 0.8, COLOR.a)), pintado * verde);
 	// Las dos caras reciben la luz igual y el sol se trasluce un poco.
 	NORMAL = normalize(FRONT_FACING ? NORMAL : -NORMAL);
-	BACKLIGHT = COLOR.rgb * 0.45;
+	BACKLIGHT = COLOR.rgb * mix(0.45, 0.45 - 0.25 * verde, pintado);
 	ROUGHNESS = 0.7;
 	SPECULAR = 0.25;
 }

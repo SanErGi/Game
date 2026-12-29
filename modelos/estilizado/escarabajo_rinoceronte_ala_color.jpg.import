@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cugq7fnlyage5"
-path="res://.godot/imported/hormiga_obrera_hormiga_rugosidad.jpg-2357800a00427640ad9180cd344d6e8f.ctex"
+uid="uid://gax7kmh1nxgw"
+path="res://.godot/imported/escarabajo_rinoceronte_ala_color.jpg-6b6689fd5345c6d9a09233f86090eb7b.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "847051b4837efad74accdf87f17bcfab"
+"md5": "31e86d93c287bf9a1dd9338b6c5f1e31"
 }
 
 [deps]
 
-source_file="res://modelos/estilizado/hormiga_obrera_hormiga_rugosidad.jpg"
-dest_files=["res://.godot/imported/hormiga_obrera_hormiga_rugosidad.jpg-2357800a00427640ad9180cd344d6e8f.ctex"]
+source_file="res://modelos/estilizado/escarabajo_rinoceronte_ala_color.jpg"
+dest_files=["res://.godot/imported/escarabajo_rinoceronte_ala_color.jpg-6b6689fd5345c6d9a09233f86090eb7b.ctex"]
 
 [params]
 

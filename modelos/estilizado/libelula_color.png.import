@@ -2,19 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c6iamrm2yic50"
-path="res://.godot/imported/mantis_color_1024.jpg-0cbe83673c39180b28b21434cd262083.ctex"
+uid="uid://8xno168a3tlf"
+path="res://.godot/imported/libelula_color.png-aae187ec698efb269f56a016f288cca3.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "07d12c6284d84fb2b9a84fd8226ca0e1"
 }
 
 [deps]
 
-source_file="res://modelos/estilizado/mantis_color_1024.jpg"
-dest_files=["res://.godot/imported/mantis_color_1024.jpg-0cbe83673c39180b28b21434cd262083.ctex"]
+source_file="res://modelos/estilizado/libelula_color.png"
+dest_files=["res://.godot/imported/libelula_color.png-aae187ec698efb269f56a016f288cca3.ctex"]
 
 [params]
 
@@ -27,7 +24,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 mipmaps/preserve_alpha_test_coverage=false
 mipmaps/alpha_test_threshold=0.5
