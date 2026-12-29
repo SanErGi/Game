@@ -611,6 +611,8 @@ func _tirar_hilo(i: int, hueso: String, o: int, sale: float, llega: float) -> vo
 	if con_huesos:
 		esqueleto = _cuerpos[i].get_node(_cuerpos[i].skeleton)
 		n = esqueleto.find_bone(hueso)
+		if n < 0:  # La araña estilizada tiene dos pares de manos; la realista, tres.
+			n = esqueleto.find_bone(hueso.replace("3", "2"))
 	var a_un_lado := Vector3(randf_range(-0.15, 0.15), randf_range(0.4, 0.62), randf_range(-0.15, 0.15)) * _alto[o]
 	hilos.lanzar(func() -> Vector3:
 			if n < 0:
