@@ -291,10 +291,12 @@ func _crear_con_huesos() -> void:
 	var materiales: Array[ShaderMaterial] = []
 	for lado in 2:
 		materiales.append(_material_cuerpo(lado,
-			preload("res://vista/bicho_huesos.gdshader"), preload("res://vista/contorno_huesos.gdshader")))
+			preload("res://vista/bicho_estilizado.gdshader") if Estilizado.activo else preload("res://vista/bicho_huesos.gdshader"),
+			preload("res://vista/contorno_huesos.gdshader")))
+		materiales[lado].set_shader_parameter("con_texturas", false)
 	var rotos: Array[ShaderMaterial] = []
 	for lado in 2:
-		rotos.append(_nuevo_material(lado, preload("res://vista/bicho_roto.gdshader")))
+		rotos.append(_nuevo_material(lado, _sombreador_roto(Estilizado.activo)))
 		rotos[lado].set_shader_parameter("con_texturas", false)
 		_rotos.append(rotos[lado])
 	var animaciones := Animaciones.crear()
@@ -337,6 +339,10 @@ func _crear_con_huesos() -> void:
 		triangulos_totales += Figuras.triangulos(malla)
 
 
+func _sombreador_roto(estilizado: bool) -> Shader:
+	return preload("res://vista/bicho_roto_estilizado.gdshader") if estilizado else preload("res://vista/bicho_roto.gdshader")
+
+
 func _poder_romper(tipo: String, cuerpo: MeshInstance3D, esqueleto: Skeleton3D, es_ala: Array[bool], rotos: Array[Material]) -> void:
 	_cuerpos.append(cuerpo)
 	_roturas.append(Rotura.de(tipo, cuerpo, esqueleto, es_ala))
@@ -368,20 +374,26 @@ func _crear_modelo(i: int, tipo: String, materiales: Dictionary) -> void:
 				material.set_shader_parameter("textura_color", original.albedo_texture)
 				material.set_shader_parameter("textura_normal", original.normal_texture)
 				material.set_shader_parameter("textura_rugosidad", original.roughness_texture)
+				var pintura := Estilizado.pintura(tipo)
+				if pintura != null and not es_ala:
+					material.shader = preload("res://vista/bicho_estilizado.gdshader")
+					material.set_shader_parameter("textura_color", pintura)
+				elif pintura != null:
+					material.set_shader_parameter("viveza", 1.0)
 				materiales[clave] = material
 				if i == combate.jefe and not es_ala and Modelos.es_prestado(tipo):
 					material.set_shader_parameter("barniz", BARNIZ_JEFE)
 					material.set_shader_parameter("barnizado", 0.6)
 					_piel_del_jefe.append(material)
 					var cuerno := StandardMaterial3D.new()
-					cuerno.albedo_color = Color("3a3018")
+					cuerno.albedo_color = Color("9a7636") if Estilizado.activo else Color("3a3018")
 					cuerno.roughness = 0.35
 					if material.next_pass != null:
 						cuerno.next_pass = material.next_pass
 					Modelos.poner_cuerno(modelo, cuerno)
 				var roto := material
 				if not es_ala:
-					roto = _nuevo_material(combate.bando[i], preload("res://vista/bicho_roto.gdshader"))
+					roto = _nuevo_material(combate.bando[i], _sombreador_roto(pintura != null))
 					_rotos.append(roto)
 					for textura: String in ["textura_color", "textura_normal", "textura_rugosidad"]:
 						roto.set_shader_parameter(textura, material.get_shader_parameter(textura))

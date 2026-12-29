@@ -58,17 +58,18 @@ static var _armas := {}
 ## El arma es la parte del cuerpo que más deprisa avanza hacia delante al atacar: la cuchilla, la pinza, el cuerno, la
 ## pata del saltamontes. Así vale también para los modelos nuevos sin apuntar nada. Las excepciones, en ARMAS.
 static func medir(tipo: String, figura: Node3D, animador: AnimationPlayer, esqueleto: Skeleton3D, rotura: Rotura) -> void:
-	if _armas.has(tipo):
+	var clave := Estilizado.clave(tipo)
+	if _armas.has(clave):
 		return
-	_armas[tipo] = {}
+	_armas[clave] = {}
 	for ataque in Ataques.NOMBRES:
 		if animador.has_animation(ataque):
-			_armas[tipo][ataque] = _medir(ataque, ARMAS.get(tipo, {}).get(ataque, ""), figura, animador, esqueleto, rotura)
+			_armas[clave][ataque] = _medir(ataque, ARMAS.get(tipo, {}).get(ataque, ""), figura, animador, esqueleto, rotura)
 
 
 ## Hay que haberlo medido antes.
 static func arma_de(tipo: String, ataque := "atacar") -> Arma:
-	return _armas[tipo][ataque]
+	return _armas[Estilizado.clave(tipo)][ataque]
 
 
 static func _medir(ataque: String, hueso_del_arma: String, figura: Node3D, animador: AnimationPlayer, esqueleto: Skeleton3D, rotura: Rotura) -> Arma:

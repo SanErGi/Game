@@ -23,13 +23,14 @@ static var _recogidas := {}  # animaciones ya cambiadas: son las mismas para tod
 
 
 static func escena(tipo: String) -> PackedScene:
-	if not _escenas.has(tipo):
-		var ruta := "res://modelos/%s.glb" % tipo
+	var clave := Estilizado.clave(tipo)
+	if not _escenas.has(clave):
+		var ruta := Estilizado.modelo(tipo)
 		if ResourceLoader.exists(ruta):
-			_escenas[tipo] = load(ruta)
+			_escenas[clave] = load(ruta)
 		else:
-			_escenas[tipo] = escena(PRESTADOS[tipo]) if PRESTADOS.has(tipo) else null
-	return _escenas[tipo]
+			_escenas[clave] = escena(PRESTADOS[tipo]) if PRESTADOS.has(tipo) else null
+	return _escenas[clave]
 
 
 ## Devuelve el modelo mirando a -Z y con 1 m de alto, como las figuras provisionales.
@@ -38,8 +39,8 @@ static func crear(tipo: String) -> Node3D:
 	modelo.rotation.y = PI
 	modelo.scale = Vector3.ONE / ALTO_DE_TRABAJO
 	var animador := animador_de(modelo)
-	if RECOGER.has(tipo) and not _recogidas.has(tipo):
-		_recogidas[tipo] = true
+	if RECOGER.has(tipo) and not _recogidas.has(Estilizado.clave(tipo)):
+		_recogidas[Estilizado.clave(tipo)] = true
 		_recoger(modelo, animador, RECOGER[tipo])
 	for nombre in EN_BUCLE:
 		animador.get_animation(nombre).loop_mode = Animation.LOOP_LINEAR

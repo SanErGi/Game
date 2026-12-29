@@ -224,6 +224,7 @@ func _leer_opciones() -> void:
 	interfaz.color_mio.color = archivo.get_value("bando", "mio", vista.colores[0])
 	interfaz.color_rival.color = archivo.get_value("bando", "rival", vista.colores[1])
 	interfaz.marca.selected = archivo.get_value("bando", "marca", VistaCombate.Marca.CONTORNO)
+	interfaz.estilo.selected = 0 if archivo.get_value("grafica", "estilizado", true) else 1
 	interfaz.vida.selected = archivo.get_value("bando", "vida", VistaCombate.Vida.AL_HERIR)
 	interfaz.detallados.set_pressed_no_signal(archivo.get_value("bando", "detallados", true))
 	interfaz.plantas.set_pressed_no_signal(archivo.get_value("grafica", "plantas", true))
@@ -237,6 +238,11 @@ func _leer_opciones() -> void:
 
 func _pasar_opciones() -> void:
 	vista.unidades = DatosJuego.unidades_y_jefes()
+	if Estilizado.activo != (interfaz.estilo.selected == 0):
+		Estilizado.activo = interfaz.estilo.selected == 0
+		Estilizado.ambientar(get_world_3d().environment)
+		pradera.pintar()
+		interfaz.retratos.repetir()
 	vista.cambiar_color(Combate.AZUL, interfaz.color_mio.color)
 	vista.cambiar_color(Combate.ROJO, interfaz.color_rival.color)
 	vista.marca = interfaz.marca.selected as VistaCombate.Marca
@@ -252,8 +258,9 @@ func _pasar_opciones() -> void:
 
 func _aplicar_opciones() -> void:
 	var marca_antes := vista.marca
+	var estilo_antes := Estilizado.activo
 	_pasar_opciones()
-	if marca_antes != vista.marca or vista.con_huesos != interfaz.detallados.button_pressed:
+	if marca_antes != vista.marca or estilo_antes != Estilizado.activo or vista.con_huesos != interfaz.detallados.button_pressed:
 		vista.preparar(vista.combate, interfaz.detallados.button_pressed)
 	var archivo := ConfigFile.new()
 	archivo.set_value("bando", "mio", interfaz.color_mio.color)
@@ -262,6 +269,7 @@ func _aplicar_opciones() -> void:
 	archivo.set_value("bando", "vida", interfaz.vida.selected)
 	archivo.set_value("bando", "detallados", interfaz.detallados.button_pressed)
 	archivo.set_value("grafica", "plantas", interfaz.plantas.button_pressed)
+	archivo.set_value("grafica", "estilizado", Estilizado.activo)
 	archivo.set_value("grafica", "vida", interfaz.fondo_vivo.button_pressed)
 	archivo.set_value("grafica", "destellos", interfaz.destellos.button_pressed)
 	archivo.set_value("grafica", "sangre", interfaz.sangre.selected)

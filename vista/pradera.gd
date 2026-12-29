@@ -20,6 +20,7 @@ var _relieve := FastNoiseLite.new()
 var _plantas := Node3D.new()
 var _cesped: MultiMeshInstance3D
 var _que_se_apartan: Array[ShaderMaterial] = []
+var _pintables: Array[ShaderMaterial] = []
 var _flores: Array[Vector3] = []  # lo alto de cada flor
 var vida: VidaDeFondo
 
@@ -52,7 +53,15 @@ func _init() -> void:
 	for material: ShaderMaterial in [hoja, flor, _cesped.material_override]:
 		material.set_shader_parameter("pisadas", vida.pisadas.get_texture())
 		_que_se_apartan.append(material)
+		_pintables.append(material)
+	pintar()
 	mostrar_vida(true)
+
+
+## Con el estilo que haya puesto ahora.
+func pintar() -> void:
+	for material in _pintables:
+		material.set_shader_parameter("pintado", Estilizado.pintado())
 
 
 ## Se puede quitar la vegetación en ordenadores justos; el suelo se queda.
@@ -112,6 +121,7 @@ func _crear_suelo() -> void:
 	material.set_shader_parameter("hierba_normal", preload("res://vista/texturas/hierba_normal.jpg"))
 	material.set_shader_parameter("manchas", MANCHAS)
 	suelo.material_override = material
+	_pintables.append(material)
 	add_child(suelo)
 
 

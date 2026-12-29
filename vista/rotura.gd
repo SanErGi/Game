@@ -38,9 +38,10 @@ static var _hechas := {}
 
 ## La rotura de un tipo; se calcula una vez. es_ala: por superficie, para no tapar con carne los cortes de las alas.
 static func de(tipo: String, cuerpo: MeshInstance3D, esqueleto: Skeleton3D, es_ala: Array[bool]) -> Rotura:
-	if not _hechas.has(tipo):
-		_hechas[tipo] = Rotura.new(cuerpo.mesh, cuerpo.skin, esqueleto, es_ala)
-	return _hechas[tipo]
+	var clave := Estilizado.clave(tipo)
+	if not _hechas.has(clave):
+		_hechas[clave] = Rotura.new(cuerpo.mesh, cuerpo.skin, esqueleto, es_ala)
+	return _hechas[clave]
 
 
 func _init(entera: Mesh, piel: Skin, esqueleto: Skeleton3D, es_ala: Array[bool]) -> void:
