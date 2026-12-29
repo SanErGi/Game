@@ -10,7 +10,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ataques import MODELOS, aleteo, anillos, con, escribe_una, lados
+from ataques import ruta_de, aleteo, anillos, con, escribe_una, lados
 from esqueleto import Cuerpo, Glb, hacia
 
 
@@ -132,6 +132,16 @@ def saltamontes():
     return dict(claves=[(0, {}, ''), (12, a, 'suave')] + [(12 + 4 * k, b if k % 2 else a, 'suave') for k in range(1, 15)] + [(84, {}, 'suave')], retraso={'abdomen1': 1, 'abdomen2': 2})
 
 
+def mariquita():
+    """Entreabre la cúpula, la sacude para recolocarla y la cierra; luego chasquea las pinzas."""
+    alza = lados(mov=(0, .02, -.02), pelvis=(5, 0, 0), chest=(8, 0, 0), head=(-6, 0, 0), elytron_L=(16, 0, -18), arm_L=hacia(.85, .10, -.60), forearm_L=hacia(.40, -.60, -.75))
+    def sacude(x):
+        return {**alza, 'mov': (.03 * x, .02, -.06), 'pelvis': (5, 0, 5 * x), 'chest': (8, 5 * x, 8 * x), 'head': (-6, 0, -12 * x)}
+    abre, cierra = (lados(mov=(0, -.02, -.04), chest=(6, 0, 0), head=(4, 0, 12), mandible_L=(0, 0, g)) for g in (30, -20))
+    return dict(claves=[(0, {}, ''), (12, alza, 'suave'), (17, sacude(1), 'suave'), (22, sacude(-1), 'suave'), (27, sacude(1), 'suave'), (32, sacude(-1), 'suave'), (42, lados(chest=(4, 0, 0)), 'golpe'),
+                        (52, abre, 'suave'), (55, cierra, 'golpe'), (61, abre, 'suave'), (64, cierra, 'golpe'), (80, {}, 'suave')])
+
+
 # ---------------------------------------------------------------- Al ganar
 
 def gana_hormiga_obrera():
@@ -241,17 +251,29 @@ def gana_saltamontes():
     return dict(claves=[(0, {}, ''), (8, encoge, 'suave'), (15, salta, 'freno'), (23, encoge, 'golpe'), (28, encoge, 'suave'), (35, salta, 'freno'), (43, encoge, 'golpe'), (50, encoge, 'suave'), (68, {}, 'suave')], retraso={'wingH.L': 1, 'wingH.R': 1, 'abdomen1': 1, 'abdomen2': 2})
 
 
+def gana_mariquita():
+    """Se golpea el pecho dos veces y ruge con los brazos en alto y la cúpula abierta de par en par."""
+    def pecho(s):
+        a, b = ('L', 'R') if s > 0 else ('R', 'L')
+        return {**lados(mov=(0, .04, -.10), pelvis=(-4, 0, 6 * s), chest=(-8, 0, 8 * s), head=(-6, 0, -8 * s)), f'arm.{a}': hacia(.75 * s, -.70, -.25), f'forearm.{a}': hacia(-.80 * s, -.50, .30), f'hand.{a}': hacia(-.8 * s, .1, .3),
+                f'arm.{b}': hacia(-.95 * s, -.35, .05), f'forearm.{b}': hacia(-.20 * s, -.80, .70)}
+    ruge = lambda x: lados(mov=(.03 * x, .04, .02), pelvis=(-6, 0, 0), spine=(-8, 0, 3 * x), chest=(-12, 0, 4 * x), neck=(-8, 0, 0), head=(-18, 0, -6 * x), arm_L=hacia(.85, -.10, .70), forearm_L=hacia(.35, -.25, 1), dedos_L=(-20, 0, 0),
+                           mandible_L=(0, 0, 32), elytron_L=(34, 0, -36), ant1_L=(-20, 0, 0))
+    return dict(claves=[(0, {}, ''), (7, pecho(1), 'golpe'), (13, pecho(-1), 'golpe'), (19, pecho(1), 'golpe'), (25, pecho(-1), 'golpe'), (33, ruge(0), 'freno'), (40, ruge(1), 'suave'), (47, ruge(-1), 'suave'), (54, ruge(0), 'suave'), (72, {}, 'suave')])
+
+
 GESTOS = {
     'hormiga_obrera': (hormiga_obrera, gana_hormiga_obrera), 'escorpion': (escorpion, gana_escorpion), 'mantis': (mantis, gana_mantis),
     'ciempies': (ciempies, gana_ciempies), 'milpies': (milpies, gana_milpies), 'arana_tejedora': (arana_tejedora, gana_arana_tejedora),
     'escarabajo_rinoceronte': (escarabajo_rinoceronte, gana_escarabajo_rinoceronte), 'avispa': (avispa, gana_avispa),
     'libelula': (libelula, gana_libelula), 'saltamontes': (saltamontes, gana_saltamontes),
+    'mariquita': (mariquita, gana_mariquita),
 }
 
 if __name__ == '__main__':
     for tipo, (gesto, gana) in GESTOS.items():
         if len(sys.argv) < 2 or tipo in sys.argv[1:]:
-            ruta = os.path.join(MODELOS, tipo + '.glb')
+            ruta = ruta_de(tipo)
             glb = Glb(ruta)
             cuerpo = Cuerpo(glb)
             escribe_una(glb, cuerpo, 'gesto', gesto)

@@ -76,7 +76,8 @@ Aros sobre los bichos: amarillo, inmovilizado; verde, envenenado; morado, pega m
   Lo que se mueve en ella es `vida_de_fondo.gd` (polen, mariposas y pájaro) y `pisadas.gd` (la hierba que apartan los bichos).
   `estilizado.gd` dice qué estilo se ve y de dónde salen sus modelos y pinturas: `modelos/estilizado/`. Se generan con
   `modelos/estilizado/fuente/pinta.py` a partir de los de `modelos/`, así que hay que volver a pasarlo (`python3 pinta.py mantis ..`)
-  si cambia un modelo o una animación. Los colores de cada criatura están en `PAL` y lo que se agranda, en `ESC`.
+  si cambia un modelo o una animación. La mariquita se diseñó ya en este estilo y no pasa por ahí: su modelo solo está en `modelos/estilizado/`, y
+  sus movimientos de base salen de `modelos/fuente/mariquita.py`. Los colores de cada criatura están en `PAL` y lo que se agranda, en `ESC`.
   Los efectos de golpes y habilidades son `efectos.gd` y `efectos.gdshader`.
   Al morir, los bichos se rompen: `rotura.gd` parte la malla de cualquier modelo por los huesos (lista `CORTES`) y
   `golpe.gd` averigua con qué, por dónde y hacia dónde le ha dado el último golpe, según el punto por el que pasa el arma en la animación de quien ataca. `pedazos.gd` lleva la física: corta las articulaciones por las que pasa el arma y deja caer lo demás como un cuerpo articulado. Los restos y las manchas se quedan hasta el siguiente combate. Un modelo nuevo no necesita nada especial si nombra los huesos como los demás.
@@ -98,7 +99,7 @@ Aros sobre los bichos: amarillo, inmovilizado; verde, envenenado; morado, pega m
 
 - Solo un rival tiene jefe grande. Los otros cuatro sacan una unidad normal con más nivel. El titán usa el modelo del rinoceronte agrandado, con un
   cuerno añadido, hasta que exista `modelos/titan_hercules.glb`.
-- La hormiga obrera, la libélula, el escarabajo rinoceronte, el escorpión, la mantis, la araña tejedora, la avispa, el saltamontes, el ciempiés y el milpiés usan su modelo de Blender. La mariquita, la hormiga soldado, la hormiga bala y el escarabajo bombardero son figuras provisionales.
+- La hormiga obrera, la libélula, el escarabajo rinoceronte, el escorpión, la mantis, la araña tejedora, la avispa, el saltamontes, el ciempiés, el milpiés y la mariquita usan su modelo de Blender. La hormiga soldado, la hormiga bala y el escarabajo bombardero son figuras provisionales.
 - La música y los sonidos son una primera versión, hecha por programa y sin oído humano que la haya revisado.
 - El rival solo mira tu ejército para comprar: no mueve sus escuadrones según dónde pones los tuyos.
 - El equilibrio se ha ajustado con un jugador automático, no con personas.

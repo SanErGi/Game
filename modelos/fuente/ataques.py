@@ -14,6 +14,14 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from esqueleto import Cuerpo, Glb, hacia
 
 MODELOS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
+
+
+def ruta_de(tipo):
+    """Las criaturas diseñadas ya en el estilo estilizado solo tienen modelo en modelos/estilizado."""
+    ruta = os.path.join(MODELOS, tipo + '.glb')
+    return ruta if os.path.exists(ruta) else os.path.join(MODELOS, 'estilizado', tipo + '.glb')
+
+
 onda = lambda f, periodo, fase=0.: math.sin(2 * math.pi * (f / periodo - fase))
 
 
@@ -402,6 +410,41 @@ def saltamontes_3():
     return dict(claves=[(0, {}, ''), (4, arma, 'freno'), (7, rasga(1, .30), 'golpe'), (10, rasga(-1, .34), 'golpe'), (13, rasga(1, .36), 'golpe'), (16, rasga(-1, .34), 'golpe'), (28, {}, 'suave')], retraso={'hand.L': .5, 'hand.R': .5})
 
 
+def mariquita():
+    """Esconde la cabeza, se gira y embiste de espaldas: pega con la cúpula, que es lo más duro que tiene."""
+    arma = lados(mov=(.03, .12, -.16), pelvis=(8, 0, -22), spine=(8, 0, -10), chest=(8, 0, -12), neck=(10, 0, 4), head=(20, 0, 8), arm_L=hacia(.70, -.45, -.65), forearm_L=hacia(-.15, -.85, -.35), pieL=(.08, 0, 0, 0), ant1_L=(30, 0, 0))
+    choca = lados(mov=(.04, -.46, -.20), pelvis=(6, -8, 58), spine=(6, -8, 26), chest=(8, -8, 30), neck=(18, 0, 6), head=(26, 0, 10), arm__L=hacia(.33, .48, -.75), forearm__L=hacia(.84, -.17, .1), arm__R=hacia(.58, -.07, -.75), forearm__R=hacia(.43, .74, .1), ant1_L=(40, 0, 0))
+    choca.update(pieL=(-.04, .02, 0, 24), pieR=(.10, -.44, 0, 0))
+    bota = {**choca, 'mov': (.04, -.36, -.14), 'chest': (4, -4, 22), 'spine': (4, -4, 20)}
+    return dict(claves=[(0, {}, ''), (5, arma, 'freno'), (9, choca, 'golpe'), (12, bota, 'freno'), (15, bota, 'suave'), (30, {}, 'suave')], retraso={'elytron.L': .6, 'elytron.R': .6})
+
+
+def mariquita_2():
+    """Abre las pinzas de par en par, se lanza con la cabeza por delante y las cierra de golpe."""
+    abre = lados(mov=(0, .14, -.12), pelvis=(-8, 0, 0), spine=(-8, 0, 0), chest=(-10, 0, 0), neck=(-8, 0, 0), head=(-10, 0, 0), arm_L=hacia(.85, .35, -.55), forearm_L=hacia(.45, -.65, -.70), mandible_L=(0, 0, 34), elytron_L=(8, 0, -8), ant1_L=(-24, 0, 0))
+    muerde = lados(mov=(0, -.42, -.24), pelvis=(26, 0, 0), spine=(12, 0, 0), chest=(12, 0, 0), neck=(-4, 0, 0), head=(-22, 0, 0), arm_L=hacia(.80, .55, -.40), forearm_L=hacia(.55, .10, -.85), mandible_L=(0, 0, 30), elytron_L=(16, 0, -14), ant1_L=(34, 0, 0))
+    muerde.update(pieL=(.04, -.36, 0, 0), pieR=(-.04, .06, 0, 28))
+    cierra = {**muerde, **lados(mov=(0, -.46, -.22), head=(-14, 0, 0), mandible_L=(0, 0, -20))}
+    cierra.update(pieL=muerde['pieL'], pieR=muerde['pieR'])
+    tira = {**cierra, 'mov': (0, -.34, -.18), 'neck': (-10, 0, 10), 'head': (-20, 0, 16)}
+    return dict(claves=[(0, {}, ''), (5, abre, 'freno'), (8, muerde, 'golpe'), (10, cierra, 'golpe'), (14, tira, 'freno'), (17, tira, 'suave'), (31, {}, 'suave')], retraso={'elytron.L': 1, 'elytron.R': 1, 'head': .3})
+
+
+def mariquita_3():
+    """Dos zarpazos cruzados, con toda la cúpula girando detrás de cada brazo."""
+    def zarpa(s, avance):
+        a, b = ('L', 'R') if s > 0 else ('R', 'L')
+        p = lados(mov=(.05 * s, -avance, -.14), pelvis=(12, 0, -20 * s), spine=(8, 0, -14 * s), chest=(8, 0, -18 * s), head=(-14, 0, 34 * s))
+        p.update({f'arm.{a}': hacia(.15 * s, -1, .05), f'forearm.{a}': hacia(-.65 * s, -.90, -.05), f'hand.{a}': hacia(-.8 * s, -.6, -.2), f'dedos.{a}': (18, 0, 0),
+                  f'arm.{b}': hacia(-.90 * s, .45, -.25), f'forearm.{b}': hacia(-.60 * s, -.65, .35), f'hand.{b}': hacia(-.3 * s, -.9, .3)})
+        p[f'pie{a}'], p[f'pie{b}'] = (.04 * s, -.26, 0, 0), (-.04 * s, .02, 0, 24)
+        return p
+    arma = {**zarpa(-1, -.06), 'pieL': (0, 0, 0, 0), 'pieR': (0, 0, 0, 0), 'pelvis': (2, 0, 14), 'arm.L': hacia(.80, .25, .35), 'forearm.L': hacia(.55, -.55, .65), 'arm.R': hacia(-.6, -.6, -.4), 'forearm.R': hacia(.1, -.9, 0)}
+    uno, dos = zarpa(1, .24), zarpa(-1, .34)
+    dos['pieL'], dos['pieR'] = uno['pieL'], uno['pieR']
+    return dict(claves=[(0, {}, ''), (4, arma, 'freno'), (8, uno, 'golpe'), (10, uno, 'suave'), (15, dos, 'golpe'), (18, dos, 'suave'), (31, {}, 'suave')], retraso={'hand.L': .4, 'hand.R': .4, 'elytron.L': .8, 'elytron.R': .8})
+
+
 ATAQUES = {
     'hormiga_obrera': [hormiga_obrera, hormiga_obrera_2, hormiga_obrera_3],
     'escorpion': [escorpion, escorpion_2, escorpion_3],
@@ -413,11 +456,12 @@ ATAQUES = {
     'avispa': [avispa, avispa_2, avispa_3],
     'libelula': [libelula, libelula_2, libelula_3],
     'saltamontes': [saltamontes, saltamontes_2, saltamontes_3],
+    'mariquita': [mariquita, mariquita_2, mariquita_3],
 }
 
 
 def escribe(tipo):
-    ruta = os.path.join(MODELOS, tipo + '.glb')
+    ruta = ruta_de(tipo)
     glb = Glb(ruta)
     cuerpo = Cuerpo(glb)
     for n, ataque in enumerate(ATAQUES[tipo]):

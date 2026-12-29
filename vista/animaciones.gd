@@ -36,24 +36,6 @@ const GOLPE_IZQUIERDA := [
 ## +x echa hacia atrás lo que está arriba y levanta hacia delante lo que cuelga. "_x" es lo mismo a los dos lados, reflejado.
 ## "baja", "avanza" y "lado": metros que se mueve la cadera; "lado", hacia su derecha. "pasos": metros que se separan los pies, el izquierdo hacia delante.
 const ATAQUES := {
-	"mariquita": [
-		# Mete la cabeza y las patas y gira como una peonza: pega con la cúpula del caparazón.
-		[[4, "freno", {"baja": 0.07, "vuelta": 50, "pecho": Vector3(-10, 0, 0), "cuello": Vector3(-25, 0, 0), "brazo_x": Vector3(30, 0, 25), "antebrazo_x": Vector3(60, 0, 0)}],
-			[8, "golpe", {"baja": 0.05, "avanza": 0.24, "vuelta": -180, "pecho": Vector3(24, 0, 0), "cuello": Vector3(-45, 0, 0), "brazo_x": Vector3(50, 0, 20), "antebrazo_x": Vector3(80, 0, 0)}],
-			[13, "freno", {"baja": 0.08, "avanza": 0.08, "vuelta": -360, "pecho": Vector3(-12, 0, 0), "cuello": Vector3(-20, 0, 0), "brazo_x": Vector3(20, 0, -30)}],
-			[22, "suave", {"vuelta": -360}]],
-		# Se encoge y salta de cabeza, con todo el peso del caparazón detrás.
-		[[5, "freno", {"baja": 0.14, "avanza": -0.09, "pasos": 0.12, "pecho": Vector3(-24, 0, 0), "cuello": Vector3(20, 0, 0), "brazo_x": Vector3(-35, 0, 25)}],
-			[8, "golpe", {"baja": -0.05, "avanza": 0.28, "pasos": 0.16, "cadera": Vector3(-26, 0, 0), "pecho": Vector3(-46, 0, 0), "cuello": Vector3(-14, 0, 0), "brazo_x": Vector3(-60, 0, 30)}],
-			[12, "freno", {"baja": 0.06, "avanza": 0.12, "pasos": 0.16, "pecho": Vector3(-8, 0, 0), "cuello": Vector3(16, 0, 0), "brazo_x": Vector3(10, 0, 30)}],
-			[22, "suave", {}]],
-		# Dos puñetazos seguidos, cada uno con el caparazón girando detrás.
-		[[3, "freno", {"baja": 0.04, "avanza": -0.05, "pasos": 0.14, "vuelta": -34, "pecho": Vector3(6, 0, 0), "brazo_d": Vector3(20, 0, 20), "antebrazo_d": Vector3(45, 0, 0), "brazo_i": Vector3(50, 0, 0)}],
-			[6, "golpe", {"baja": 0.05, "avanza": 0.18, "pasos": 0.2, "vuelta": 44, "pecho": Vector3(-14, 0, 0), "brazo_d": Vector3(86, 0, -10), "antebrazo_d": Vector3(-72, 0, 0), "brazo_i": Vector3(0, 0, -25), "antebrazo_i": Vector3(60, 0, 0)}],
-			[8, "suave", {"baja": 0.05, "avanza": 0.16, "pasos": 0.2, "vuelta": 38, "pecho": Vector3(-12, 0, 0), "brazo_d": Vector3(74, 0, -8), "antebrazo_d": Vector3(-56, 0, 0), "brazo_i": Vector3(0, 0, -25), "antebrazo_i": Vector3(60, 0, 0)}],
-			[11, "golpe", {"baja": 0.05, "avanza": 0.24, "pasos": 0.2, "vuelta": -44, "pecho": Vector3(-16, 0, 0), "brazo_i": Vector3(86, 0, 10), "antebrazo_i": Vector3(-72, 0, 0), "brazo_d": Vector3(0, 0, 25), "antebrazo_d": Vector3(60, 0, 0)}],
-			[22, "suave", {}]],
-	],
 	"hormiga_soldado": [
 		# Junta los dos escudos, embiste como un muro y los abre de golpe para meter las mandíbulas.
 		[[3, "freno", {"baja": 0.08, "avanza": -0.07, "pasos": 0.1, "pecho": Vector3(-12, 0, 0), "cuello": Vector3(-20, 0, 0), "brazo_x": Vector3(20, 12, -10), "antebrazo_x": Vector3(-8, 0, 0), "abdomen": Vector3(20, 0, 0)}],
@@ -118,15 +100,6 @@ const ATAQUES := {
 
 ## La de cada habilidad. El gesto llega en los fotogramas 6 a 8, y el efecto con él: es el "gesto" de datos/habilidades.json.
 const HABILIDADES := {
-	# Líquido tóxico: se encoge sobre el vientre, revienta hacia fuera y se sacude para salpicar a todos.
-	"mariquita": [
-		[3, "freno", {"baja": 0.15, "avanza": -0.03, "pecho": Vector3(-34, 0, 0), "cuello": Vector3(-24, 0, 0), "brazo_x": Vector3(60, 0, -14), "antebrazo_x": Vector3(70, 0, 0)}],
-		[6, "golpe", {"baja": -0.03, "abre": 16, "pecho": Vector3(26, 0, 0), "cuello": Vector3(22, 0, 0), "brazo_x": Vector3(20, 0, 84), "antebrazo_x": Vector3(-8, 0, 0)}],
-		[10, "suave", {"baja": 0.07, "abre": 16, "vuelta": 34, "pecho": Vector3(14, 0, 9), "cuello": Vector3(12, 0, -10), "brazo_x": Vector3(26, 0, 70), "antebrazo_x": Vector3(6, 0, 0)}],
-		[14, "suave", {"baja": 0.04, "abre": 16, "vuelta": -34, "pecho": Vector3(14, 0, -9), "cuello": Vector3(12, 0, 10), "brazo_x": Vector3(26, 0, 78), "antebrazo_x": Vector3(-6, 0, 0)}],
-		[18, "suave", {"baja": 0.07, "abre": 12, "vuelta": 20, "pecho": Vector3(8, 0, 5), "cuello": Vector3(6, 0, -6), "brazo_x": Vector3(22, 0, 52), "antebrazo_x": Vector3(4, 0, 0)}],
-		[28, "suave", {}],
-	],
 	# Furia: ruge con la cabezota atrás y golpea un escudo contra otro, dos veces.
 	"hormiga_soldado": [
 		[4, "freno", {"baja": 0.13, "avanza": -0.03, "pasos": 0.12, "pecho": Vector3(-30, 0, 0), "cuello": Vector3(-22, 0, 0), "brazo_x": Vector3(34, 0, 12), "antebrazo_x": Vector3(20, 0, 0), "abdomen": Vector3(-20, 0, 0)}],
@@ -160,24 +133,6 @@ const HABILIDADES := {
 
 ## Lo que hace mientras espera y al ganar: los modelos los sacan de modelos/fuente/gestos.py.
 const GESTOS := {
-	# Se queda mirando a un lado y a otro y se frota las manos.
-	"mariquita": [
-		[[12, "suave", {"vuelta": 14, "cuello": Vector3(6, 0, 0), "cabeza": Vector3(4, 34, 0), "brazo_x": Vector3(30, 0, 8)}],
-		[24, "suave", {"vuelta": 14, "cuello": Vector3(6, 0, 0), "cabeza": Vector3(4, 34, 0), "brazo_x": Vector3(30, 0, 8)}],
-		[36, "suave", {"vuelta": -14, "cuello": Vector3(6, 0, 0), "cabeza": Vector3(4, -34, 0), "brazo_x": Vector3(30, 0, 8)}],
-		[48, "suave", {"vuelta": -14, "cuello": Vector3(6, 0, 0), "cabeza": Vector3(4, -34, 0), "brazo_x": Vector3(30, 0, 8)}],
-		[56, "suave", {"baja": 0.04, "pecho": Vector3(-10, 0, 0), "brazo_i": Vector3(64, 0, -18), "brazo_d": Vector3(44, 0, 18), "antebrazo_x": Vector3(50, 0, 0)}],
-		[61, "suave", {"baja": 0.04, "pecho": Vector3(-10, 0, 0), "brazo_i": Vector3(44, 0, -18), "brazo_d": Vector3(64, 0, 18), "antebrazo_x": Vector3(50, 0, 0)}],
-		[66, "suave", {"baja": 0.04, "pecho": Vector3(-10, 0, 0), "brazo_i": Vector3(64, 0, -18), "brazo_d": Vector3(44, 0, 18), "antebrazo_x": Vector3(50, 0, 0)}],
-		[82, "suave", {}]],
-		[[8, "suave", {"baja": 0.18, "pecho": Vector3(-12, 0, 0), "brazo_x": Vector3(-24, 0, 14)}],
-		[14, "freno", {"baja": -0.05, "pecho": Vector3(10, 0, 0), "cuello": Vector3(10, 0, 0), "brazo_x": Vector3(150, 0, 24), "antebrazo_x": Vector3(20, 0, 0)}],
-		[22, "suave", {"baja": 0.18, "pecho": Vector3(-6, 0, 0), "brazo_x": Vector3(110, 0, 40), "antebrazo_x": Vector3(40, 0, 0)}],
-		[28, "freno", {"baja": -0.05, "vuelta": 14, "pecho": Vector3(10, 0, 0), "cuello": Vector3(10, 0, 0), "brazo_x": Vector3(150, 0, 24), "antebrazo_x": Vector3(20, 0, 0)}],
-		[36, "suave", {"baja": 0.18, "pecho": Vector3(-6, 0, 0), "brazo_x": Vector3(110, 0, 40), "antebrazo_x": Vector3(40, 0, 0)}],
-		[42, "freno", {"baja": -0.05, "vuelta": -14, "pecho": Vector3(10, 0, 0), "cuello": Vector3(10, 0, 0), "brazo_x": Vector3(150, 0, 24), "antebrazo_x": Vector3(20, 0, 0)}],
-		[66, "suave", {}]],
-	],
 	# Pasa el peso de una pierna a otra y se da dos golpes en el escudo.
 	"hormiga_soldado": [
 		[[14, "suave", {"lado": 0.07, "baja": 0.04, "cuello": Vector3(8, 0, 0), "cabeza": Vector3(0, 20, 0)}],

@@ -17,7 +17,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from articulaciones import SUELTAS
-from ataques import ATAQUES, MODELOS
+from ataques import ATAQUES, ruta_de
 from esqueleto import A_GLB, Cuerpo, Glb, a_cuaternion, a_matriz, eje_angulo, entre, euler
 
 BASE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'base')
@@ -36,12 +36,13 @@ ANDAR = {
     'saltamontes': (0, 0, 0, 0),
     'avispa': (0, 0, 0, 0),
     'libelula': (0, 0, 0, 0),
+    'mariquita': (7, 8, 13, 13),
 }
 
 # Cuánto lo zarandea un golpe: los ligeros salen despedidos, los pesados casi ni se mueven.
 GOLPE = {
     'hormiga_obrera': 1., 'avispa': 1.05, 'libelula': 1.05, 'saltamontes': 1., 'mantis': .85, 'arana_tejedora': .85, 'ciempies': .7,
-    'escorpion': .6, 'milpies': .5, 'escarabajo_rinoceronte': .5,
+    'escorpion': .6, 'milpies': .5, 'escarabajo_rinoceronte': .5, 'mariquita': .75,
 }
 # Al recibir, los brazos y la cabeza también van sueltos.
 SUELTAS_GOLPE = [(re.compile(p), g) for p, g in [
@@ -205,7 +206,7 @@ def habilidad(cuerpo, base, tipo):
 
 
 def escribe(tipo):
-    ruta = os.path.join(MODELOS, tipo + '.glb')
+    ruta = ruta_de(tipo)
     glb = Glb(ruta)
     cuerpo = Cuerpo(glb)
     base = np.load(os.path.join(BASE, tipo + '.npz'))
