@@ -3,7 +3,7 @@ extends SceneTree
 ##   godot --headless --path . --script res://pruebas/pruebas_estilo.gd
 
 ## Los rediseñados directamente en el estilo nuevo, sin pasar por pinta.py: pueden tener otros huesos y otros tiempos.
-const PROPIOS: Array[String] = []
+const PROPIOS: Array[String] = ["mantis"]
 
 var _fallos := 0
 
