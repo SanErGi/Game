@@ -24,8 +24,6 @@ PAL=dict(
    punta=[],zonas=[(('abdomen2','abdomen3','abdomen4','abdomen5'),('c4c4cc','8c8c98','3c3c48'))],bando=('abdomen2','abdomen3','abdomen4','abdomen5')),
  saltamontes=dict(img='saltamontes_color',caja=('a8bc48','667f24','2c451c'),filo='fff2b0',junta=('5a4a50','2a2030'),ojo=('ffb03a','9a4a14'),
    punta=[],zonas=[(('shin.L','shin.R','tarsus.L','tarsus.R','forearm.L','forearm.R','forearm2.L','forearm2.R'),('e8863a','b04a24','541c28'))]),
- arana_tejedora=dict(img='arana_color',caja=('626a88','30364e','121526'),filo='c9b8a0',junta=('4a2434','1c0d1a'),ojo=('ff5a4a','c01830'),
-   punta=[(('quelicero.L','quelicero.R'),('f0704a','b8283a','4a1028'),1.)],zonas=[(('abdomen',),('c4c4cc','8c8c98','3c3c48'))],bando=('abdomen',)),
  ciempies=dict(img='ciempies_color',caja=('983c26','5c1c1a','240c1c'),filo='f0a860',junta=('43273a','1c0f1e'),ojo=('ffe05a','f09a1f'),
    punta=[],zonas=[(('forcipula.L','forcipula.R','ant1.L','ant1.R','ant2.L','ant2.R','PATAS'),('ffc257','e07f28','8a3018'))]),
  milpies=dict(img='milpies_color',caja=('8c8f40','4f5a24','1f331c'),filo='f0d08a',junta=('4a3a44','1f1822'),ojo=('ffd05a','d0761f'),
@@ -36,7 +34,6 @@ OJO=dict(
  avispa=lambda m,l,t,c:(m[:,0]>2.2*m[:,1])&(t>.12)&(np.abs(c[:,0])>.07),
  libelula=lambda m,l,t,c:(m[:,1]>1.9*m[:,0])&(t>.2),
  saltamontes=lambda m,l,t,c:(np.abs(np.abs(c[:,0])-.075)<.012)&(c[:,1]>2.19)&(t>.15),
- arana_tejedora=lambda m,l,t,c:(m[:,2]>1.3*m[:,1])&(l<.06)&(t<.13),
  ciempies=lambda m,l,t,c:(np.abs(c[:,0])>.08)&(c[:,1]>2.08)&(l<.05)&(t<.065),
  milpies=lambda m,l,t,c:(np.abs(c[:,0])>.1)&(l<.06)&(t<.1),
  escarabajo_rinoceronte=lambda m,l,t,c:(np.abs(np.abs(c[:,0])-.11)<.02)&(l<.03)&(np.abs(c[:,1]-1.63)<.02))
@@ -140,7 +137,6 @@ ESC=dict(
  avispa={'head':1.35,'ab3':1.1,'ab4':1.35,**MANO,**PIE},
  libelula={'head':1.35,'abdomen5':1.25,**MANO,**PIE},
  saltamontes={'head':1.25,'hand2.L':1.2,'hand2.R':1.2,**MANO,**PIE},
- arana_tejedora={'head':1.25,'abdomen':1.15,'quelicero.L':1.2,'quelicero.R':1.2,'hand2.L':1.25,'hand2.R':1.25,'hand3.L':1.25,'hand3.R':1.25,**MANO,**PIE},
  ciempies={'head':1.18,'forcipula.L':1.3,'forcipula.R':1.3,**MANO,**PIE},
  milpies={**MANO,**PIE},
  escarabajo_rinoceronte={'hand.L':1.35,'hand.R':1.35,'head':1.12,**PIE})
