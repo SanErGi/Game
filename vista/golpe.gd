@@ -48,7 +48,7 @@ const ARMAS := {
 	"ciempies": {"atacar2": "head", "atacar3": "tail09"},
 	"libelula": {"atacar2": "abdomen5"},
 	"hormiga_obrera": {"atacar3": "gaster"},
-	"mariquita": {"atacar": "pecho", "atacar2": "cabeza"},
+	"mariquita": {"atacar": "elytron.R", "atacar2": "head"},
 	"hormiga_soldado": {"atacar3": "cabeza"},
 	"hormiga_bala": {"atacar": "abdomen2", "atacar2": "cabeza", "atacar3": "abdomen2"},
 }

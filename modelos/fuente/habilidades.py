@@ -14,7 +14,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ataques import MODELOS, aleteo, anillos, cola, con, escribe_una, lados
+from ataques import ruta_de, aleteo, anillos, cola, con, escribe_una, lados
 from esqueleto import Cuerpo, Glb, hacia
 
 CAE = 12
@@ -159,17 +159,27 @@ def patada():
     return dict(claves=[(0, {}, ''), (3, pliega, 'freno'), (6, suelta, 'golpe'), (11, suelta, 'suave'), (16, vuelve, 'suave'), (20, posa, 'golpe'), (32, {}, 'suave')], retraso={'wingH.L': 1, 'wingH.R': 1})
 
 
+def liquido_toxico():
+    """Mariquita. Se encoge bajo la cúpula, la abre de golpe con los brazos y salpica a los lados sacudiéndose, como cuando sangran por las rodillas para que no se las coman."""
+    encoge = lados(mov=(0, .06, -.26), pelvis=(16, 0, 0), spine=(14, 0, 0), chest=(14, 0, 0), neck=(16, 0, 0), head=(22, 0, 0), arm_L=hacia(.35, -.75, -.70), forearm_L=hacia(-.60, -.75, .20), hand_L=hacia(-.7, -.4, .5), ant1_L=(44, 0, 0), elytron_L=(-3, 0, 0), pieL=(.08, 0, 0, 0))
+    def abre(x):
+        return lados(mov=(.05 * x, -.04, -.08), pelvis=(-6, 0, 5 * x), spine=(-8, 4 * x, 6 * x), chest=(-12, 5 * x, 8 * x), neck=(-6, 0, -6 * x), head=(-14, 0, -10 * x), arm_L=hacia(.95, -.20, .15), forearm_L=hacia(.70, -.45, .60), hand_L=hacia(.5, -.4, .8), dedos_L=(-22, 0, 0),
+                     mandible_L=(0, 0, 30), elytron_L=(30, 0, -34), ant1_L=(-20, 0, 0), pieL=(.08, 0, 0, 0))
+    return dict(claves=[(0, {}, ''), (3, encoge, 'freno'), (6, abre(0), 'golpe'), (10, abre(1), 'suave'), (14, abre(-1), 'suave'), (18, abre(1), 'suave'), (22, abre(0), 'suave'), (34, {}, 'suave')], retraso={'hand.L': .4, 'hand.R': .4})
+
+
 # Cada modelo, con las animaciones que lleva. Vista_combate.gd busca primero la que se llama como la habilidad.
 HABILIDADES = {
     'hormiga_obrera': {'habilidad': marea}, 'escorpion': {'habilidad': aguijon}, 'mantis': {'habilidad': tajo}, 'milpies': {'habilidad': blindaje},
     'escarabajo_rinoceronte': {'habilidad': embestida, 'tenaza': tenaza}, 'arana_tejedora': {'habilidad': red}, 'avispa': {'habilidad': picado},
     'libelula': {'habilidad': pasada}, 'saltamontes': {'habilidad': patada},
+    'mariquita': {'habilidad': liquido_toxico},
 }
 
 if __name__ == '__main__':
     for tipo in HABILIDADES:
         if len(sys.argv) < 2 or tipo in sys.argv[1:]:
-            ruta = os.path.join(MODELOS, tipo + '.glb')
+            ruta = ruta_de(tipo)
             glb = Glb(ruta)
             cuerpo = Cuerpo(glb)
             for nombre, hace in HABILIDADES[tipo].items():
